@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+{% load templatefunctions presentacion_am %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/cotizador_am/emisiones.css?v={{ version_css }}">
+    <link rel="stylesheet" href="/static/css/cotizador_am/detalle_emision.css?v={{ version_css }}">
+{% endblock %}
+
+{% block content %}
+
+    <div class="alert alert-info d-flex align-items-start gap-2 py-2 small mb-3">
+        <i class="fas fa-circle-info mt-1"></i>
+        <div>
+            Cada tarjeta es una emisión enviada a la aseguradora. <strong>Ver detalle</strong>
+            abre lo que se envió y lo que respondió, sin salir del panel. Una emisión en
+            error no se reintenta desde acá: el cliente vuelve a emitir desde el portal de
+            su asesor.
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Búsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0" name="criterio"
+                                   placeholder="Contratante, cédula, Nº de póliza o cotización..."
+                                   value="{{ criterio }}">
+                        </div>
+                    </div>
+                    {% include 'core/_filtro_entorno.html' with col='col-md-3' %}
+                    <div class="col-md-2">
+                        <label class="form-label">Estado</label>
+                        <select name="estado" class="form-select">
+                            <option value="">Todos</option>
+                            {% for valor, nombre in estados %}
+                                <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label">Desde</label>
+                                <input type="date" name="desde" class="form-control" value="{{ desde|date:'Y-m-d' }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Hasta</label>
+                                <input type="date" name="hasta" class="form-control" value="{{ hasta|date:'Y-m-d' }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="fas fa-search me-1"></i>Buscar
+                        </button>
+                        <a href="{{ ruta }}" class="btn btn-light btn-sm">
+                            <i class="fas fa-sync-alt me-1"></i>Limpiar
+                        </a>
+                        {% if request.user.is_superuser %}
+                        <a href="/cotimedica/admin/trazabilidad/" class="btn btn-secondary btn-sm">
+                            <i class="fas fa-route me-1"></i>Trazabilidad de la API
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Emisiones del período</div>
+                <div class="fs-4 fw-bold">{{ resumen.total|default:0 }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Creadas en la aseguradora</div>
+                <div class="fs-4 fw-bold text-success">{{ resumen.creadas|default:0 }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">En error</div>
+                <div class="fs-4 fw-bold {% if resumen.con_error %}text-danger{% endif %}">{{ resumen.con_error|default:0 }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Total mensual emitido</div>
+                <div class="fs-4 fw-bold">{{ resumen.total_mensual|dinero }}</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="emision-cards">
+        {% for l in listado %}
+            <div class="emision-card {% if l.estado == 'ERROR' %}es-error{% elif l.estado == 'CREADA' %}es-creada{% elif l.estado == 'PENDIENTE' %}es-pendiente{% endif %}">
+
+                <div class="em-head">
+                    <div>
+                        <div class="em-titular">
+                            {{ l.contratante_nombre|default:"(sin contratante)" }}
+                        </div>
+                        <div class="em-sub">
+                            {% if l.contratante_identificacion %}<code>{{ l.contratante_identificacion }}</code> · {% endif %}
+                            {{ l.aseguradora.nombre|default:"—" }} · {{ l.plan.nombre|default:"—" }}
+                        </div>
+                        <div class="em-sub">
+                            {% if ver_entorno %}{% include 'core/_badge_entorno.html' with empresa=l|entorno_de clase='me-1' %}{% endif %}{{ l.fecha_registro|date:"d/m/Y H:i" }}
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        {% if l.estado == 'CREADA' %}
+                            <span class="badge bg-success">Creada</span>
+                        {% elif l.estado == 'ERROR' %}
+                            <span class="badge bg-danger">Error</span>
+                        {% elif l.estado == 'ANULADA' %}
+                            <span class="badge bg-dark">Anulada</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">{{ l.get_estado_display }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if l.mensaje_error %}
+                    <div class="em-error">{{ l.mensaje_error|truncatechars:220 }}</div>
+                {% endif %}
+
+                <div class="em-metricas">
+                    <div class="em-metrica">
+                        <div class="valor">{% if l.total_grupo is not None %}{{ l.total_grupo|dinero }}{% else %}—{% endif %}</div>
+                        <div class="rotulo">Total mensual{% if l.personas_grupo > 1 %} · {{ l.personas_grupo }} personas{% endif %}</div>
+                    </div>
+                    <div class="em-metrica">
+                        <div class="valor">{{ l.policy_number|default:"—" }}</div>
+                        <div class="rotulo">Nº de póliza</div>
+                    </div>
+                    <div class="em-metrica">
+                        <div class="valor">{{ l.cotizacion.numero_cotizacion|default:"—" }}</div>
+                        <div class="rotulo">Cotización</div>
+                    </div>
+                </div>
+
+                <div class="em-acciones">
+                    <button type="button" class="btn btn-sm btn-primary"
+                            onclick="verEmision({{ l.cotizacion_id }}, '{{ l.contratante_nombre|escapejs }}')">
+                        <i class="fas fa-file-invoice me-1"></i>Ver detalle
+                    </button>
+                    <a href="/cotimedica/admin/cotizaciones/?archivadas=todas&criterio={{ l.cotizacion.numero_cotizacion }}"
+                       class="btn btn-sm btn-light"
+                       title="Ver la cotización {{ l.cotizacion.numero_cotizacion }} que originó esta emisión">
+                        <i class="fas fa-file-lines me-1"></i>Su cotización
+                        {% if l.cotizacion.numero_cotizacion %}<span class="badge bg-secondary ms-1">{{ l.cotizacion.numero_cotizacion }}</span>{% endif %}
+                    </a>
+                    {% if request.user.is_superuser %}
+                    <a href="/cotimedica/admin/trazabilidad/?cotizacion={{ l.cotizacion_id }}"
+                       class="btn btn-sm btn-secondary">
+                        <i class="fas fa-route me-1"></i>Trazabilidad
+                    </a>
+                    {% endif %}
+                    {% if l.payment_link %}
+                        <a href="{{ l.payment_link }}" target="_blank" rel="noopener" class="btn btn-sm btn-info">
+                            <i class="fas fa-credit-card me-1"></i>Link de pago
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <div class="em-vacio">
+                <i class="fas fa-file-invoice fa-2x mb-3 d-block"></i>
+                <h6 class="mb-1">Ninguna emisión en el período</h6>
+                <p class="small mb-0">
+                    Probá ampliando el rango de fechas o limpiando los filtros. Las emisiones
+                    las genera el cliente desde el portal de su asesor.
+                </p>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% include "paginacion.html" %}
+
+    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0" id="modalNombre"></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body detalleProd"></div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script>
+        function verEmision(cotizacionId, titular) {
+            if (typeof pantallaespera === 'function') pantallaespera();
+            $.ajax({
+                type: 'GET',
+                url: '/cotimedica/admin/cotizaciones/',
+                data: {action: 'emision', id: cotizacionId},
+                dataType: 'json',
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result === true) {
+                        $('#modalNombre').html('Emisión de ' + (titular || '—'));
+                        $('#modalDetalle .detalleProd').html(data.data);
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle'),
+                                            {backdrop: 'static'}).show();
+                    } else {
+                        mensajeWarning(data.mensaje || 'No se pudo cargar la emisión.');
+                    }
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning('Error de conexión.');
+                }
+            });
+        }
+    </script>
+{% endblock %}

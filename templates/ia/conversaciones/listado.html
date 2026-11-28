@@ -1,0 +1,498 @@
+{% extends 'base.html' %}
+{% load templatefunctions %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/ia/conversaciones.css?v={{ version_css }}">
+{% endblock %}
+{% block content %}
+
+    <div class="alert alert-info d-flex align-items-start gap-2 py-2 small mb-3">
+        <i class="fas fa-comments mt-1"></i>
+        <div>
+            {% if ver_costos %}
+            <strong>Consumo y gasto</strong> responde cuánto se gastó; esta pantalla responde
+            en qué. Cada fila es una conversación real de un cliente sobre su cotización:
+            abrí <strong>Conversación</strong> para leerla completa con el 👍/👎 que dejó, y
+            <strong>Traza</strong> para ver con qué modelo, tokens, costo, RAGs y prompt se
+            contestó cada turno. Lo que el cliente marcó como útil es lo que alimenta la base
+            de conocimiento.
+            {% else %}
+                Cada fila es una conversación real de un cliente de su entorno con el asistente,
+                sobre su cotización. Abra <strong>Conversación</strong> para leerla completa, con el
+                👍/👎 que dejó el cliente.
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0" autocomplete="off">
+                <div class="row g-3">
+                    {% include 'core/_filtro_entorno.html' with col='col-md-3' %}
+                    <div class="col-md-2">
+                        <label class="form-label">Desde</label>
+                        <input type="date" name="desde" class="form-control" value="{{ desde|date:'Y-m-d' }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Hasta</label>
+                        <input type="date" name="hasta" class="form-control" value="{{ hasta|date:'Y-m-d' }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Etapa</label>
+                        <select name="etapa" class="form-select">
+                            <option value="">Todas</option>
+                            {% for valor, nombre in etapas %}
+                                <option value="{{ valor }}" {% if etapa == valor %}selected{% endif %}>{{ nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Abierta desde</label>
+                        <select name="origen" class="form-select">
+                            <option value="">Todas las pantallas</option>
+                            {% for valor, nombre in origenes %}
+                                <option value="{{ valor }}" {% if origen == valor %}selected{% endif %}>{{ nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Calificación</label>
+                        <select name="feedback" class="form-select">
+                            {% for valor, nombre in feedback_choices %}
+                                <option value="{{ valor }}" {% if feedback == valor %}selected{% endif %}>{{ nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-9">
+                        <label class="form-label">Buscar en los mensajes</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0" name="criterio"
+                                   placeholder="Palabra que dijo el cliente o el asistente..." value="{{ criterio }}">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Acciones</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-1"></i>
+                            </button>
+                            <a href="{{ ruta }}" class="btn btn-default" title="Limpiar">
+                                <i class="fas fa-sync-alt"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Conversaciones</div>
+                <div class="fs-4 fw-bold">{{ totales.conversaciones }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Mensajes</div>
+                <div class="fs-4 fw-bold">{{ totales.mensajes }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Desde</div>
+                <div class="fs-5 fw-bold">{{ desde|date:'d/m/Y' }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Hasta</div>
+                <div class="fs-5 fw-bold">{{ hasta|date:'d/m/Y' }}</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle">
+                    <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        {% if ver_entorno %}<th>Entorno</th>{% endif %}
+                        <th>Cotización</th>
+                        <th>Abierta desde</th>
+                        <th>Etapa</th>
+                        <th class="text-end">Mensajes</th>
+                        <th class="text-center">Calificación</th>
+                        {% if ver_costos %}
+                            <th class="text-end">Tokens</th>
+                            <th class="text-end">Costo USD</th>
+                        {% endif %}
+                        <th>Última actividad</th>
+                        <th class="text-center">Acción</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for l in listado %}
+                        <tr>
+                            <td>{{ l.pk }}</td>
+                            {% if ver_entorno %}
+                                <td>{% include 'core/_badge_entorno.html' with empresa=l|entorno_de %}</td>
+                            {% endif %}
+                            <td class="small">{% if l.cotizacion_id %}#{{ l.cotizacion_id }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            <td><span class="badge bg-secondary">{{ l.get_origen_display }}</span></td>
+                            <td><span class="badge bg-light text-dark">{{ l.get_etapa_display }}</span></td>
+                            <td class="text-end">{{ l.total_mensajes }}</td>
+                            <td class="text-center">
+                                {% if l.pulgares_arriba %}<span class="badge bg-success">👍 {{ l.pulgares_arriba }}</span>{% endif %}
+                                {% if l.pulgares_abajo %}<span class="badge bg-danger">👎 {{ l.pulgares_abajo }}</span>{% endif %}
+                                {% if not l.pulgares_arriba and not l.pulgares_abajo %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            {% if ver_costos %}
+                                <td class="text-end">{{ l.consumo_tokens }}</td>
+                                <td class="text-end">${{ l.consumo_costo|floatformat:6 }}</td>
+                            {% endif %}
+                            <td class="small text-muted">
+                                {{ l.ultima_actividad|date:"d/m/Y H:i"|default:"—" }}
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <button type="button" class="btn btn-sm btn-primary"
+                                        onclick="verConversacion({{ l.pk }})">
+                                    <i class="fas fa-comments me-1"></i>Conversación
+                                </button>
+                                {% if ver_costos %}
+                                    <button type="button" class="btn btn-sm btn-dark ms-1"
+                                            onclick="verTraza({{ l.pk }})">
+                                        <i class="fas fa-microchip me-1"></i>Traza
+                                    </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="{% if ver_costos %}{% if ver_entorno %}11{% else %}10{% endif %}{% else %}{% if ver_entorno %}9{% else %}8{% endif %}{% endif %}" class="text-center text-muted py-4">
+                                Ninguna conversación en el período. Probá ampliando el rango de fechas.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% include "paginacion.html" %}
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade conv-modal-raiz" id="modalConversacion" tabindex="-1" aria-labelledby="conversacionTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down conv-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="conv-eyebrow">Conversación con el asistente</div>
+                        <h5 class="conv-titulo" id="conversacionTitulo">Conversación</h5>
+                    </div>
+                    {% if ver_costos %}
+                        <button type="button" class="btn btn-sm btn-dark" id="conversacionIrTraza">
+                            <i class="fas fa-microchip me-1"></i>Ver traza
+                        </button>
+                    {% endif %}
+                    <button type="button" class="btn-close ms-1" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="conversacionCuerpo"></div>
+            </div>
+        </div>
+    </div>
+
+    {% if ver_costos %}
+        <div class="modal fade conv-modal-raiz" id="modalTraza" tabindex="-1" aria-labelledby="trazaTitulo" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down conv-modal">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="conv-eyebrow">Traza de consumo · solo superusuario</div>
+                            <h5 class="conv-titulo" id="trazaTitulo">Traza</h5>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" id="trazaIrConversacion">
+                            <i class="fas fa-comments me-1"></i>Ver conversación
+                        </button>
+                        <button type="button" class="btn-close ms-1" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body" id="trazaCuerpo"></div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block jscript %}
+    <script>
+        function escapar(texto) {
+            var d = document.createElement('div');
+            d.textContent = texto || '';
+            return d.innerHTML.replace(/\n/g, '<br>');
+        }
+
+        function escaparPlano(texto) {
+            var d = document.createElement('div');
+            d.textContent = texto || '';
+            return d.innerHTML;
+        }
+
+        function numero(valor) {
+            return new Intl.NumberFormat('es-EC').format(valor || 0);
+        }
+
+        function etiqueta(texto, clase) {
+            return '<span class="conv-etiqueta ' + (clase || '') + '">' + texto + '</span>';
+        }
+
+        function estado(texto, error) {
+            return '<div class="conv-estado' + (error ? ' text-danger' : '') + '">' + escaparPlano(texto) + '</div>';
+        }
+
+        function metaItem(rotulo, valor) {
+            return '<div class="conv-meta-item"><div class="rotulo">' + rotulo + '</div>' +
+                '<div class="valor">' + valor + '</div></div>';
+        }
+
+        function abrirModal(id) {
+            var destino = bootstrap.Modal.getOrCreateInstance(document.getElementById(id));
+            var abierto = document.querySelector('.modal.show.conv-modal-raiz');
+            if (abierto && abierto.id !== id) {
+                abierto.addEventListener('hidden.bs.modal', function () { destino.show(); }, {once: true});
+                bootstrap.Modal.getInstance(abierto).hide();
+            } else {
+                destino.show();
+            }
+        }
+
+        function verConversacion(pk) {
+            var cuerpo = document.getElementById('conversacionCuerpo');
+            var titulo = document.getElementById('conversacionTitulo');
+            titulo.textContent = 'Conversación #' + pk;
+            cuerpo.innerHTML = estado('Cargando la conversación…');
+            var irTraza = document.getElementById('conversacionIrTraza');
+            if (irTraza) irTraza.onclick = function () { verTraza(pk); };
+            abrirModal('modalConversacion');
+            $.get('{{ request.path }}', {action: 'hilo', pk: pk}, function (data) {
+                if (!data.result) {
+                    cuerpo.innerHTML = estado(data.message || 'No se pudo leer la conversación.', true);
+                    return;
+                }
+                var c = data.conversacion;
+                titulo.innerHTML = 'Conversación #' + c.id + ' <small>· ' + escaparPlano(c.empresa) + '</small>';
+
+                var calificacion = '';
+                if (c.util) calificacion += etiqueta('👍 ' + c.util, 'bien') + ' ';
+                if (c.no_util) calificacion += etiqueta('👎 ' + c.no_util, 'mal');
+                var meta = '<div class="conv-meta">' +
+                    metaItem('Cotización', c.cotizacion ? '#' + c.cotizacion : 'Sin cotización') +
+                    metaItem('Abierta desde', escaparPlano(c.origen)) +
+                    metaItem('Etapa', escaparPlano(c.etapa)) +
+                    metaItem('Mensajes', numero(c.mensajes)) +
+                    metaItem('Calificación', calificacion || '<span class="fw-normal">Sin calificar</span>') +
+                    '</div>';
+
+                var resumen = c.resumen
+                    ? '<details class="conv-resumen"><summary>Resumen del historial</summary><p>' +
+                      escapar(c.resumen) + '</p></details>'
+                    : '';
+
+                var diaActual = '';
+                var hilo = (data.mensajes || []).map(function (m) {
+                    var esAlma = m.role !== 'human';
+                    var separador = '';
+                    if (m.dia && m.dia !== diaActual) {
+                        diaActual = m.dia;
+                        separador = '<div class="conv-dia">' + m.dia + '</div>';
+                    }
+                    var marcas = '';
+                    if (m.util === true) marcas += etiqueta('👍 útil', 'bien');
+                    if (m.util === false) marcas += etiqueta('👎 no útil', 'mal');
+                    if (m.en_rag) marcas += etiqueta('<i class="fas fa-book"></i> en la base');
+                    if (m.canal === 'voz') marcas += etiqueta('<i class="fas fa-microphone"></i> voz', 'tinta');
+                    return separador +
+                        '<div class="conv-msj ' + (esAlma ? 'es-alma' : '') + '">' +
+                        '<div class="conv-avatar" aria-hidden="true">' + (esAlma ? 'IA' : 'CL') + '</div>' +
+                        '<div class="conv-burbuja">' +
+                        '<div class="conv-burbuja-cabeza"><b>' + escaparPlano(m.quien) + '</b>' +
+                        (m.hora ? '<span>' + m.hora + '</span>' : '') + marcas + '</div>' +
+                        '<div>' + escapar(m.contenido) + '</div>' +
+                        (m.voz ? '<div class="conv-voz"><i class="fas fa-wave-square me-1"></i>' + escaparPlano(m.voz) + '</div>' : '') +
+                        '</div></div>';
+                }).join('');
+
+                cuerpo.innerHTML = meta + '<div class="conv-hilo">' + resumen +
+                    (hilo || '<div class="conv-estado">La conversación no tiene mensajes.</div>') + '</div>';
+            }, 'json').fail(function () {
+                cuerpo.innerHTML = estado('Sin conexión con el servidor. Intente de nuevo.', true);
+            });
+        }
+
+        {% if ver_costos %}
+        function chip(texto, clase) {
+            return etiqueta(escaparPlano(texto), clase);
+        }
+
+        function cifra(rotulo, valor) {
+            return '<div><dt>' + rotulo + '</dt><dd>' + valor + '</dd></div>';
+        }
+
+        function textoRecortado(texto) {
+            if (!texto) return '<span class="text-muted">—</span>';
+            var largo = texto.length > 420 || (texto.match(/\n/g) || []).length > 5;
+            return '<div class="' + (largo ? 'traza-recorte' : '') + '">' + escapar(texto) + '</div>' +
+                (largo ? '<button type="button" class="traza-mas" onclick="alternarRecorte(this)">Ver completa</button>' : '');
+        }
+
+        function alternarRecorte(boton) {
+            var caja = boton.previousElementSibling;
+            var abierto = caja.classList.toggle('abierto');
+            boton.textContent = abierto ? 'Ver menos' : 'Ver completa';
+        }
+
+        function copiarPrompt(boton) {
+            var texto = boton.parentElement.querySelector('pre').textContent;
+            navigator.clipboard.writeText(texto).then(function () {
+                boton.innerHTML = '<i class="fas fa-check me-1"></i>Copiado';
+                setTimeout(function () { boton.innerHTML = '<i class="fas fa-copy me-1"></i>Copiar'; }, 1600);
+            }, function () {
+                boton.textContent = 'Seleccione y copie a mano';
+            });
+        }
+
+        function chipsContexto(t) {
+            var chips = '';
+            if (t.modo) chips += chip(t.modo);
+            if (t.streaming) chips += chip('streaming');
+            if (t.credencial) chips += chip('key: ' + t.credencial);
+            if (t.tokens_estimados) chips += chip('tokens estimados', 'mal');
+            if (t.pregunta_directa) chips += chip('sin RAG (pregunta directa)');
+            if (t.query_expandida) chips += chip('query expandida');
+            (t.rags || []).forEach(function (r) { chips += chip('RAG: ' + r, 'tinta'); });
+            (t.aseguradoras || []).forEach(function (a) { chips += chip(a); });
+            if (t.fragmentos) chips += chip(numero(t.fragmentos) + ' fragmento(s)');
+            if (t.latencia_rag_ms) chips += chip('RAG en ' + numero(t.latencia_rag_ms) + ' ms');
+            if (t.chars_rag) chips += chip('contexto RAG ' + numero(t.chars_rag) + ' ch');
+            if (t.chars_cotizacion) chips += chip('contexto cotización ' + numero(t.chars_cotizacion) + ' ch');
+            if (t.chars_prefijo_cacheable) chips += chip('prefijo cacheable ' + numero(t.chars_prefijo_cacheable) + ' ch');
+            return chips ? '<div class="rotulo">Contexto</div><div class="traza-chips">' + chips + '</div>' : '';
+        }
+
+        function bloquePrompt(t) {
+            if (!t.prompt_sistema) return '';
+            return '<details class="traza-prompt"><summary>Prompt de sistema <span>· ' +
+                numero(t.prompt_sistema.length) + ' caracteres</span></summary>' +
+                '<div class="traza-prompt-caja"><pre tabindex="0">' + escaparPlano(t.prompt_sistema) + '</pre>' +
+                '<button type="button" class="btn btn-sm btn-light traza-copiar" onclick="copiarPrompt(this)">' +
+                '<i class="fas fa-copy me-1"></i>Copiar</button></div></details>';
+        }
+
+        function verTraza(pk) {
+            var cuerpo = document.getElementById('trazaCuerpo');
+            var titulo = document.getElementById('trazaTitulo');
+            titulo.textContent = 'Conversación #' + pk;
+            cuerpo.innerHTML = estado('Armando la traza…');
+            document.getElementById('trazaIrConversacion').onclick = function () { verConversacion(pk); };
+            abrirModal('modalTraza');
+            $.get('{{ request.path }}', {action: 'traza', pk: pk}, function (data) {
+                if (!data.result) {
+                    cuerpo.innerHTML = estado(data.message || 'No se pudo leer la traza.', true);
+                    return;
+                }
+                var c = data.conversacion;
+                titulo.innerHTML = 'Conversación #' + c.id + ' <small>· ' + escaparPlano(c.empresa) +
+                    (c.cotizacion ? ' · cotización #' + c.cotizacion : ' · sin cotización') + '</small>';
+
+                var kpis = '<div class="traza-kpis">' +
+                    '<div class="traza-kpi"><div class="rotulo">Costo total</div><div class="valor">$' + c.costo + '</div>' +
+                    '<div class="pie">$' + c.costo_andamiaje + ' sin mensaje</div></div>' +
+                    '<div class="traza-kpi"><div class="rotulo">Tokens</div><div class="valor">' + numero(c.tokens) + '</div></div>' +
+                    '<div class="traza-kpi"><div class="rotulo">Llamadas al proveedor</div><div class="valor">' + numero(c.llamadas) + '</div></div>' +
+                    '<div class="traza-kpi"><div class="rotulo">Turnos con traza</div><div class="valor">' + c.con_traza + ' / ' + c.turnos + '</div></div>' +
+                    '<div class="traza-kpi"><div class="rotulo">Latencia media</div><div class="valor">' +
+                    (c.latencia_media ? numero(c.latencia_media) + ' ms' : '—') + '</div></div>' +
+                    '</div>';
+
+                var modelos = (c.modelos || []).length
+                    ? '<div class="traza-modelos">Modelos: ' + c.modelos.map(function (m) { return chip(m); }).join('') + '</div>'
+                    : '';
+
+                var maximo = 0;
+                (data.turnos || []).forEach(function (t) {
+                    if (t.traza) maximo = Math.max(maximo, parseFloat(t.traza.costo) || 0);
+                });
+
+                var turnos = (data.turnos || []).map(function (t) {
+                    var tr = t.traza;
+                    var marcas = '';
+                    if (t.canal === 'voz') marcas += etiqueta('<i class="fas fa-microphone"></i> voz', 'tinta');
+                    if (t.util === true) marcas += etiqueta('👍', 'bien');
+                    if (t.util === false) marcas += etiqueta('👎', 'mal');
+                    var costo = tr ? parseFloat(tr.costo) || 0 : 0;
+                    var ancho = maximo ? Math.max(2, Math.round(costo / maximo * 100)) : 0;
+                    var cabeza = '<div class="traza-turno-cabeza">' +
+                        '<span class="traza-turno-numero">Turno ' + t.numero + '</span>' +
+                        '<span class="traza-turno-fecha">' + t.fecha + '</span>' +
+                        (tr ? chip(tr.proveedor + ' · ' + tr.modelo) : chip('sin consumo registrado', 'mal')) +
+                        marcas +
+                        '<span class="traza-turno-costo">' + (tr ? '$' + tr.costo : '—') + '</span></div>' +
+                        '<div class="traza-barra" aria-hidden="true"><i style="width:' + ancho + '%"></i></div>';
+
+                    var dialogo = '<div class="traza-dialogo">' +
+                        '<div class="rotulo">Preguntó el cliente</div><div class="texto">' + textoRecortado(t.pregunta) + '</div>' +
+                        '<div class="rotulo">Contestó el asistente</div><div class="texto">' + textoRecortado(t.respuesta) + '</div>' +
+                        '</div>';
+
+                    var cifras = '<div class="traza-cifras">';
+                    if (tr) {
+                        cifras += '<dl>' +
+                            cifra('Entrada', numero(tr.tokens_entrada)) +
+                            cifra('Salida', numero(tr.tokens_salida)) +
+                            cifra('Total', numero(tr.tokens_total)) +
+                            cifra('Cacheados', tr.tokens_cacheados ? numero(tr.tokens_cacheados) : '—') +
+                            cifra('Facturables', tr.tokens_facturables ? numero(tr.tokens_facturables) : '—') +
+                            cifra('Latencia', tr.latencia_ms ? numero(tr.latencia_ms) + ' ms' : '—') +
+                            (tr.llamadas_turno ? cifra('Llamadas', numero(tr.llamadas_turno)) : '') +
+                            '</dl>' + chipsContexto(tr);
+                    } else {
+                        cifras += '<div class="text-muted small">Este turno no dejó consumo enlazado a la conversación.</div>';
+                    }
+                    cifras += '</div>';
+
+                    return '<article class="traza-turno">' + cabeza +
+                        '<div class="traza-turno-cuerpo">' + dialogo + cifras + '</div>' +
+                        (tr ? bloquePrompt(tr) : '') + '</article>';
+                }).join('');
+
+                var andamiaje = '';
+                if ((data.andamiaje || []).length) {
+                    andamiaje = '<h6 class="traza-seccion mt-4">Gasto sin mensaje <span>Resúmenes de historial, aprendizaje y embeddings de esta conversación</span></h6>' +
+                        '<div class="traza-andamiaje table-responsive"><table class="table table-sm align-middle">' +
+                        '<thead class="table-light"><tr><th>Fecha</th><th>Origen</th><th>Modelo</th>' +
+                        '<th class="text-end">Entrada</th><th class="text-end">Salida</th><th class="text-end">Costo USD</th></tr></thead><tbody>' +
+                        data.andamiaje.map(function (a) {
+                            return '<tr><td class="text-nowrap">' + a.fecha + '</td><td>' + escaparPlano(a.origen) + '</td>' +
+                                '<td>' + escaparPlano(a.proveedor + ' · ' + a.modelo) + '</td>' +
+                                '<td class="text-end">' + numero(a.tokens_entrada) + '</td>' +
+                                '<td class="text-end">' + numero(a.tokens_salida) + '</td>' +
+                                '<td class="text-end fw-semibold">$' + a.costo + '</td></tr>';
+                        }).join('') + '</tbody></table></div>';
+                }
+
+                cuerpo.innerHTML = kpis + modelos + '<div class="traza-lista">' +
+                    '<h6 class="traza-seccion">Turnos de la conversación <span>La barra compara el costo de cada turno con el más caro</span></h6>' +
+                    (turnos || '<div class="conv-estado">La conversación todavía no tiene respuestas del asistente.</div>') +
+                    andamiaje + '</div>';
+            }, 'json').fail(function () {
+                cuerpo.innerHTML = estado('Sin conexión con el servidor. Intente de nuevo.', true);
+            });
+        }
+        {% endif %}
+    </script>
+{% endblock %}

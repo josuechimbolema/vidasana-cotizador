@@ -1,0 +1,24 @@
+<aside class="vsl-panel vsl-panel-der">
+    {% include 'ia/voz/_lab_motor.html' %}
+    <h6 class="vsl-panel-titulo">Métricas</h6>
+    <div class="vsl-kpis">
+        <div class="vsl-kpi"><span class="vsl-kpi-n" id="kpiP50">—</span><span class="vsl-kpi-l">p50 primer audio</span></div>
+        <div class="vsl-kpi"><span class="vsl-kpi-n" id="kpiP90">—</span><span class="vsl-kpi-l">p90 primer audio</span></div>
+        <div class="vsl-kpi"><span class="vsl-kpi-n" id="kpiTurnos">0</span><span class="vsl-kpi-l">turnos</span></div>
+        <div class="vsl-kpi"><span class="vsl-kpi-n" id="kpiTokens">0</span><span class="vsl-kpi-l">tokens</span></div>
+    </div>
+    <div class="vsl-tabla-wrap">
+        <table class="vsl-tabla">
+            <thead><tr><th>#</th><th>Motor</th><th>1er audio</th><th>Herramientas</th><th>Audio</th></tr></thead>
+            <tbody id="vslTablaTurnos"><tr class="vsl-vacio"><td colspan="5">Aún no hay turnos.</td></tr></tbody>
+        </table>
+    </div>
+    <a class="btn btn-light btn-sm btn-block" href="{{ lab.url_traza }}"
+       title="La traza completa (chat y voz, costos y tokens) está en Conversaciones IA">
+        <i class="fas fa-comments"></i> Ver la traza en Conversaciones IA
+    </a>
+    <h6 class="vsl-panel-titulo">Transcripción</h6>
+    <div class="vsl-transcripcion" id="vslTranscripcion"></div>
+    <h6 class="vsl-panel-titulo">Eventos</h6>
+    <pre class="vsl-log" id="vslLog"></pre>
+</aside>

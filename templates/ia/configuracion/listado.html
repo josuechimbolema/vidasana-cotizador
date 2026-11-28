@@ -1,0 +1,351 @@
+{% extends 'base.html' %}
+{% block content %}
+
+    <div class="alert alert-info py-2 mb-3">
+        <i class="fas fa-circle-info me-1"></i>
+        <b>Qué bróker tiene asistente IA, cuánto consume y hasta cuánto puede gastar.</b>
+        Una fila por empresa. <b>Activo</b> enciende el chat en el cotizador público de
+        ese bróker. Todos responden con las <b>llaves globales</b> de abajo; el consumo de
+        cada uno se suma igual, y desde cada fila se abre su trazabilidad ya filtrada.
+        Los <b>límites</b> se fijan en Editar.
+        El conocimiento que usa para responder se administra en
+        <a href="/ia/admin/rags/"><b>Base de conocimiento</b></a>.
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h6 class="mb-1"><i class="fas fa-key me-2 text-primary"></i>Llaves globales</h6>
+            <p class="text-muted small mb-3">Las usan todos los brókers. Cada una se cambia en su pantalla.</p>
+            <div class="row g-3">
+                {% for k in llaves_globales %}
+                    <div class="col-md-4">
+                        <div class="border rounded p-3 h-100">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                <span class="fw-medium"><i class="fas {{ k.icono }} me-1 text-primary"></i>{{ k.uso }}</span>
+                                {% if k.aviso %}<span class="badge bg-warning text-dark">{{ k.aviso }}</span>{% endif %}
+                            </div>
+                            {% if k.nombre %}
+                                <div class="small text-truncate">{{ k.nombre }}</div>
+                                <div class="small"><code>{{ k.modelo }}</code></div>
+                            {% elif k.detalle %}
+                                <div class="small">{{ k.detalle }}</div>
+                                <div class="small text-muted">No usa ApiKey</div>
+                            {% else %}
+                                <div class="small text-muted">Ninguna elegida</div>
+                            {% endif %}
+                            <a class="small d-inline-block mt-1" href="{{ k.url }}">Cambiar en {{ k.donde }}</a>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Tenant / Cotizador</label>
+                        <select name="empresa_id" class="form-select jselect2" style="width:100%">
+                            <option value="">— Todos —</option>
+                            {% for t in empresas %}
+                                <option value="{{ t.pk }}" {% if empresa_id == t.pk %}selected{% endif %}>{{ t.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Acciones</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-1"></i>
+                            </button>
+                            {% if url_vars %}
+                                <a href="{{ ruta }}?{{ dict_url_vars }}" class="btn btn-default">
+                                    <i class="fas fa-sync-alt"></i>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if sin_configurar %}
+        <div class="alert alert-info d-flex align-items-center justify-content-between gap-2 py-2">
+            <div>
+                <i class="fas fa-circle-info me-1"></i>
+                Hay <b>{{ sin_configurar }}</b> bróker(s) sin fila de configuración: su asistente
+                no se muestra. Los tenants nuevos la reciben solos al prepararse; estos son de antes.
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" onclick="crearFaltantes()">
+                <i class="fas fa-wand-magic-sparkles me-1"></i>Crear las que faltan
+            </button>
+        </div>
+    {% endif %}
+
+    <div class="row align-items-center mb-3">
+        <div class="col-md-12 mb-2 mb-md-0">
+            <a href="javascript:void(0)" onclick="formModal(0, 'Configurar un bróker', 'add')" class="btn btn-success btn-sm">
+                <i class="fas fa-plus-circle me-2"></i> Configurar un bróker
+            </a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table id="tabla" class="table table-hover table-striped">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Empresa</th>
+                        <th>Estado en el cotizador</th>
+                        <th class="text-end">Este mes</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-center">Trazabilidad</th>
+                        <th class="text-center">Acción</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for l in listado %}
+                        <tr>
+                            <td>
+                                {{ l.empresa.nombre }}
+                                <div class="text-muted small"><code>{{ l.empresa.host }}</code></div>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column align-items-start gap-1">
+                                    <span class="badge {% if l.estado.ia == 'on' %}bg-success{% elif l.estado.ia == 'warn' %}bg-warning text-dark{% else %}bg-secondary{% endif %}" title="{{ l.estado.ia_detalle }}">
+                                        <i class="fas fa-robot me-1" aria-hidden="true"></i>{{ l.estado.ia_texto }}
+                                    </span>
+                                    <span class="badge {% if l.estado.voz == 'on' %}bg-success{% elif l.estado.voz == 'warn' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}" title="{{ l.estado.voz_detalle }}">
+                                        <i class="fas fa-microphone-lines me-1" aria-hidden="true"></i>{{ l.estado.voz_texto }}
+                                    </span>
+                                    {% if l.estado.ia == 'warn' %}
+                                        <small class="text-body-secondary">{{ l.estado.ia_detalle }}</small>
+                                    {% elif l.estado.voz == 'warn' %}
+                                        <small class="text-body-secondary">{{ l.estado.voz_detalle }}</small>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="fw-medium">${{ l.uso.mes_usd|floatformat:4 }}</div>
+                                <div class="small text-muted">{{ l.uso.mes_tokens|floatformat:"0g" }} tokens</div>
+                                <div class="small text-muted">{{ l.uso.mes_conversaciones }} conversaci{{ l.uso.mes_conversaciones|pluralize:"ón,ones" }}</div>
+                                {% if l.limite_mensual_usd %}
+                                    <div class="small {% if l.supera_limite_mensual %}text-danger{% else %}text-muted{% endif %}">tope ${{ l.limite_mensual_usd|floatformat:2 }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="fw-medium">${{ l.uso.total_usd|floatformat:4 }}</div>
+                                <div class="small text-muted">{{ l.uso.total_tokens|floatformat:"0g" }} tokens</div>
+                                <div class="small text-muted">{{ l.uso.total_conversaciones }} conversaci{{ l.uso.total_conversaciones|pluralize:"ón,ones" }}</div>
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <div class="btn-group btn-group-sm mb-1" role="group" aria-label="Consumo de {{ l.empresa.nombre }}">
+                                    <a class="btn btn-primary" href="{{ l.uso.consumo_mes }}" title="Consumo de este mes"><i class="fas fa-coins me-1"></i>Mes</a>
+                                    <a class="btn btn-primary" href="{{ l.uso.consumo_total }}" title="Todo el consumo">Todo</a>
+                                </div>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Conversaciones de {{ l.empresa.nombre }}">
+                                    <a class="btn btn-secondary" href="{{ l.uso.conversaciones_mes }}" title="Conversaciones de este mes"><i class="fas fa-comments me-1"></i>Mes</a>
+                                    <a class="btn btn-secondary" href="{{ l.uso.conversaciones_total }}" title="Todas las conversaciones">Todo</a>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="dropdown">
+                                    <button class="btn btn-icon" type="button" id="dropdownMenuButton-{{ l.pk }}"
+                                            data-bs-toggle="dropdown" aria-expanded="false" aria-label="Acciones"
+                                            style="background: none; border: none;">
+                                        <i class="fas fa-ellipsis-v"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton-{{ l.pk }}">
+                                        <li>
+                                            {% if l.activo %}
+                                                <a class="dropdown-item" href="javascript:void(0);"
+                                                   onclick="cambiarIA({{ l.pk }}, '{{ l.empresa.nombre|escapejs }}', false)">
+                                                    <i class="fas fa-toggle-off me-2 text-secondary"></i>Desactivar
+                                                </a>
+                                            {% else %}
+                                                <a class="dropdown-item" href="javascript:void(0);"
+                                                   onclick="cambiarIA({{ l.pk }}, '{{ l.empresa.nombre|escapejs }}', true)">
+                                                    <i class="fas fa-toggle-on me-2 text-success"></i>Activar
+                                                </a>
+                                            {% endif %}
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item" href="javascript:void(0)" onclick="formModal({{ l.pk }}, 'Editar Configuración', 'change')">
+                                                <i class="fas fa-edit me-2 text-primary"></i>Editar
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item" href="javascript:void(0);"
+                                               onclick="eliminarajax({{ l.pk }}, '{{ l.empresa.nombre|escapejs }}', 'delete', '{{ dict_url_vars }}')">
+                                                <i class="fas fa-trash me-2 text-danger"></i>Eliminar
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% include "paginacion.html" %}
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <form method="post" action="{{ ruta }}" class="form">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h6 class="modal-title m-0" id="modalNombre"></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body detalleProdModal"></div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script>
+        function cambiarIA(pk, nombre, encender) {
+            Swal.fire({
+                title: (encender ? '¿Activar' : '¿Desactivar') + ' el asistente de ' + nombre + '?',
+                text: encender
+                    ? 'El chat aparece en su cotizador y responde con la llave global del chatbot.'
+                    : 'El chat deja de aparecer en su cotizador. Su consumo y sus conversaciones se conservan.',
+                type: encender ? 'question' : 'warning',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: encender ? 'Sí, activar' : 'Sí, desactivar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (result) {
+                if (!result.value) return;
+                pantallaespera();
+                $.post('{{ request.path }}', {
+                    csrfmiddlewaretoken: '{{ csrf_token }}',
+                    action: 'activar',
+                    id: pk
+                }, function (data) {
+                    setTimeout($.unblockUI, 1);
+                    var r = data[0] || {};
+                    if (r.error) {
+                        mensajeWarning(r.message || 'No se pudo completar.');
+                        return;
+                    }
+                    location.reload();
+                }, 'json').fail(function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning('Error en el servidor');
+                });
+            });
+        }
+
+        function crearFaltantes() {
+            pantallaespera();
+            $.post('{{ request.path }}', {
+                csrfmiddlewaretoken: '{{ csrf_token }}',
+                action: 'crear_faltantes'
+            }, function (data) {
+                setTimeout($.unblockUI, 1);
+                var r = data[0] || {};
+                if (r.error) {
+                    mensajeWarning(r.message || 'No se pudo crear.');
+                    return;
+                }
+                location.reload();
+            }, 'json').fail(function () {
+                setTimeout($.unblockUI, 1);
+                mensajeWarning('Error en el servidor');
+            });
+        }
+    </script>
+    <script src="/static/js/forms.js?version=1"></script>
+    <script>
+        function formModal(id, text, action) {
+            pantallaespera();
+            $.ajax({
+                type: "GET",
+                url: `{{ request.path }}`,
+                data: {'action': action, 'pk': id},
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result === true) {
+                        $('#modalNombre').html(text);
+                        $('.detalleProdModal').html(data.data);
+                        $('.detalleProdModal .select2').select2({
+                            width: '100%',
+                            dropdownParent: $('#modalDetalle')
+                        });
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle')).show();
+                    } else {
+                        mensajeWarning(data.message);
+                    }
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning("Error de conexión.");
+                },
+                dataType: "json"
+            });
+        }
+
+        function eliminarajax(pk, nombre, accion, dict_url_vars = "", titulo = `Estas a punto de eliminar este registro ${nombre}`) {
+            Swal.fire({
+                title: titulo,
+                text: "Esta acción es irreversible",
+                type: 'warning',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Sí, deseo hacerlo!',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.value) {
+                    pantallaespera();
+                    $.ajax({
+                        type: 'POST',
+                        url: '{{ request.path }}',
+                        async: false,
+                        data: {
+                            csrfmiddlewaretoken: '{{ csrf_token }}',
+                            action: accion,
+                            id: pk,
+                            dict_url_vars: dict_url_vars,
+                        },
+                        dataType: "json",
+                        beforeSend: function () {
+                            pantallaespera();
+                        }
+                    }).done(function (data) {
+                        setTimeout($.unblockUI, 1);
+                        // La vista responde con una LISTA — JsonResponse(res_json, safe=False)
+                        // devuelve [{"error": false}] — y no con un objeto. Con `data.error`
+                        // el valor era undefined, nunca se llamaba a reload y la fila seguia
+                        // en pantalla aunque el borrado SI habia ocurrido en la base.
+                        // Se aceptan los dos formatos por si la vista cambia.
+                        var r = Array.isArray(data) ? (data[0] || {}) : (data || {});
+                        if (r.error) {
+                            mensajeWarning(r.message || 'No se pudo eliminar.');
+                            return;
+                        }
+                        location.reload();
+                    }).fail(function (jqXHR, textStatus, errorThrown) {
+                        setTimeout($.unblockUI, 1);
+                        mensajeWarning('Error en el servidor');
+                    }).always(function () {
+                    });
+                }
+            })
+        }
+    </script>
+{% endblock %}

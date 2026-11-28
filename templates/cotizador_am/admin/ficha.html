@@ -1,0 +1,441 @@
+{% extends 'base.html' %}
+{% load presentacion_am %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/cotizador_am/ficha.css?v={{ version_css }}">
+{% endblock %}
+
+{% block atras %}?recurso=aseguradoras{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-end mb-2">
+        <a href="?recurso=aseguradoras&action=ficha&id={{ aseguradora.pk }}#dentales" class="btn btn-sm btn-info">
+            <i class="fa fa-tooth"></i> Ir a Dentales
+        </a>
+        <a class="btn btn-sm btn-warning ms-2" onclick="formModal({{ aseguradora.pk }}, 'Editar aseguradora', 'change', 'aseguradoras', '')" href="javascript:void(0);">
+            <i class="fa fa-edit"></i> Editar aseguradora
+        </a>
+    </div>
+
+    <div class="card mb-3 fa-cabecera"{% if aseguradora.color_primario %} style="--fa-aseg: {{ aseguradora.color_primario }};"{% endif %}>
+        <div class="card-body">
+            <div class="row align-items-center g-3">
+                {% if aseguradora.logo %}
+                    <div class="col-md-2 text-center">
+                        <img src="{{ aseguradora.logo.url }}" alt="{{ aseguradora.nombre }}" class="fa-logo">
+                    </div>
+                    <div class="col-md-7">
+                {% else %}
+                    <div class="col-md-9">
+                {% endif %}
+                    <span class="fa-producto">{{ aseguradora.nombre_producto }}</span>
+                    <h3 class="fa-nombre">{{ aseguradora.nombre }} {{ aseguradora.vigencia_anio }}</h3>
+                    {% if aseguradora.descripcion %}<p class="mb-0">{{ aseguradora.descripcion }}</p>{% endif %}
+                    {% if aseguradora.telefono or aseguradora.direccion %}
+                        <small class="fa-contacto">
+                            {% if aseguradora.telefono %}<i class="fa fa-phone" aria-hidden="true"></i> {{ aseguradora.telefono }}{% endif %}
+                            {% if aseguradora.direccion %}<i class="fa fa-location-dot ms-2" aria-hidden="true"></i> {{ aseguradora.direccion }}{% endif %}
+                        </small>
+                    {% endif %}
+                </div>
+                <div class="col-md-3 text-md-end">
+                    <div class="fa-resumen">
+                        <strong>{{ total_planes }}</strong> plan{{ total_planes|pluralize:"es" }} · <strong>{{ total_dentales }}</strong> dental{{ total_dentales|pluralize:"es" }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0"><i class="fa fa-shield-heart text-primary"></i> Planes del producto</h5>
+        <div>
+            <a class="btn btn-sm btn-primary me-2" href="?recurso=planes&pk_padre={{ aseguradora.pk }}" title="Abrir el listado de planes de esta aseguradora">
+                <i class="fa fa-list"></i> Ver/editar planes
+            </a>
+            <a class="btn btn-sm btn-warning me-2" href="?recurso=reglas&pk_padre={{ aseguradora.pk }}" title="Configurar reglas del decision engine para esta aseguradora">
+                <i class="fa fa-cogs"></i> Reglas
+            </a>
+            <a class="btn btn-sm btn-success" onclick="formModal(0, 'Nuevo plan', 'add', 'planes', '{{ aseguradora.pk }}')" href="javascript:void(0);">
+                <i class="fa fa-plus"></i> Agregar plan
+            </a>
+        </div>
+    </div>
+
+    {% for pd in planes_data %}
+        {% with plan=pd.plan %}
+        <div class="card mb-3 plan-detalle">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <code class="me-2">{{ plan.codigo }}</code>
+                    <strong class="fa-plan-nombre">{{ plan.nombre }}</strong>
+                    {% if plan.nivel_referencia %}<span class="badge bg-info text-dark ms-1">{{ plan.nivel_referencia }}</span>{% endif %}
+                </div>
+            </div>
+            <dl class="fa-plan-datos">
+                <div><dt>Suma asegurada</dt><dd>{{ plan.monto_cobertura|dinero0 }}</dd></div>
+                <div><dt>Deducible anual por persona</dt><dd>{{ plan.deducible_anual|deducible }}</dd></div>
+                <div><dt>Modalidad</dt><dd>{{ plan.get_modalidad_display }}</dd></div>
+                <div><dt>Tipo</dt><dd>{{ plan.get_tipo_cobertura_display }}</dd></div>
+                <div><dt>Ámbito</dt><dd>{{ plan.cobertura_geografica|default:"—" }}</dd></div>
+                <div><dt>Muerte accidental</dt><dd>{% if plan.monto_muerte_accidental %}{{ plan.monto_muerte_accidental|dinero0 }}{% else %}—{% endif %}</dd></div>
+                <div><dt>Reclamos</dt><dd>{{ plan.periodo_reclamos_dias }} días</dd></div>
+            </dl>
+
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        {% if plan.foto %}
+                            <a href="{{ plan.foto.url }}" target="_blank" title="Ver imagen completa">
+                                <img src="{{ plan.foto.url }}" alt="{{ plan.nombre }}"
+                                     class="img-fluid rounded mb-2 fa-foto">
+                            </a>
+                        {% else %}
+                            <div class="text-center text-muted py-4 mb-2 fa-sin-foto">
+                                <i class="fa fa-image fa-2x mb-2" aria-hidden="true"></i>
+                                <div>Sin foto</div>
+                                <a class="btn btn-xs btn-primary mt-2"
+                                   onclick="formModal({{ plan.pk }}, 'Subir foto del plan', 'change', 'planes', '{{ aseguradora.pk }}')"
+                                   href="javascript:void(0);">
+                                    <i class="fa fa-upload"></i> Subir
+                                </a>
+                            </div>
+                        {% endif %}
+                        <a class="btn btn-xs btn-warning mt-2 btn-block" onclick="formModal({{ plan.pk }}, 'Editar plan', 'change', 'planes', '{{ aseguradora.pk }}')" href="javascript:void(0);">
+                            <i class="fa fa-edit"></i> Editar plan
+                        </a>
+                        <a class="btn btn-xs btn-danger mt-1 btn-block" onclick="eliminarajax({{ plan.pk }}, 'el plan {{ plan.nombre|escapejs }}', 'planes')" href="javascript:void(0);">
+                            <i class="fa fa-trash"></i> Eliminar plan
+                        </a>
+                    </div>
+
+                    <div class="col-md-9">
+                        <h6 class="mb-2">
+                            <i class="fa fa-list-check text-primary"></i> Coberturas
+                            <small class="text-muted ms-2">({{ pd.total_coberturas }})</small>
+                            <a class="btn btn-xs btn-success ms-2" onclick="formModal(0, 'Nueva cobertura', 'add', 'coberturas', '{{ plan.pk }}')" href="javascript:void(0);">
+                                <i class="fa fa-plus"></i> Agregar
+                            </a>
+                            <a class="btn btn-xs btn-primary ms-1" href="?recurso=coberturas&pk_padre={{ plan.pk }}" title="Abrir la ventana de coberturas de este plan">
+                                <i class="fa fa-table-list"></i> Ver/editar todas
+                            </a>
+                        </h6>
+                        {% if pd.coberturas_por_cat %}
+                            <div class="row">
+                                {% for cat, items in pd.coberturas_por_cat %}
+                                    <div class="col-md-6 mb-2">
+                                        <div class="fa-categoria">{{ cat }}</div>
+                                        <table class="table table-sm mb-0 fa-coberturas">
+                                            {% for c in items %}
+                                                <tr>
+                                                    <td class="fa-cob-nombre">
+                                                        {% if c.destacada %}<i class="fa fa-star text-warning me-1" title="Destacada en la tarjeta del plan" aria-label="Destacada"></i>{% endif %}{{ c.nombre|truncatechars:80 }}
+                                                        {% if c.etiqueta_corta %}<small class="d-block text-muted">Tarjeta: {{ c.etiqueta_corta }}</small>{% endif %}
+                                                    </td>
+                                                    <td class="fa-cob-valor">{{ c|valor_cobertura|default:"—"|truncatechars:50 }}</td>
+                                                    <td class="text-end fa-cob-acciones">
+                                                        <a class="text-warning" onclick="formModal({{ c.pk }}, 'Editar cobertura', 'change', 'coberturas', '{{ plan.pk }}')" href="javascript:void(0);" title="Editar"><i class="fa fa-edit"></i></a>
+                                                        <a class="text-danger ms-1" onclick="eliminarajax({{ c.pk }}, 'esta cobertura', 'coberturas')" href="javascript:void(0);" title="Eliminar"><i class="fa fa-trash"></i></a>
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </table>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <em class="text-muted">Sin coberturas configuradas.</em>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h6 class="mt-3 mb-2">
+                    <i class="fa fa-dollar-sign text-success"></i> Tarifas
+                    <small class="text-muted ms-2">({{ pd.total_tarifas }})</small>
+                    <a class="btn btn-xs btn-success ms-2" onclick="formModal(0, 'Nueva tarifa', 'add', 'tarifas', '{{ plan.pk }}')" href="javascript:void(0);">
+                        <i class="fa fa-plus"></i> Agregar
+                    </a>
+                    <a class="btn btn-xs btn-primary ms-1" href="?recurso=tarifas&pk_padre={{ plan.pk }}" title="Abrir la ventana de tarifas (con filtros por edad, sexo y dental)">
+                        <i class="fa fa-table-list"></i> Ver/editar las {{ pd.total_tarifas }}
+                    </a>
+                </h6>
+                {% if pd.pivote_rows %}
+                    <div class="table-responsive">
+                    <table class="table table-hover table-sm text-center mb-0 fa-tarifas">
+                        <thead class="table-light">
+                            <tr>
+                                <th rowspan="2" class="align-middle bg-dark text-white">Edad</th>
+                                <th colspan="{{ planes_dentales|length }}" class="bg-info text-white"><i class="fa fa-mars"></i> Masc.</th>
+                                <th colspan="{{ planes_dentales|length }}" class="fa-th-fem"><i class="fa fa-venus"></i> Fem.</th>
+                            </tr>
+                            <tr>
+                                {% for col in columnas_pivote %}
+                                    <th class="bg-light fa-th-dental">{{ col.dental_nombre }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for fila in pd.pivote_rows %}
+                            <tr>
+                                <td class="fw-bold fa-td-edad">{{ fila.edad_min }}-{{ fila.edad_max }}</td>
+                                {% for celda in fila.celdas %}
+                                    <td>
+                                        {% if celda.tarifa %}
+                                            <a href="javascript:void(0);" onclick="formModal({{ celda.tarifa.pk }}, 'Editar tarifa', 'change', 'tarifas', '{{ plan.pk }}')"
+                                               class="fa-tarifa">{{ celda.tarifa.prima_mensual|dinero }}</a>
+                                        {% else %}<span class="text-muted">—</span>{% endif %}
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    </div>
+                {% else %}
+                    <em class="text-muted">Sin tarifas configuradas.</em>
+                {% endif %}
+
+                <h6 class="mt-3 mb-2">
+                    <i class="fa fa-cogs text-info"></i> ¿Cuándo el engine recomienda este plan?
+                    <small class="text-muted ms-2">({{ pd.reglas|length }} regla{{ pd.reglas|length|pluralize }})</small>
+                    <a class="btn btn-xs btn-info ms-2" href="?recurso=reglas&pk_padre={{ aseguradora.pk }}" target="_blank" title="Editar reglas de esta aseguradora">
+                        <i class="fa fa-edit"></i> Reglas
+                    </a>
+                </h6>
+                {% if pd.reglas %}
+                    <table class="table table-sm table-hover mb-0 fa-reglas">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-center" style="width:60px;">Prio.</th>
+                                <th>Cuando se cumple…</th>
+                                <th>Razón devuelta al bot</th>
+                                <th class="text-center" style="width:80px;">Default</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in pd.reglas %}
+                            <tr>
+                                <td class="text-center"><strong>{{ r.prioridad }}</strong></td>
+                                <td>
+                                    <strong>{{ r.nombre }}</strong><br>
+                                    <small class="text-muted">
+                                        {% if r.riesgo %}<span class="badge bg-light text-dark">riesgo={{ r.get_riesgo_display }}</span>{% endif %}
+                                        {% if r.fam %}<span class="badge bg-light text-dark">fam={{ r.get_fam_display }}</span>{% endif %}
+                                        {% if r.budget_intent %}<span class="badge bg-info text-dark">budget={{ r.get_budget_intent_display }}</span>{% endif %}
+                                        {% if r.network_preference %}<span class="badge bg-info text-dark">net={{ r.get_network_preference_display }}</span>{% endif %}
+                                        {% if r.wants_max_protection is True %}<span class="badge bg-warning text-dark">wants_max=Sí</span>
+                                        {% elif r.wants_max_protection is False %}<span class="badge bg-secondary">wants_max=No</span>{% endif %}
+                                        {% if not r.riesgo and not r.fam and not r.budget_intent and not r.network_preference and r.wants_max_protection is None %}
+                                            <em>(sin condiciones — coincide siempre)</em>
+                                        {% endif %}
+                                    </small>
+                                </td>
+                                <td><em>{{ r.razon }}</em></td>
+                                <td class="text-center">
+                                    {% if r.es_default %}<span class="badge bg-success"><i class="fa fa-star"></i></span>{% else %}—{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <p class="small text-muted mt-1 mb-0">
+                        <i class="fa fa-info-circle"></i> Cuando hay que recomendar un plan, el decision engine
+                        evalúa estas reglas en orden de prioridad y devuelve este plan si la primera que matchea apunta acá.
+                    </p>
+                {% else %}
+                    <em class="text-muted small">
+                        Ninguna regla del decision engine apunta a este plan — solo se selecciona si el bot manda
+                        <code>selecciones=[{plan_id={{ plan.pk }}, ...}]</code> explícitamente o
+                        <code>budget_intent="todos"</code>.
+                    </em>
+                {% endif %}
+            </div>
+        </div>
+        {% endwith %}
+    {% empty %}
+        <div class="alert alert-info">No hay planes registrados para esta aseguradora.</div>
+    {% endfor %}
+
+    <div class="d-flex justify-content-between align-items-center mt-4 mb-3" id="dentales">
+        <h5 class="mb-0"><i class="fa fa-tooth text-info"></i> Planes Dentales</h5>
+        <div>
+            <a class="btn btn-sm btn-primary me-2" href="?recurso=planes_dentales&pk_padre={{ aseguradora.pk }}" title="Abrir el listado de planes dentales">
+                <i class="fa fa-list"></i> Ver/editar dentales
+            </a>
+            <a class="btn btn-sm btn-success" onclick="formModal(0, 'Nuevo plan dental', 'add', 'planes_dentales', '{{ aseguradora.pk }}')" href="javascript:void(0);">
+                <i class="fa fa-plus"></i> Agregar
+            </a>
+        </div>
+    </div>
+
+    {% for dd in dentales_data %}
+        {% with pd=dd.plan_dental %}
+        <div class="card mb-3">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <div>
+                    <code class="me-2">{{ pd.codigo }}</code>
+                    <strong>{{ pd.nombre }}</strong>
+                    <span class="badge bg-secondary ms-1">{% if pd.recargo_mensual %}+{{ pd.recargo_mensual|dinero }} al mes{% else %}Sin recargo{% endif %}</span>
+                </div>
+                <div>
+                    <span class="badge bg-info text-dark">{{ dd.total_procedimientos }} procedimientos</span>
+                    <a class="btn btn-xs btn-warning ms-2" onclick="formModal({{ pd.pk }}, 'Editar plan dental', 'change', 'planes_dentales', '{{ aseguradora.pk }}')" href="javascript:void(0);">
+                        <i class="fa fa-edit"></i> Editar
+                    </a>
+                    <a class="btn btn-xs btn-danger ms-1" onclick="eliminarajax({{ pd.pk }}, 'el plan dental {{ pd.nombre|escapejs }}', 'planes_dentales')" href="javascript:void(0);">
+                        <i class="fa fa-trash"></i> Eliminar
+                    </a>
+                    <a class="btn btn-xs btn-success ms-1" onclick="formModal(0, 'Nuevo procedimiento', 'add', 'procedimientos', '{{ pd.pk }}')" href="javascript:void(0);">
+                        <i class="fa fa-plus"></i> Procedimiento
+                    </a>
+                    <a class="btn btn-xs btn-primary ms-1" href="?recurso=procedimientos&pk_padre={{ pd.pk }}" title="Abrir la ventana de procedimientos de este dental">
+                        <i class="fa fa-table-list"></i> Ver/editar todos
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if dd.proc_por_cat %}
+                    {% for cat, items in dd.proc_por_cat %}
+                        <h6 class="fa-proc-categoria">{{ cat }}</h6>
+                        <table class="table table-sm mb-0 fa-procedimientos">
+                            <tbody>
+                            {% for p in items %}
+                                <tr>
+                                    <td class="fa-proc-nombre">{{ p.procedimiento }}</td>
+                                    <td class="text-end fa-num">{% if p.copago > 0 %}{{ p.copago|dinero }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                                    <td class="text-end fa-cob-acciones">
+                                        <a class="text-warning" onclick="formModal({{ p.pk }}, 'Editar', 'change', 'procedimientos', '{{ pd.pk }}')" href="javascript:void(0);" title="Editar"><i class="fa fa-edit"></i></a>
+                                        <a class="text-danger ms-1" onclick="eliminarajax({{ p.pk }}, '{{ p.procedimiento|escapejs }}', 'procedimientos')" href="javascript:void(0);" title="Eliminar"><i class="fa fa-trash"></i></a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    {% endfor %}
+                {% else %}
+                    <em class="text-muted">Sin procedimientos configurados.</em>
+                {% endif %}
+            </div>
+        </div>
+        {% endwith %}
+    {% empty %}
+        <div class="alert alert-info">No hay planes dentales registrados.</div>
+    {% endfor %}
+
+    <div class="modal fade" id="modalDetalle">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="post" enctype="multipart/form-data" action="" id="form-modal-detalle"
+                      class="form-horizontal form-label-left">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h6 class="modal-title m-0"><b id="modalNombre"></b></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body detalleProd"></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=9.2"></script>
+    <script>
+        function formModal(id, text, action, recurso, pkPadre) {
+            recurso = recurso || 'aseguradoras';
+            pkPadre = pkPadre || '';
+            const baseUrl = '/cotimedica/admin/catalogo/';
+            const formEl = document.getElementById('form-modal-detalle');
+            if (formEl) {
+                formEl.action = baseUrl + '?recurso=' + recurso + (pkPadre ? '&pk_padre=' + pkPadre : '');
+            }
+            pantallaespera();
+            $.ajax({
+                type: 'GET',
+                url: baseUrl,
+                data: { action: action, id: id, recurso: recurso, pk_padre: pkPadre },
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result === true) {
+                        $('#modalNombre').html(text);
+                        $('.detalleProd').html(data.data);
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle'), {backdrop: 'static'}).show();
+                    } else {
+                        mensajeWarning(data.message || data.mensaje || 'Error al cargar el formulario.');
+                    }
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning('Error de conexión.');
+                },
+                dataType: 'json'
+            });
+        }
+
+        $(document).on('shown.bs.modal', '#modalDetalle', function () {
+            iniciarWidgetsModal();
+        });
+
+        function iniciarWidgetsModal() {
+            const $modal = $('#modalDetalle');
+            if ($.fn.dropify) {
+                $modal.find('.dropify:not(.dropify-initialized)').each(function () {
+                    $(this).dropify({
+                        messages: {
+                            default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                            replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                            remove: 'Eliminar',
+                        },
+                        imgFileExtensions: ['jpg', 'jpeg', 'png', 'tiff', 'jfif', 'svg']
+                    }).addClass('dropify-initialized');
+                });
+            }
+            if ($.fn.select2) {
+                $modal.find('.select2-simple:not(.select2-hidden-accessible)')
+                      .not('.plan-api-select')
+                      .select2({width: '100%', dropdownParent: $modal});
+            }
+            if (typeof Switchery !== 'undefined') {
+                $modal.find('.js-switch:not(.switchery-initialized)').each(function () {
+                    new Switchery(this, {size: 'small'});
+                    $(this).addClass('switchery-initialized');
+                });
+            }
+        }
+
+        function eliminarajax(pk, nombre, recurso) {
+            recurso = recurso || 'aseguradoras';
+            Swal.fire({
+                title: `Estas a punto de eliminar este registro ${nombre}`,
+                text: "Esta acción es irreversible",
+                type: 'warning',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Si, deseo hacerlo!',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (!result.value) return;
+                pantallaespera();
+                $.post('/cotimedica/admin/catalogo/?recurso=' + recurso,
+                    {action: 'delete', id: pk, csrfmiddlewaretoken: '{{ csrf_token }}'},
+                    function (data) {
+                        typeof cerrarPantallaEspera !== 'undefined' ? cerrarPantallaEspera() : $.unblockUI();
+                        if (data.error === false) {
+                            location.reload();
+                            document.querySelectorAll('.modal.show').forEach(function (m) { bootstrap.Modal.getInstance(m)?.hide(); });
+                        } else {
+                            if (data.mensaje) alertaDanger(data.mensaje);
+                            if (data.message) alertaDanger(data.message);
+                        }
+                    }, "json");
+            });
+        }
+    </script>
+{% endblock %}

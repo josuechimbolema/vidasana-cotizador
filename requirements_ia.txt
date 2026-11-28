@@ -1,0 +1,53 @@
+# Dependencias del motor de IA (asistente ALMA del cotizador de asistencia médica
+# y RAG por aseguradora). Se mantienen APARTE de requirements.txt a propósito: el
+# resto del sistema levanta sin ninguna de estas y el motor de IA se degrada solo,
+# sin tumbar nada. Por eso Django arranca aunque falte todo lo de acá — los imports
+# de langchain son perezosos, dentro de las funciones que los usan.
+#
+# POR QUÉ EXISTE ESTE ARCHIVO
+# El 8/9/2026 el asistente respondía "No module named 'langchain_openai'" en las dos
+# ApiKeys: NINGUNA de estas librerías estaba instalada en el venv del servidor y no
+# figuraban en ningún requirements. Mismo problema que ya había documentado
+# `mgaseguros/requirements_ia.txt`, y se resuelve igual: con un .lock congelado.
+#
+# ⚠️ LA VERSIÓN IMPORTA — NO INSTALAR "LA ÚLTIMA"
+# `pip install langchain` hoy trae la serie 1.x, que tiene la API cambiada y rompe
+# este motor. Las versiones de abajo son las de `mgaseguros/requirements_ia.lock.txt`,
+# el entorno donde este código funciona. Reproducir con:
+#
+#     .venv/bin/pip install -r requirements_ia.lock.txt
+#
+# DIFERENCIA CON EL LOCK DE mgaseguros: aquel se congeló en Python 3.8 y fija
+# numpy==1.19.5, que no existe para el Python 3.12 de este servidor. Acá numpy queda
+# en 1.26.4, que es el techo que impone langchain-community 0.2.19 (pide numpy<2.0.0)
+# y el piso que pide pandas 2.3.2 en Python 3.12.
+
+# ---------------------------------------------------------------------------
+# IMPRESCINDIBLES — sin estos el asistente no responde
+# ---------------------------------------------------------------------------
+langchain-core           # mensajes, documentos y herramientas del motor
+langchain-openai         # cliente de TODOS los proveedores OpenAI-compatibles:
+                         # OpenAI, Gemini, DeepSeek, Huawei MaaS y Ollama
+openai                   # SDK que usa langchain-openai por debajo
+tiktoken                 # conteo de tokens para el tope por respuesta y el consumo
+
+# ---------------------------------------------------------------------------
+# OPCIONALES — si faltan, el motor sigue con menos capacidades
+# ---------------------------------------------------------------------------
+langchain-community      # índice semántico FAISS + lectores de archivo del RAG.
+                         # Es quien obliga a numpy<2. Sin esto el RAG corre solo
+                         # con el índice de texto (BM25 propio, en Python puro).
+faiss-cpu                # motor del índice semántico.
+langchain-text-splitters # troceo al CONSTRUIR un RAG. Sin esto no se indexan
+                         # documentos nuevos; los ya indexados se consultan igual.
+langchain-anthropic      # solo para credenciales de Claude.
+anthropic                # SDK que usa langchain-anthropic por debajo.
+pypdf                    # lectura de PDFs del RAG. Ya venía en requirements.txt.
+
+# ---------------------------------------------------------------------------
+# LO QUE NO SE INSTALA: ES NUESTRO
+# ---------------------------------------------------------------------------
+# El BM25, la fusión RRF y el resto de la recuperación son código propio en Python
+# puro (ia/funciones/). No dependen de `rank_bm25` ni de ningún paquete de búsqueda:
+# por eso el asistente responde aunque se caiga todo lo de arriba menos los cuatro
+# imprescindibles.

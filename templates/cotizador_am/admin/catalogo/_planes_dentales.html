@@ -1,0 +1,52 @@
+{% load presentacion_am %}
+{% include 'cotizador_am/admin/catalogo/_contexto_aseguradora.html' %}
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <p class="m-0 me-auto text-muted">El recargo se suma a la prima mensual de cada persona que elige ese dental.</p>
+    <button type="button" class="btn btn-success" onclick="formModal(0, 'Nuevo plan dental', 'add')">
+        <i class="fas fa-plus-circle me-1" aria-hidden="true"></i>Nuevo plan dental
+    </button>
+</div>
+
+<div class="card cat-tarjeta">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 cat-dentales-tabla">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">Plan dental</th>
+                    <th scope="col" class="text-end">Recargo mensual</th>
+                    <th scope="col">Procedimientos</th>
+                    <th scope="col">Planes con tarifa</th>
+                    <th scope="col" class="text-end"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for d in listado %}
+                <tr>
+                    <td><strong>{{ d.nombre }}</strong> <span class="text-muted small">{{ d.codigo }}</span></td>
+                    <td class="text-end cat-num">{% if d.recargo_mensual %}+{{ d.recargo_mensual|dinero }}{% else %}Sin recargo{% endif %}</td>
+                    <td><a href="?recurso=procedimientos&pk_padre={{ d.pk }}">{{ d.n_proc }} procedimiento{{ d.n_proc|pluralize }}</a></td>
+                    <td>
+                        {% if d.n_planes_tarifa >= n_planes and n_planes %}
+                            <span class="cat-etiqueta cat-etiqueta--ok">{{ d.n_planes_tarifa }} de {{ n_planes }}</span>
+                        {% else %}
+                            <span class="cat-etiqueta cat-etiqueta--alerta">{{ d.n_planes_tarifa }} de {{ n_planes }}: faltan tarifas</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="?recurso=procedimientos&pk_padre={{ d.pk }}" class="btn btn-sm btn-primary">Procedimientos</a>
+                        <button type="button" class="btn btn-sm btn-light" onclick="formModal({{ d.pk }}, 'Editar {{ d.nombre|escapejs }}', 'change')">
+                            <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light" onclick="borrarConArbol({{ d.pk }}, '{{ d.nombre|escapejs }}', 'planes_dentales')" aria-label="Eliminar {{ d.nombre }}">
+                            <i class="fas fa-trash text-danger" aria-hidden="true"></i>
+                        </button>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="cat-vacio">Esta aseguradora no tiene planes dentales. Cargá el primero con «Nuevo plan dental».</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

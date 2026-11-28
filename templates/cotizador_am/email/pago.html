@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pago recibido</title></head>
+<body style="margin:0;padding:0;background:#eef2f7;font-family:'Segoe UI',Arial,sans-serif;color:#1d3557;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;padding:24px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;">
+
+  <tr><td style="background:#1d3557;padding:22px 28px;">
+    <div style="font-size:20px;font-weight:700;color:#ffffff;">{{ nombreempresa|default:"VidaSana" }}</div>
+    <div style="font-size:13px;color:#a8c5e2;margin-top:4px;">Asistencia médica</div>
+  </td></tr>
+
+  <tr><td style="padding:28px 28px 8px;">
+    <span style="display:inline-block;background:#e6f7ee;color:#137a43;font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;">&#10003; PAGO RECIBIDO</span>
+    <h1 style="font-size:22px;margin:16px 0 8px;">¡Gracias, {{ emision.contratante_nombre|title }}!</h1>
+    <p style="font-size:15px;line-height:1.55;color:#4a5b70;margin:0;">
+      La aseguradora confirmó el pago de su póliza. Su asistencia médica está activa.
+    </p>
+  </td></tr>
+
+  <tr><td style="padding:20px 28px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7fb;border-radius:12px;">
+      <tr><td style="padding:18px 20px;">
+        <div style="font-size:12px;letter-spacing:1px;color:#6b7c93;">NÚMERO DE PÓLIZA</div>
+        <div style="font-size:24px;font-weight:700;margin-top:4px;">{{ emision.policy_number }}</div>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:16px 28px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+      <tr><td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">Aseguradora</td>
+          <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:600;">{{ emision.aseguradora.nombre }}</td></tr>
+      <tr><td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">Plan</td>
+          <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:600;">{{ emision.plan.nombre|default:"—" }}</td></tr>
+      <tr><td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">Fecha de pago</td>
+          <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:600;">{{ fecha_pago|default:"—" }}</td></tr>
+      {% if total_mensual %}
+      <tr><td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">Total mensual</td>
+          <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:700;">${{ total_mensual|floatformat:2 }}</td></tr>
+      {% endif %}
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:22px 28px 26px;">
+    <p style="font-size:12px;line-height:1.5;color:#8a94a6;margin:0;">
+      Guarde este correo como comprobante. Si tiene dudas sobre su cobertura, responda a este mensaje
+      o comuníquese con su asesor.
+    </p>
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

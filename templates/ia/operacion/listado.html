@@ -1,0 +1,309 @@
+{% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/ia/operacion.css?v={{ version_css }}">
+{% endblock %}
+{% block content %}
+
+    <ul class="nav nav-pills op-tabs mb-3" role="tablist">
+        {% for clave, nombre, icono in secciones %}
+            <li class="nav-item">
+                <a class="nav-link{% if seccion == clave %} active{% endif %}" href="?seccion={{ clave }}"
+                   {% if seccion == clave %}aria-current="page"{% endif %}>
+                    <i class="fas {{ icono }} me-1"></i>{{ nombre }}
+                    {% if clave == 'editorial' and pendientes %}<span class="badge bg-warning text-dark ms-1">{{ pendientes }}</span>{% endif %}
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+
+    {% if seccion == 'editorial' %}
+        <div class="alert alert-info d-flex align-items-start gap-2 py-2 small mb-3">
+            <i class="fas fa-circle-info mt-1"></i>
+            <div>
+                Lo que se aprueba aquí lo usa el asistente con <strong>todos los brókers</strong>, sin llamar al
+                modelo. Un 👍 de un cliente deja una propuesta pendiente: revísala contra el condicionado y
+                apruébala solo con una fuente que puedas verificar. Aprobar o retirar reconstruye el
+                conocimiento general.
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="d-flex flex-wrap gap-1">
+                <a href="?seccion=editorial" class="btn btn-sm {% if not estado %}btn-primary{% else %}btn-light{% endif %}">Todas</a>
+                {% for valor, etiqueta in estados %}
+                    <a href="?seccion=editorial&estado={{ valor }}"
+                       class="btn btn-sm {% if estado == valor %}btn-primary{% else %}btn-light{% endif %}">{{ etiqueta }}</a>
+                {% endfor %}
+            </div>
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="collapse" data-bs-target="#opNueva"
+                    aria-expanded="false" aria-controls="opNueva">
+                <i class="fas fa-plus me-1"></i>Nueva propuesta
+            </button>
+        </div>
+
+        <div class="collapse mb-3" id="opNueva">
+            <div class="card">
+                <div class="card-body">
+                    <form class="op-form" data-action="add_editorial">
+                        <div class="row g-3">
+                            <div class="col-lg-4">
+                                <label class="form-label" for="id_pregunta">Pregunta</label>
+                                {{ form.pregunta }}
+                                <div class="form-text">Como la escribiría un cliente.</div>
+                            </div>
+                            <div class="col-lg-4">
+                                <label class="form-label" for="id_respuesta">Respuesta</label>
+                                {{ form.respuesta }}
+                                <div class="form-text">Sin precios de una cotización concreta.</div>
+                            </div>
+                            <div class="col-lg-4">
+                                <label class="form-label" for="id_fuente">Fuente</label>
+                                {{ form.fuente }}
+                                <div class="form-text">Documento o cláusula que lo respalda.</div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end mt-3">
+                            <button type="submit" class="btn btn-success btn-sm">
+                                <i class="fas fa-save me-1"></i>Guardar como pendiente
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="op-cards">
+            {% for p in listado %}
+                <article class="op-card is-{{ p.estado }}">
+                    <div class="op-card-head">
+                        <h3 class="op-pregunta">{{ p.pregunta }}</h3>
+                        <span class="badge op-estado op-estado-{{ p.estado }}">{{ p.get_estado_display }}</span>
+                    </div>
+                    <p class="op-respuesta">{{ p.respuesta }}</p>
+                    <p class="op-fuente"><i class="fas fa-book-open me-1"></i>{{ p.fuente }}</p>
+                    {% if p.revisado_en %}
+                        <p class="op-revision">
+                            Revisión {{ p.revision }} · {{ p.revisado_por.get_full_name|default:p.revisado_por }} ·
+                            {{ p.revisado_en|date:'d/m/Y H:i' }}{% if p.motivo %} — {{ p.motivo }}{% endif %}
+                        </p>
+                    {% endif %}
+                    <div class="op-acciones">
+                        {% if p.estado == 'pendiente' %}
+                            <button type="button" class="btn btn-success btn-sm" onclick="revisar({{ p.pk }}, 'aprobar')">
+                                <i class="fas fa-check me-1"></i>Aprobar
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="revisar({{ p.pk }}, 'rechazar')">
+                                <i class="fas fa-xmark me-1"></i>Rechazar
+                            </button>
+                        {% elif p.estado == 'aprobado' %}
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="revisar({{ p.pk }}, 'retirar')">
+                                <i class="fas fa-rotate-left me-1"></i>Retirar
+                            </button>
+                        {% endif %}
+                    </div>
+                </article>
+            {% empty %}
+                <div class="op-vacio">
+                    <i class="fas fa-inbox"></i>
+                    <p>No hay propuestas {% if estado %}en este estado{% else %}todavía{% endif %}. Aparecen cuando un
+                        cliente marca una respuesta como útil, o puedes cargar una con «Nueva propuesta».</p>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if seccion == 'trabajos' %}
+        <div class="op-salud mb-3{% if salud.alerta %} is-alerta{% endif %}">
+            <div><span class="op-salud-num">{{ salud.pendientes }}</span> en cola</div>
+            <div><span class="op-salud-num">{{ salud.ejecutando }}</span> ejecutando</div>
+            <div><span class="op-salud-num">{{ salud.demorados }}</span> demorados</div>
+            <div><span class="op-salud-num">{{ salud.fallidos }}</span> fallidos</div>
+            <div><span class="op-salud-num">{{ salud.completados_24h }}</span> completados en 24 h</div>
+            <div class="op-workers">
+                {% for w in salud.workers %}
+                    <span class="badge {% if w.activo %}bg-success{% else %}bg-secondary{% endif %}">
+                        Worker {{ w.id }}: {% if w.activo %}activo{% else %}sin latido{% endif %}
+                    </span>
+                {% endfor %}
+            </div>
+        </div>
+        {% if salud.workers_sin_latido %}
+            <div class="alert alert-light border small py-2 mb-3">
+                <i class="fas fa-circle-info me-1"></i>
+                Sin worker vivo, cada trabajo corre en un hilo de la web al encolarse. En el servidor:
+                <code>systemctl enable --now vidasana-ia-worker@1</code>.
+            </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-1 mb-3">
+            <a href="?seccion=trabajos" class="btn btn-sm {% if not estado %}btn-primary{% else %}btn-light{% endif %}">Todos</a>
+            {% for valor, etiqueta in estados %}
+                <a href="?seccion=trabajos&estado={{ valor }}"
+                   class="btn btn-sm {% if estado == valor %}btn-primary{% else %}btn-light{% endif %}">{{ etiqueta }}</a>
+            {% endfor %}
+        </div>
+
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0 op-tabla">
+                    <thead>
+                        <tr>
+                            <th>#</th><th>Tipo</th><th>Empresa</th><th>Estado</th><th class="text-end">Intentos</th>
+                            <th>Creado</th><th>Terminado</th><th>Detalle</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in listado %}
+                            <tr>
+                                <td class="op-num">{{ t.pk }}</td>
+                                <td><code>{{ t.tipo }}</code></td>
+                                <td>{{ t.empresa.nombre|default:'Sistema' }}</td>
+                                <td><span class="badge op-estado op-estado-{{ t.estado }}">{{ t.get_estado_display }}</span></td>
+                                <td class="text-end op-num">{{ t.intentos }}{% if t.solicitudes > 1 %} · {{ t.solicitudes }}×{% endif %}</td>
+                                <td class="op-num">{{ t.creado|date:'d/m H:i' }}</td>
+                                <td class="op-num">{{ t.terminado|date:'d/m H:i'|default:'—' }}</td>
+                                <td class="op-detalle">{{ t.error|default:t.resultado.message|default:'' }}</td>
+                                <td class="text-end">
+                                    {% if t.estado == 'fallido' %}
+                                        <button type="button" class="btn btn-warning btn-sm" onclick="accion({{ t.pk }}, 'reintentar')">
+                                            <i class="fas fa-rotate-right me-1"></i>Reintentar
+                                        </button>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="9" class="text-center text-muted py-4">La cola está vacía.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if seccion == 'tarifas' %}
+        <div class="alert alert-info d-flex align-items-start gap-2 py-2 small mb-3">
+            <i class="fas fa-circle-info mt-1"></i>
+            <div>
+                Una tarifa con fecha manda sobre el Catálogo LLM desde ese día. Cada consumo guarda la tarifa con
+                que se calculó: cargar una nueva no cambia lo ya registrado.
+            </div>
+        </div>
+        <div class="d-flex justify-content-end mb-3">
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="collapse" data-bs-target="#opTarifa"
+                    aria-expanded="false" aria-controls="opTarifa">
+                <i class="fas fa-plus me-1"></i>Nueva tarifa
+            </button>
+        </div>
+        <div class="collapse mb-3" id="opTarifa">
+            <div class="card">
+                <div class="card-body">
+                    <form class="op-form" data-action="add_tarifa">
+                        <div class="row g-3">
+                            {% for field in form %}
+                                <div class="{% if field.name == 'fuente' %}col-lg-12{% else %}col-lg-3 col-md-6{% endif %}">
+                                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field }}
+                                    <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="d-flex justify-content-end mt-3">
+                            <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-save me-1"></i>Guardar tarifa</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0 op-tabla">
+                    <thead>
+                        <tr>
+                            <th>Proveedor</th><th>Modelo</th><th>Región</th><th>Desde</th>
+                            <th class="text-end">Entrada</th><th class="text-end">Salida</th>
+                            <th class="text-end">Caché lectura</th><th>Fuente</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in listado %}
+                            <tr>
+                                <td>{{ t.proveedor }}</td>
+                                <td><code>{{ t.modelo }}</code></td>
+                                <td>{{ t.region }}</td>
+                                <td class="op-num">{{ t.vigente_desde|date:'d/m/Y' }}</td>
+                                <td class="text-end op-num">${{ t.entrada }}</td>
+                                <td class="text-end op-num">${{ t.salida }}</td>
+                                <td class="text-end op-num">${{ t.cache_lectura }}</td>
+                                <td class="op-detalle"><a href="{{ t.fuente }}" target="_blank" rel="noopener">{{ t.fuente }}</a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="8" class="text-center text-muted py-4">Sin tarifas con fecha: se usa el Catálogo LLM.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    {% include "paginacion.html" %}
+{% endblock %}
+
+{% block jscript %}
+    <script>
+        function enviar(datos) {
+            datos.csrfmiddlewaretoken = '{{ csrf_token }}';
+            pantallaespera();
+            return $.post('{{ request.path }}', datos, null, 'json').always(function () {
+                setTimeout($.unblockUI, 1);
+            }).done(function (data) {
+                var r = data[0] || {};
+                if (r.error === false) {
+                    location.reload();
+                } else if (r.form) {
+                    mensajeWarning('Revisa los campos marcados.');
+                    r.form.forEach(function (campo) {
+                        Object.keys(campo).forEach(function (nombre) {
+                            $('#id_' + nombre).addClass('is-invalid');
+                            $('#errorMessage' + nombre).text(campo[nombre]);
+                        });
+                    });
+                } else {
+                    mensajeWarning(r.message || 'No se pudo completar.');
+                }
+            }).fail(function () {
+                mensajeWarning('Error en el servidor');
+            });
+        }
+
+        function accion(pk, nombre) {
+            enviar({action: nombre, pk: pk});
+        }
+
+        function revisar(pk, nombre) {
+            var titulos = {aprobar: 'Aprobar para todos los brókers', rechazar: 'Rechazar la propuesta', retirar: 'Retirar del conocimiento'};
+            Swal.fire({
+                title: titulos[nombre],
+                input: 'textarea',
+                inputPlaceholder: nombre === 'aprobar' ? 'Qué verificaste y contra qué documento' : 'Por qué',
+                showCancelButton: true,
+                confirmButtonText: 'Confirmar',
+                cancelButtonText: 'Cancelar',
+                inputValidator: function (valor) {
+                    if (!valor || !valor.trim()) { return 'Escribe el motivo.'; }
+                }
+            }).then(function (resultado) {
+                if (resultado.value) {
+                    enviar({action: nombre, pk: pk, motivo: resultado.value});
+                }
+            });
+        }
+
+        $(document).on('submit', '.op-form', function (e) {
+            e.preventDefault();
+            var datos = {action: $(this).data('action')};
+            $(this).find('.is-invalid').removeClass('is-invalid');
+            $(this).serializeArray().forEach(function (c) { datos[c.name] = c.value; });
+            enviar(datos);
+        });
+    </script>
+{% endblock %}

@@ -1,0 +1,627 @@
+{% extends 'base.html' %}
+{% block content %}
+
+    <div class="alert alert-info d-flex align-items-start gap-2 py-2 small mb-3">
+        <i class="fas fa-circle-info mt-1"></i>
+        <div>
+            Una ApiKey junta todo lo del proveedor: <strong>proveedor, modelo, endpoint y
+            llave</strong>, y un <strong>uso</strong>. Todos los brókers usan las mismas: la
+            columna <strong>En uso como</strong> dice qué hace hoy cada una. El chat y los
+            embeddings se eligen en <a href="/ia/admin/configuracion-sistema/"><strong>IA del sistema</strong></a>
+            y la voz se publica en el <a href="/ia/admin/laboratorio-voz/"><strong>Laboratorio de voz</strong></a>.
+            Los modelos y sus tarifas salen de <strong>Catálogo LLM</strong>.
+            <div class="mt-1">
+                Ollama Cloud: endpoint <code>https://ollama.com/v1</code> y su token como llave.
+                Ollama local: <code>http://IP:11434</code> sin llave. El resto de los
+                proveedores: solo la llave.
+            </div>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <button class="btn btn-light border btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#guiaApikeys"
+                aria-expanded="false" aria-controls="guiaApikeys">
+            <i class="fas fa-book-open me-1" aria-hidden="true"></i>Guía de usos y roles
+        </button>
+        <div class="collapse" id="guiaApikeys">
+            <div class="card card-body mt-2">
+                <div class="row g-4">
+                    <div class="col-lg-6">
+                        <h6 class="mb-2">Uso: para qué sirve la llave</h6>
+                        <dl class="mb-0">
+                            {% for etiqueta, ayuda in guia_usos %}
+                                <dt class="fw-semibold">{{ etiqueta }}</dt>
+                                <dd class="small text-body-secondary mb-2">{{ ayuda }}</dd>
+                            {% endfor %}
+                        </dl>
+                    </div>
+                    <div class="col-lg-6">
+                        <h6 class="mb-2">En uso como: qué está haciendo hoy</h6>
+                        <dl class="mb-0">
+                            {% for etiqueta, clase, ayuda in guia_roles %}
+                                <dt><span class="badge fs-6 fw-semibold {{ clase }}">{{ etiqueta }}</span></dt>
+                                <dd class="small text-body-secondary mb-2 mt-1">{{ ayuda }}</dd>
+                            {% endfor %}
+                            <dt class="fw-semibold">Sin uso: disponible</dt>
+                            <dd class="small text-body-secondary mb-0">Está cargada y encendida, pero hoy no la usa nada. Se le da un rol con «Asignar».</dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if con_error or sin_probar %}
+        <div class="alert alert-warning d-flex align-items-center justify-content-between gap-2 py-2 small mb-3">
+            <div>
+                <i class="fas fa-triangle-exclamation me-1"></i>
+                {% if con_error %}<b>{{ con_error }}</b> llave{{ con_error|pluralize:"s" }} con error de la última prueba.{% endif %}
+                {% if sin_probar %}<b>{{ sin_probar }}</b> sin probar nunca: no sabemos si responden.{% endif %}
+            </div>
+            <button type="button" class="btn btn-sm btn-warning" onclick="probarTodas()">
+                <i class="fas fa-plug-circle-check me-1"></i>Probar todas
+            </button>
+        </div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Búsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0"
+                                   placeholder="Nombre o modelo..." name="criterio" value="{{ criterio }}">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Uso</label>
+                        <select name="uso" class="form-select">
+                            <option value="">Todos</option>
+                            {% for valor, etiqueta in usos %}
+                                <option value="{{ valor }}" {% if uso == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Estado</label>
+                        <select name="estado" class="form-select">
+                            <option value="">Todas</option>
+                            <option value="apagadas" {% if estado == 'apagadas' %}selected{% endif %}>Apagadas</option>
+                            <option value="con_error" {% if estado == 'con_error' %}selected{% endif %}>Con error</option>
+                            <option value="sin_probar" {% if estado == 'sin_probar' %}selected{% endif %}>Sin probar</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Acciones</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-1"></i>
+                            </button>
+                            {% if url_vars %}
+                                <a href="{{ ruta }}" class="btn btn-default">
+                                    <i class="fas fa-sync-alt"></i>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row align-items-center mb-3">
+        <div class="col-md-12 d-flex flex-wrap gap-2">
+            <a href="javascript:void(0)" onclick="formModal(0, 'Nueva ApiKey', 'add')" class="btn btn-success btn-sm">
+                <i class="fas fa-plus-circle me-2"></i> Nueva ApiKey
+            </a>
+            <button type="button" class="btn btn-primary btn-sm" onclick="probarTodas()">
+                <i class="fas fa-plug-circle-check me-2"></i> Probar todas
+            </button>
+            <a href="/ia/admin/catalogo-llm/" class="btn btn-secondary btn-sm">
+                <i class="fas fa-list-ul me-2"></i> Catálogo LLM
+            </a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>ApiKey</th>
+                        <th>Uso <i class="fas fa-circle-info text-body-secondary tu" tabindex="0" aria-label="Qué es el uso"
+                                   title="Para qué sirve la llave. Pase el mouse por el ícono de cada fila para ver dónde se usa."></i></th>
+                        <th>En uso como <i class="fas fa-circle-info text-body-secondary tu" tabindex="0" aria-label="Qué es en uso como"
+                                   title="Qué está haciendo hoy la llave en el sistema. Pase el mouse por cada etiqueta para ver dónde."></i></th>
+                        <th class="text-center">Activa</th>
+                        <th>Prueba</th>
+                        <th class="text-end">Consumo</th>
+                        <th class="text-center">Acción</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for l in listado %}
+                        <tr class="{% if not l.activo %}opacity-75{% endif %}">
+                            <td>
+                                <div class="fw-semibold">
+                                    {{ l.nombre }}
+                                    {% if not l.activo %}<span class="badge bg-secondary ms-1">Apagada</span>{% endif %}
+                                    {% if not l.credenciales_completas %}<span class="badge bg-warning text-dark ms-1">Falta la llave</span>{% endif %}
+                                </div>
+                                <div class="small text-body-secondary">{{ l.get_proveedor_display }} · <code>{{ l.modelo_efectivo }}</code></div>
+                                <div class="small text-body-secondary">{{ l.base_url|default:"API oficial del proveedor" }}</div>
+                                {% if l.ultimo_error %}<div class="small text-danger mt-1">{{ l.ultimo_error|truncatechars:140 }}</div>{% endif %}
+                            </td>
+                            <td style="min-width: 220px;">
+                                <div class="d-flex align-items-center gap-2">
+                                    <select class="form-select form-select-sm fw-semibold" aria-label="Uso de {{ l.nombre }}"
+                                            data-actual="{{ l.uso }}" onchange="cambiarUso({{ l.pk }}, this)">
+                                        {% for valor, etiqueta in usos %}
+                                            <option value="{{ valor }}" {% if l.uso == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <i class="fas fa-circle-info text-primary tu" tabindex="0" aria-label="Dónde se usa: {{ l.ayuda_uso }}" title="{{ l.ayuda_uso }}"></i>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column align-items-start gap-1">
+                                    {% for texto, clase, ayuda in l.roles %}
+                                        <span class="badge fs-6 fw-semibold {{ clase }} tu" tabindex="0" title="{{ ayuda }}">{{ texto }}</span>
+                                    {% empty %}
+                                        <span class="text-body-secondary small">{% if l.activo %}Sin uso: disponible{% else %}Apagada{% endif %}</span>
+                                    {% endfor %}
+                                    {% if l.activo %}
+                                        <div class="dropdown">
+                                            <button class="btn btn-light btn-sm dropdown-toggle border" type="button"
+                                                    data-bs-toggle="dropdown" aria-expanded="false">Asignar</button>
+                                            <ul class="dropdown-menu">
+                                                {% if l.uso == 'chatbot' and not l.predeterminada_chatbot %}
+                                                    <li><a class="dropdown-item" href="javascript:void(0)" onclick="asignarRol({{ l.pk }}, 'chat', '{{ l.nombre|escapejs }}')">Chat de todos los brókers</a></li>
+                                                {% endif %}
+                                                {% if l.uso == 'embeddings' and not l.predeterminada_embeddings %}
+                                                    <li><a class="dropdown-item" href="javascript:void(0)" onclick="asignarRol({{ l.pk }}, 'embeddings', '{{ l.nombre|escapejs }}')">Vectorizar los RAG</a></li>
+                                                {% endif %}
+                                                {% if not l.predeterminada %}
+                                                    <li><a class="dropdown-item" href="javascript:void(0)" onclick="asignarRol({{ l.pk }}, 'admin', '{{ l.nombre|escapejs }}')">Tareas administrativas</a></li>
+                                                {% endif %}
+                                                {% if l.uso == 'voz' %}
+                                                    <li><a class="dropdown-item" href="/ia/admin/laboratorio-voz/">La voz se elige y publica en el Laboratorio de voz</a></li>
+                                                {% endif %}
+                                            </ul>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-block m-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" {% if l.activo %}checked{% endif %}
+                                           aria-label="{{ l.nombre }} encendida" onchange="cambiarActiva({{ l.pk }}, this, '{{ l.nombre|escapejs }}', {{ l.roles|length }}, '{{ l.uso }}')">
+                                </div>
+                            </td>
+                            <td class="text-nowrap">
+                                {% if not l.ultima_prueba %}
+                                    <span class="badge bg-light text-dark border">Sin probar</span>
+                                {% elif l.ultimo_estado == 'ok' %}
+                                    <span class="badge bg-success">Responde</span>
+                                    <div class="small text-body-secondary">{{ l.ultima_latencia }} ms · {{ l.ultima_prueba|date:"d/m H:i" }}</div>
+                                {% else %}
+                                    <span class="badge bg-danger">{{ l.get_ultimo_estado_display }}</span>
+                                    <div class="small text-body-secondary">{{ l.ultima_prueba|date:"d/m H:i" }}</div>
+                                {% endif %}
+                                <div class="mt-1">
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="probarApikey({{ l.pk }}, '{{ l.nombre|escapejs }}')">
+                                        <i class="fas fa-plug-circle-check me-1" aria-hidden="true"></i>Probar
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="fw-medium">${{ l.consumo_costo|default:0|floatformat:4 }}</div>
+                                <div class="small text-body-secondary">{{ l.consumo_llamadas|default:0 }} llamada{{ l.consumo_llamadas|default:0|pluralize }} · {{ l.consumo_tokens|default:0|floatformat:"0g" }} tokens</div>
+                            </td>
+                            <td class="text-center">
+                                <div class="dropdown">
+                                    <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                                            aria-label="Acciones de {{ l.nombre }}" style="background: none; border: none;">
+                                        <i class="fas fa-ellipsis-v" aria-hidden="true"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="verConsumo({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-chart-column me-2 text-info"></i>Consumo</a></li>
+                                        <li><a class="dropdown-item" href="/ia/admin/consumo/?credencial_id={{ l.pk }}"><i class="fas fa-list-check me-2 text-secondary"></i>Trazabilidad</a></li>
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="formModal({{ l.pk }}, 'Editar ApiKey', 'change')"><i class="fas fa-edit me-2 text-primary"></i>Editar</a></li>
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="formModal({{ l.pk }}, 'Duplicar «{{ l.nombre|escapejs }}» para otro uso', 'duplicar')"><i class="fas fa-clone me-2 text-primary"></i>Duplicar para otro uso</a></li>
+                                        {% if l.ultimo_error %}
+                                            <li><a class="dropdown-item" href="javascript:void(0)" onclick="accionSimple({{ l.pk }}, 'limpiar_error')"><i class="fas fa-eraser me-2 text-warning"></i>Limpiar error</a></li>
+                                        {% endif %}
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="eliminarajax({{ l.pk }}, '{{ l.nombre|escapejs }}', 'delete', '{{ dict_url_vars }}')"><i class="fas fa-trash me-2 text-danger"></i>Eliminar</a></li>
+                                    </ul>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                <i class="fas fa-key fa-2x mb-2 d-block" aria-hidden="true"></i>
+                                Todavía no hay ApiKeys cargadas: sin una llave el asistente no puede contestar.
+                                <div class="mt-2">
+                                    <a href="javascript:void(0)" onclick="formModal(0, 'Nueva ApiKey', 'add')" class="btn btn-success btn-sm">
+                                        <i class="fas fa-plus-circle me-2"></i>Nueva ApiKey
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {% include "paginacion.html" %}
+
+    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <form method="post" action="{{ ruta }}" class="form">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h6 class="modal-title m-0" id="modalNombre"></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body detalleProdModal"></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalConsumo" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0" id="consumoTitulo">Consumo de la ApiKey</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label small mb-1" for="consumoDesde">Desde</label>
+                            <input type="date" id="consumoDesde" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small mb-1" for="consumoHasta">Hasta</label>
+                            <input type="date" id="consumoHasta" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6 d-flex gap-2">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="recargarConsumo()">
+                                <i class="fas fa-search me-1"></i>Aplicar
+                            </button>
+                            <a id="consumoTrazabilidad" href="#" class="btn btn-secondary btn-sm">
+                                <i class="fas fa-list-check me-1"></i>Ver llamada por llamada
+                            </a>
+                        </div>
+                    </div>
+                    <div id="consumoCuerpo"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=1"></script>
+    <script>
+        var credencialConsumo = null;
+
+        function formModal(id, text, action) {
+            pantallaespera();
+            $.ajax({
+                type: "GET",
+                url: `{{ request.path }}`,
+                data: {'action': action, 'pk': id},
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result === true) {
+                        $('#modalNombre').html(text);
+                        $('.detalleProdModal').html(data.data);
+                        $('.detalleProdModal .select2').select2({
+                            width: '100%',
+                            dropdownParent: $('#modalDetalle')
+                        });
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle')).show();
+                    } else {
+                        mensajeWarning(data.message);
+                    }
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning("Error de conexión.");
+                },
+                dataType: "json"
+            });
+        }
+
+        function probarApikey(pk, nombre) {
+            pantallaespera('Probando', 'Llamando al proveedor...');
+            $.post('{{ request.path }}', {
+                csrfmiddlewaretoken: '{{ csrf_token }}',
+                action: 'probar',
+                id: pk
+            }, function (data) {
+                setTimeout($.unblockUI, 1);
+                var r = data[0] || {};
+                if (r.error) {
+                    mensajeWarning(r.message || 'No se pudo probar.');
+                    return;
+                }
+                var p = r.prueba || {};
+                var detalle = '<div class="text-start small">' +
+                    '<div><b>Proveedor:</b> ' + p.proveedor + '</div>' +
+                    '<div><b>Modelo probado:</b> ' + p.modelo + '</div>' +
+                    (p.latencia !== null ? '<div><b>Latencia:</b> ' + p.latencia + ' ms</div>' : '') +
+                    '<div class="mt-2">' + p.message + '</div>' +
+                    (p.activo === false ? '<div class="mt-2 text-danger">La llave quedó apagada.</div>' : '') +
+                    '</div>';
+                Swal.fire({
+                    title: p.ok ? nombre + ' responde' : 'Falló ' + nombre,
+                    html: detalle,
+                    type: p.ok ? 'success' : 'error',
+                    confirmButtonText: 'Cerrar'
+                }).then(function () {
+                    location.reload();
+                });
+            }, 'json').fail(function () {
+                setTimeout($.unblockUI, 1);
+                mensajeWarning('Error en el servidor');
+            });
+        }
+
+        function probarTodas() {
+            pantallaespera('Probando', 'Llamando a cada proveedor...');
+            $.post('{{ request.path }}', {
+                csrfmiddlewaretoken: '{{ csrf_token }}',
+                action: 'probar_todas'
+            }, function (data) {
+                setTimeout($.unblockUI, 1);
+                var r = data[0] || {};
+                if (r.error) {
+                    mensajeWarning(r.message || 'No se pudo probar.');
+                    return;
+                }
+                var filas = (r.pruebas || []).map(function (p) {
+                    var icono = p.ok ? '✅' : '❌';
+                    return '<tr><td class="text-start">' + icono + ' ' + p.nombre + '</td>' +
+                        '<td class="text-start small">' + p.modelo + '</td>' +
+                        '<td class="text-start small">' + p.message + '</td></tr>';
+                }).join('');
+                Swal.fire({
+                    title: r.resumen,
+                    html: '<div class="table-responsive"><table class="table table-sm">' +
+                        '<thead><tr><th class="text-start">ApiKey</th><th class="text-start">Modelo</th>' +
+                        '<th class="text-start">Resultado</th></tr></thead><tbody>' + filas +
+                        '</tbody></table></div>',
+                    width: 800,
+                    confirmButtonText: 'Cerrar'
+                }).then(function () {
+                    location.reload();
+                });
+            }, 'json').fail(function () {
+                setTimeout($.unblockUI, 1);
+                mensajeWarning('Error en el servidor');
+            });
+        }
+
+        function postCredencial(datos, alFallar) {
+            pantallaespera();
+            datos.csrfmiddlewaretoken = '{{ csrf_token }}';
+            $.post('{{ request.path }}', datos, function (data) {
+                setTimeout($.unblockUI, 1);
+                var r = data[0] || {};
+                if (r.error === false) {
+                    location.reload();
+                } else {
+                    mensajeWarning(r.message || 'No se pudo completar.');
+                    if (alFallar) alFallar();
+                }
+            }, 'json').fail(function () {
+                setTimeout($.unblockUI, 1);
+                mensajeWarning('Error en el servidor');
+                if (alFallar) alFallar();
+            });
+        }
+
+        function confirmar(titulo, texto, alAceptar, alCancelar) {
+            Swal.fire({
+                title: titulo, text: texto, type: 'question', showCancelButton: true,
+                allowOutsideClick: false, confirmButtonColor: '#3085d6', cancelButtonColor: '#d33',
+                confirmButtonText: 'Sí, cambiar', cancelButtonText: 'Cancelar'
+            }).then(function (result) {
+                if (result.value) alAceptar(); else if (alCancelar) alCancelar();
+            });
+        }
+
+        function cambiarUso(pk, select) {
+            var anterior = select.getAttribute('data-actual');
+            var volver = function () { select.value = anterior; };
+            var etiqueta = select.options[select.selectedIndex].text;
+            confirmar('¿Cambiar el uso a «' + etiqueta + '»?',
+                'Si era la llave del chat o de los embeddings, deja de serlo.',
+                function () { postCredencial({action: 'uso', id: pk, uso: select.value}, volver); }, volver);
+        }
+
+        function asignarRol(pk, rol, nombre) {
+            var textos = {
+                chat: 'Va a responder el chat de todos los brókers.',
+                embeddings: 'Va a vectorizar los RAG. Si su modelo no es el de los índices, la búsqueda semántica queda en pausa hasta reconstruirlos.',
+                admin: 'Va a hacer las tareas administrativas: resúmenes y banco de pruebas.'
+            };
+            confirmar('¿Asignar «' + nombre + '»?', textos[rol],
+                function () { postCredencial({action: 'rol', id: pk, rol: rol}); });
+        }
+
+        function cambiarActiva(pk, check, nombre, roles, uso) {
+            var volver = function () { check.checked = !check.checked; };
+            if (check.checked && uso === 'voz') {
+                confirmar('¿Encender «' + nombre + '»?', 'Credencial de voz hay una sola: la que esté encendida ahora se apaga.',
+                    function () { postCredencial({action: 'activar', id: pk}, volver); }, volver);
+                return;
+            }
+            if (!check.checked && roles > 0) {
+                confirmar('¿Apagar «' + nombre + '»?', 'Hoy está en uso: lo que hace pasa a otra llave o queda sin llave.',
+                    function () { postCredencial({action: 'activar', id: pk}, volver); }, volver);
+                return;
+            }
+            postCredencial({action: 'activar', id: pk}, volver);
+        }
+
+        function accionSimple(pk, accion) {
+            pantallaespera();
+            $.post('{{ request.path }}', {
+                csrfmiddlewaretoken: '{{ csrf_token }}',
+                action: accion,
+                id: pk
+            }, function (data) {
+                setTimeout($.unblockUI, 1);
+                var r = data[0] || {};
+                if (r.error === false) {
+                    location.reload();
+                } else {
+                    mensajeWarning(r.message || 'No se pudo completar.');
+                }
+            }, 'json').fail(function () {
+                setTimeout($.unblockUI, 1);
+                mensajeWarning('Error en el servidor');
+            });
+        }
+
+        function verConsumo(pk, nombre) {
+            credencialConsumo = pk;
+            document.getElementById('consumoTitulo').textContent = 'Consumo de ' + nombre;
+            document.getElementById('consumoDesde').value = '';
+            document.getElementById('consumoHasta').value = '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalConsumo')).show();
+            recargarConsumo();
+        }
+
+        function tablaConsumo(titulo, filas, etiquetaColumna) {
+            if (!filas || !filas.length) {
+                return '<div class="col-lg-6"><div class="card h-100"><div class="card-body">' +
+                    '<h6 class="mb-2">' + titulo + '</h6>' +
+                    '<p class="text-muted small mb-0">Sin consumo en el período.</p>' +
+                    '</div></div></div>';
+            }
+            var cuerpo = filas.map(function (f) {
+                return '<tr><td>' + f.etiqueta + '</td>' +
+                    '<td class="text-end">' + f.llamadas + '</td>' +
+                    '<td class="text-end">' + f.tokens + '</td>' +
+                    '<td class="text-end">$' + f.costo + '</td></tr>';
+            }).join('');
+            return '<div class="col-lg-6"><div class="card h-100"><div class="card-body">' +
+                '<h6 class="mb-2">' + titulo + '</h6>' +
+                '<div class="table-responsive"><table class="table table-sm table-striped mb-0">' +
+                '<thead class="table-light"><tr><th>' + etiquetaColumna + '</th>' +
+                '<th class="text-end">Llamadas</th><th class="text-end">Tokens</th>' +
+                '<th class="text-end">Costo USD</th></tr></thead><tbody>' + cuerpo +
+                '</tbody></table></div></div></div></div>';
+        }
+
+        function recargarConsumo() {
+            if (!credencialConsumo) return;
+            var cuerpo = document.getElementById('consumoCuerpo');
+            cuerpo.innerHTML = '<p class="text-muted small mb-0">Cargando...</p>';
+            $.get('{{ request.path }}', {
+                action: 'consumo',
+                pk: credencialConsumo,
+                desde: document.getElementById('consumoDesde').value,
+                hasta: document.getElementById('consumoHasta').value
+            }, function (data) {
+                if (!data.result) {
+                    cuerpo.innerHTML = '<p class="text-danger small mb-0">' + (data.message || 'No se pudo leer el consumo.') + '</p>';
+                    return;
+                }
+                document.getElementById('consumoDesde').value = data.desde;
+                document.getElementById('consumoHasta').value = data.hasta;
+                document.getElementById('consumoTrazabilidad').href = data.url_trazabilidad;
+                var t = data.totales;
+                var tarjetas = [
+                    ['Llamadas', t.llamadas],
+                    ['Tokens totales', t.tokens],
+                    ['Entrada / Salida', t.entrada + ' / ' + t.salida],
+                    ['Costo USD', '$' + t.costo]
+                ].map(function (par) {
+                    return '<div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">' +
+                        '<div class="text-muted fs-13">' + par[0] + '</div>' +
+                        '<div class="fs-5 fw-bold">' + par[1] + '</div>' +
+                        '</div></div></div>';
+                }).join('');
+
+                var dias = (data.por_dia || []).map(function (d) {
+                    return '<tr><td>' + d.dia + '</td>' +
+                        '<td class="text-end">' + d.llamadas + '</td>' +
+                        '<td class="text-end">' + d.tokens + '</td>' +
+                        '<td class="text-end">$' + d.costo + '</td></tr>';
+                }).join('');
+                var tablaDias = dias
+                    ? '<div class="card mb-3"><div class="card-body"><h6 class="mb-2">Día por día</h6>' +
+                      '<div class="table-responsive" style="max-height:260px"><table class="table table-sm table-striped mb-0">' +
+                      '<thead class="table-light"><tr><th>Día</th><th class="text-end">Llamadas</th>' +
+                      '<th class="text-end">Tokens</th><th class="text-end">Costo USD</th></tr></thead>' +
+                      '<tbody>' + dias + '</tbody></table></div></div></div>'
+                    : '<div class="alert alert-light border small">Esta ApiKey no registró consumo en el período.</div>';
+
+                cuerpo.innerHTML = '<div class="row g-2 mb-3">' + tarjetas + '</div>' + tablaDias +
+                    '<div class="row g-2">' +
+                    tablaConsumo('Por origen', data.por_origen, 'Origen') +
+                    tablaConsumo('Por empresa', data.por_empresa, 'Empresa') +
+                    tablaConsumo('Por modelo', data.por_modelo, 'Modelo') +
+                    '</div>';
+            }, 'json').fail(function () {
+                cuerpo.innerHTML = '<p class="text-danger small mb-0">Error de conexión.</p>';
+            });
+        }
+
+        function eliminarajax(pk, nombre, accion, dict_url_vars = "", titulo = `Estas a punto de eliminar este registro ${nombre}`) {
+            Swal.fire({
+                title: titulo,
+                text: "Esta acción es irreversible",
+                type: 'warning',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Sí, deseo hacerlo!',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.value) {
+                    pantallaespera();
+                    $.ajax({
+                        type: 'POST',
+                        url: '{{ request.path }}',
+                        data: {
+                            csrfmiddlewaretoken: '{{ csrf_token }}',
+                            action: accion,
+                            id: pk,
+                            dict_url_vars: dict_url_vars
+                        },
+                        dataType: "json"
+                    }).done(function (data) {
+                        setTimeout($.unblockUI, 1);
+                        if (data[0] && data[0].error === false) {
+                            location.reload();
+                        } else {
+                            mensajeWarning(data[0] ? data[0].message : 'No se pudo eliminar.');
+                        }
+                    }).fail(function () {
+                        setTimeout($.unblockUI, 1);
+                        mensajeWarning('Error en el servidor');
+                    });
+                }
+            })
+        }
+    </script>
+{% endblock %}

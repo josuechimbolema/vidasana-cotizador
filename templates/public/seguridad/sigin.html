@@ -1,0 +1,103 @@
+{% extends 'public/seguridad/base_auth.html' %}
+
+{% block au_eyebrow %}Portal de brókers{% endblock %}
+{% block au_title %}Iniciar sesión{% endblock %}
+{% block au_sub %}Ingresá para cotizar asistencia médica, emitir en línea y seguir tu cartera.{% endblock %}
+
+{% block auth_body %}
+    <form action="/login/" method="post" id="frm-logear">
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <div class="mb-3">
+            <label class="form-label" for="username">Usuario</label>
+            <input type="text" class="form-control" id="username" name="usuario"
+                   placeholder="Tu nombre de usuario" required>
+        </div>
+        <div class="mb-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between">
+                <label class="form-label mb-1" for="userpassword">Contraseña</label>
+                <a class="au-link" style="font-size:.8rem" href="/restorepass/">¿La olvidaste?</a>
+            </div>
+            <div class="au-pass">
+                <input type="password" class="form-control" name="password"
+                       id="userpassword" placeholder="Tu contraseña" required>
+                <button type="button" class="au-pass-toggle" aria-label="Mostrar u ocultar contraseña">
+                    <i class="fas fa-eye"></i>
+                </button>
+            </div>
+        </div>
+        <div class="text-end mt-2 mb-3">
+            <a class="au-link" style="font-size:.8rem" href="/restoreusername/">¿Olvidaste tu usuario?</a>
+        </div>
+        <button class="btn btn-primary" type="submit">
+            Ingresar al portal <i class="fas fa-arrow-right-to-bracket ms-1"></i>
+        </button>
+    </form>
+{% endblock %}
+
+{% block au_links %}
+    <p class="mb-0">¿No tiene acceso? Solicite su cuenta al administrador de su empresa.</p>
+{% endblock %}
+
+{% block auth_jscript %}
+    <script src="/static/js/sysend.js"></script>
+    <script src="/static/js/infoClient.js?v2"></script>
+    <script>
+        const infoClientePendiente = getClientInfo();
+        let enviando = false;
+
+        $('#frm-logear').on('submit', async function (e) {
+            e.preventDefault();
+            if (enviando) return;
+            enviando = true;
+            pantallaespera();
+            var frmData = new FormData($(this)[0]);
+
+            const clientInfo = await infoClientePendiente;
+            frmData.append('navegador', clientInfo.browser);
+            frmData.append('sistema_operativo', clientInfo.os);
+            frmData.append('tipo_dispositivo', clientInfo.deviceType);
+            frmData.append('ip_cliente_js', clientInfo.clientIP);
+            frmData.append('tamano_pantalla', clientInfo.screenSize);
+
+            $.ajax({
+                url: '/login/',
+                data: frmData,
+                method: 'POST',
+                dataType: 'json',
+                cache: false,
+                contentType: false,
+                processData: false,
+                success: function (data) {
+                    if (data.resp === true) {
+                        if (data.redirect) {
+                            localStorage.clear();
+                            localStorage.setItem('sessionid', data.sessionid);
+                            window.name = data.sessionid;
+                            window.location = data.redirect;
+                            sysend.broadcast('login_successful', {
+                                sessionid: data.sessionid,
+                                url: data.url,
+                                timestamp: new Date().getTime()
+                            });
+                        } else {
+                            location = "/";
+                        }
+                    } else {
+                        enviando = false;
+                        $.unblockUI();
+                        mensajeDanger(data.error);
+                    }
+                },
+                error: function (jqXHR) {
+                    enviando = false;
+                    $.unblockUI();
+                    if (jqXHR.status === 403) {
+                        location.reload();
+                    }
+                    mensajeDanger('Error de conexión.');
+                }
+            });
+        });
+    </script>
+{% endblock %}

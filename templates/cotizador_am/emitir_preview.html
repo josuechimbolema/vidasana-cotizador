@@ -1,0 +1,138 @@
+{% extends 'public/landing/baselanding.html' %}
+{% load presentacion_am %}
+
+{% block nav %}{% include 'cotizador_am/publico/_nav_cotizador.html' %}{% endblock %}
+{% block whatsapp_fab %}{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylecotam/vidasana.css?v=1">
+    <link rel="stylesheet" href="/static/css/public/cotizador_am.css?v=4">
+    <link rel="stylesheet" href="/static/cotiam/emitir_cliente.css?v=10">
+    <link rel="stylesheet" href="/static/css/public/ficha_plan_am.css?v=1">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.blockUI/2.70/jquery.blockUI.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="/static/js/public/cotizador_am.js?v=2"></script>
+    <link rel="stylesheet" href="/static/css/public/glass_am.css?v=3">
+{% endblock %}
+
+{% block content %}
+
+<section class="hero-am">
+    <div class="container">
+        <div class="hero-eyebrow"><i class="fas fa-file-circle-check"></i> Emisión registrada</div>
+        <div class="hero-emitir-row">
+            <div class="hero-text">
+                <h1>{% if emision.estado == 'CREADA' %}Póliza <span class="accent">emitida</span>{% else %}Emisión <span class="accent">en proceso</span>{% endif %}</h1>
+                <p>Esta cotización ya se envió a la aseguradora. Aquí está el detalle de lo emitido.</p>
+            </div>
+            {% if emision.aseguradora.logo %}
+                <div class="hero-aseg"><img src="{{ emision.aseguradora.logo.url }}" alt="{{ emision.aseguradora.nombre }}"></div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<div class="container-am">
+<div class="emitir-wrap">
+
+    <div class="am-card emitir-sec">
+        <div class="step-body">
+            <div class="pv-estado {% if emision.estado == 'CREADA' %}ok{% else %}pend{% endif %}">
+                <i class="fas {% if emision.estado == 'CREADA' %}fa-circle-check{% else %}fa-clock{% endif %}"></i>
+                {{ emision.get_estado_display }}
+            </div>
+            <div class="pv-grid">
+                <div class="pv-item"><span>Nº de póliza</span><b>{{ emision.policy_number|default:"—" }}</b></div>
+                <div class="pv-item"><span>Nº de trámite</span><b>{{ emision.issuance_id|default:"—" }}</b></div>
+                <div class="pv-item"><span>Nº de solicitud</span><b>{{ emision.quote_id|default:"—" }}</b></div>
+                <div class="pv-item"><span>Fecha de emisión</span><b>{{ emision.fecha_registro|date:"d/m/Y" }} {{ emision.fecha_registro|time:"H:i" }}</b></div>
+            </div>
+        </div>
+    </div>
+
+    <section class="am-card emitir-sec emitir-producto" aria-labelledby="emitido-titulo">
+        <div class="step-body">
+            <div class="emitir-resumen">
+                {% if emision.aseguradora.logo %}
+                    <img src="{{ emision.aseguradora.logo.url }}" alt="{{ emision.aseguradora.nombre }}" class="aseg-logo">
+                {% endif %}
+                <div class="info">
+                    <div class="aseg">Plan emitido</div>
+                    <h2 class="plan" id="emitido-titulo">{{ emision.aseguradora.nombre }} · {{ presentacion.plan.nombre|default:emision.plan.nombre }}</h2>
+                </div>
+                <div class="total-grupo">
+                    {% if presentacion.total_completo %}
+                        <span class="lbl">Total mensual{% if presentacion.es_grupo %} · {{ presentacion.cantidad }} personas{% endif %}</span>
+                    {% else %}
+                        <span class="lbl">Prima mensual</span>
+                    {% endif %}
+                    <span class="val">{{ presentacion.total_mensual|dinero }}</span>
+                </div>
+            </div>
+            {% include 'cotizador_am/publico/_ficha_plan.html' with plan=presentacion.plan plan_dental=presentacion.plan_dental %}
+            {% if presentacion.es_grupo %}
+                <div class="ficha-titulo">Personas cubiertas</div>
+                <ul class="personas-prima">
+                    {% for a in presentacion.personas %}
+                        <li>
+                            <span class="quien">
+                                <strong>{{ a.etiqueta }}</strong>
+                                <span>{% if a.nombre_real %}{{ a.nombre_real }} · {% endif %}{{ a.edad_calculada }} años · {{ a.get_sexo_display }}</span>
+                            </span>
+                            <span class="monto">{% if a.prima_producto is not None %}{{ a.prima_producto|dinero }}{% else %}—{% endif %}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+    </section>
+
+    <div class="am-card emitir-sec">
+        <div class="step-header"><h3><i class="fas fa-clipboard-check"></i> Datos emitidos</h3></div>
+        <div class="step-body">
+            <div class="pv-grid">
+                <div class="pv-item"><span>Contratante</span><b>{{ emision.contratante_nombre|default:"—" }}</b></div>
+                <div class="pv-item"><span>Identificación</span><b>{{ emision.contratante_identificacion|default:"—" }}</b></div>
+                <div class="pv-item"><span>Correo</span><b>{{ emision.contratante_email|default:"—" }}</b></div>
+                <div class="pv-item"><span>Teléfono</span><b>{{ emision.contratante_telefono|default:"—" }}</b></div>
+                {% for etiqueta, valor in pago %}
+                    <div class="pv-item"><span>{{ etiqueta }}</span><b>{{ valor }}</b></div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {% if emision.mensaje_error %}
+        <div class="am-card emitir-sec">
+            <div class="step-body">
+                <div class="pv-error"><i class="fas fa-triangle-exclamation"></i> {{ emision.mensaje_error }}</div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="am-card emitir-sec">
+        <div class="step-body">
+            <div class="pv-nota">
+                <i class="fas fa-right-left"></i>
+                <b>¿Quiere cambiar de plan más adelante?</b>
+                El cambio a otro plan se realiza según las condiciones del contrato de
+                {{ emision.aseguradora.nombre }}: por ejemplo, en la renovación de la póliza o
+                después del tiempo mínimo de permanencia que establezca la aseguradora. Las
+                coberturas nuevas pueden tener períodos de espera (carencia).
+                Para solicitarlo, comuníquese con su asesor.
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="emitir-bar">
+        <span class="total-mini">Cotización <b>{{ cotizacion.numero_cotizacion }}</b></span>
+        <a href="javascript:history.back()" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver</a>
+    </div>
+
+</div>
+</div>
+{% endblock %}

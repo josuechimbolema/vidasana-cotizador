@@ -1,0 +1,13 @@
+{% if ver_entorno %}
+    <div class="{{ col|default:'col-md-4' }}">
+        <label class="form-label" for="filtroEntorno">Entorno</label>
+        <select class="form-control select2" id="filtroEntorno" name="empresa_id" onchange="this.form.submit()">
+            <option value="">Todos los entornos</option>
+            {% for e in entornos %}
+                <option value="{{ e.pk }}" {% if entorno_sel == e.pk %}selected{% endif %}>
+                    {{ e.nombre }}{% if e.es_principal %} (principal){% endif %} — {{ e.host }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+{% endif %}

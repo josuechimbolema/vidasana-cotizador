@@ -1,0 +1,32 @@
+<header class="cat-contexto">
+    <ol class="cat-migas" aria-label="Ubicación">
+        <li><a href="?recurso=aseguradoras">Catálogo</a></li>
+        {% if padre %}<li>{{ padre.nombre }} {{ padre.vigencia_anio }}</li>{% endif %}
+    </ol>
+    <div class="cat-encabezado">
+        <div class="min-w-0">
+            <h2 class="cat-titulo">{% if recurso == 'planes' %}{% if padre %}Planes de {{ padre.nombre }}{% else %}Planes de todas las aseguradoras{% endif %}{% elif recurso == 'planes_dentales' %}Planes dentales de {{ padre.nombre }}{% else %}Reglas del motor de {{ padre.nombre }}{% endif %}</h2>
+            {% if padre %}<p class="cat-sub">{{ padre.nombre_producto|default:padre.nombre }} · vigencia {{ padre.vigencia_anio }}{% if padre.es_api %} · emite por API{% endif %}</p>{% endif %}
+        </div>
+        {% if recurso == 'planes' and aseguradoras|length > 1 %}
+            <form method="get" class="cat-cambiar">
+                <input type="hidden" name="recurso" value="planes">
+                <label class="form-label" for="cat-aseguradora">Aseguradora</label>
+                <select class="form-select" id="cat-aseguradora" name="pk_padre" data-navegar>
+                    <option value="">Todas</option>
+                    {% for a in aseguradoras %}
+                        <option value="{{ a.pk }}" {% if padre and padre.pk == a.pk %}selected{% endif %}>{{ a.nombre }} {{ a.vigencia_anio }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        {% endif %}
+    </div>
+    {% if padre %}
+        <nav class="cat-pestanas" aria-label="Secciones de la aseguradora">
+            <a href="?recurso=planes&pk_padre={{ padre.pk }}" {% if recurso == 'planes' %}aria-current="page"{% endif %}><i class="fa fa-shield-heart" aria-hidden="true"></i>Planes</a>
+            <a href="?recurso=planes_dentales&pk_padre={{ padre.pk }}" {% if recurso == 'planes_dentales' %}aria-current="page"{% endif %}><i class="fa fa-tooth" aria-hidden="true"></i>Planes dentales</a>
+            <a href="?recurso=reglas&pk_padre={{ padre.pk }}" {% if recurso == 'reglas' %}aria-current="page"{% endif %}><i class="fa fa-route" aria-hidden="true"></i>Reglas del motor</a>
+            <a href="?recurso=aseguradoras&action=ficha&id={{ padre.pk }}"><i class="fa fa-id-card" aria-hidden="true"></i>Ficha completa</a>
+        </nav>
+    {% endif %}
+</header>

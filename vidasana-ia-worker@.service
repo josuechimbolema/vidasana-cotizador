@@ -1,0 +1,25 @@
+[Unit]
+Description=Worker %i de la cola IA de vidasana (backcotizador)
+Requires=postgresql.service
+After=network.target postgresql.service
+
+[Service]
+User=root
+Group=www-data
+WorkingDirectory=/home/vidasana/backcotizador
+Environment="PATH=/home/vidasana/backcotizador/.venv/bin"
+Environment="PYTHONUNBUFFERED=1"
+Environment="LC_ALL=C.UTF-8"
+Environment="LANG=C.UTF-8"
+
+# Resúmenes de memoria, RAGs y aprendizaje por 👍. Sin este servicio la web los
+# corre en un hilo de respaldo; con él, la cola persistente reintenta y se ve en Salud.
+ExecStart=/home/vidasana/backcotizador/.venv/bin/python manage.py procesar_cola_ia --identificador %i
+
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

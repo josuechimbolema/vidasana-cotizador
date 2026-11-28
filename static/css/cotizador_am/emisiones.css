@@ -1,0 +1,112 @@
+.emision-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 1200px) {
+    .emision-cards { grid-template-columns: 1fr; }
+}
+
+.emision-card {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .04);
+    transition: box-shadow .15s, transform .15s;
+    display: flex;
+    flex-direction: column;
+    gap: .65rem;
+}
+
+.emision-card:hover {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .09);
+    transform: translateY(-2px);
+}
+
+.emision-card.es-error { border-left: 4px solid #DC3545; }
+
+.emision-card.es-creada { border-left: 4px solid #1B6B45; }
+
+.emision-card.es-pendiente { border-left: 4px solid #E38A2B; }
+
+.em-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: .5rem;
+    padding-bottom: .5rem;
+    border-bottom: 1px solid #F1F5F9;
+}
+
+.em-titular {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1E4263;
+}
+
+.em-sub {
+    font-size: 12px;
+    color: #64748B;
+    margin-top: 2px;
+}
+
+.em-sub code {
+    background: #F1F5F9;
+    color: #475569;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+.em-error {
+    font-size: 12px;
+    color: #B02A37;
+    background: #FDF2F3;
+    border-radius: 6px;
+    padding: .35rem .5rem;
+}
+
+.em-metricas {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .5rem;
+}
+
+.em-metrica {
+    background: #F8FAFC;
+    border-radius: 8px;
+    padding: .4rem .5rem;
+    text-align: center;
+}
+
+.em-metrica .valor {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1E4263;
+    line-height: 1.2;
+    word-break: break-all;
+}
+
+.em-metrica .rotulo {
+    font-size: 11px;
+    color: #64748B;
+}
+
+.em-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    padding-top: .25rem;
+    border-top: 1px solid #F1F5F9;
+}
+
+.em-vacio {
+    background: #fff;
+    border: 1px dashed #CBD5E1;
+    border-radius: 12px;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: #64748B;
+}

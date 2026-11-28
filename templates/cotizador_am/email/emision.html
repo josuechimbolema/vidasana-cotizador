@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Póliza emitida</title>
+</head>
+<body style="margin:0;padding:0;background:#eef2f7;font-family:'Segoe UI',Arial,sans-serif;color:#1d3557;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;padding:24px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;">
+
+  <!-- Cabecera -->
+  <tr><td style="background:#1d3557;padding:24px 28px;">
+    <div style="font-size:20px;font-weight:700;color:#ffffff;">{{ nombreempresa|default:"VidaSana" }}</div>
+    <div style="font-size:13px;color:#a8c5e2;margin-top:4px;">Asistencia médica</div>
+  </td></tr>
+
+  <!-- Saludo -->
+  <tr><td style="padding:28px 28px 8px;">
+    <span style="display:inline-block;background:#e6f7ee;color:#137a43;font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;">&#10003; PÓLIZA EMITIDA</span>
+    <h1 style="font-size:22px;margin:16px 0 8px;color:#1d3557;">¡Hola, {{ emision.contratante_nombre|title }}!</h1>
+    <p style="font-size:15px;line-height:1.55;color:#4a5b70;margin:0;">
+      Su asistencia médica fue emitida con la aseguradora. Estos son los datos de su póliza.
+      Para activarla, solo falta completar el pago.
+    </p>
+  </td></tr>
+
+  <!-- Número de póliza -->
+  <tr><td style="padding:20px 28px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7fb;border-radius:12px;">
+      <tr><td style="padding:18px 20px;">
+        <div style="font-size:12px;letter-spacing:1px;color:#6b7c93;">NÚMERO DE PÓLIZA</div>
+        <div style="font-size:24px;font-weight:700;color:#1d3557;margin-top:4px;">{{ emision.policy_number|default:"En trámite" }}</div>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- Detalle -->
+  <tr><td style="padding:16px 28px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+      <tr>
+        <td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">Aseguradora</td>
+        <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:600;">{{ presentacion.plan.aseguradora.nombre }}</td>
+      </tr>
+      <tr>
+        <td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">Plan</td>
+        <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:600;">{{ presentacion.plan.nombre }}</td>
+      </tr>
+      {% if presentacion.plan_dental %}
+      <tr>
+        <td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">Dental</td>
+        <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:600;">{{ presentacion.plan_dental.nombre }}</td>
+      </tr>
+      {% endif %}
+      {% for etiqueta, valor in pago %}
+      <tr>
+        <td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">{{ etiqueta }}</td>
+        <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:600;">{{ valor }}</td>
+      </tr>
+      {% endfor %}
+      <tr>
+        <td style="padding:9px 0;border-bottom:1px solid #edf1f6;color:#6b7c93;">Fecha de emisión</td>
+        <td align="right" style="padding:9px 0;border-bottom:1px solid #edf1f6;font-weight:600;">{{ emision.fecha_registro|date:"d/m/Y H:i" }}</td>
+      </tr>
+    </table>
+  </td></tr>
+
+  {% if presentacion.es_grupo %}
+  <!-- Personas cubiertas -->
+  <tr><td style="padding:18px 28px 4px;">
+    <div style="font-size:12px;letter-spacing:1px;color:#6b7c93;margin-bottom:6px;">PERSONAS CUBIERTAS</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+      {% for p in presentacion.personas %}
+      <tr>
+        <td style="padding:7px 0;border-bottom:1px solid #edf1f6;">{{ p.nombres }} {{ p.apellidos }}</td>
+        <td align="right" style="padding:7px 0;border-bottom:1px solid #edf1f6;">{% if p.prima_producto %}${{ p.prima_producto|floatformat:2 }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </td></tr>
+  {% endif %}
+
+  <!-- Total -->
+  <tr><td style="padding:18px 28px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td style="font-size:15px;color:#4a5b70;">Total mensual</td>
+        <td align="right" style="font-size:26px;font-weight:700;color:#1d3557;">${{ presentacion.total_mensual|floatformat:2 }}</td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <!-- Pago -->
+  <tr><td align="center" style="padding:24px 28px 8px;">
+    {% if emision.payment_link %}
+      <a href="{{ emision.payment_link }}" target="_blank"
+         style="display:inline-block;background:#e8912d;color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;padding:15px 40px;border-radius:30px;">
+        Pagar ahora
+      </a>
+      <p style="font-size:12px;color:#8a94a6;margin:12px 0 0;">
+        Si el botón no funciona, copie este enlace en su navegador:<br>
+        <a href="{{ emision.payment_link }}" style="color:#1e5a8c;word-break:break-all;">{{ emision.payment_link }}</a>
+      </p>
+    {% else %}
+      <p style="font-size:14px;color:#4a5b70;margin:0;">Su asesor le enviará el enlace de pago en breve.</p>
+    {% endif %}
+  </td></tr>
+
+  {% if enlace_detalle %}
+  <tr><td align="center" style="padding:6px 28px 8px;">
+    <a href="{{ enlace_detalle }}" target="_blank" style="font-size:14px;color:#1e5a8c;">Ver el detalle de mi emisión</a>
+  </td></tr>
+  {% endif %}
+
+  {% if asesor_info %}
+  <!-- Asesor -->
+  <tr><td style="padding:18px 28px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e9f1;border-radius:12px;">
+      <tr><td style="padding:16px 18px;font-size:14px;line-height:1.6;">
+        <div style="font-size:12px;letter-spacing:1px;color:#6b7c93;">SU ASESOR</div>
+        <div style="font-weight:700;">{{ asesor_info.nombre }}</div>
+        {% if asesor_info.email %}<div><a href="mailto:{{ asesor_info.email }}" style="color:#1e5a8c;">{{ asesor_info.email }}</a></div>{% endif %}
+        {% if asesor_info.telefono %}<div>{{ asesor_info.telefono }}{% if asesor_info.whatsapp %} · <a href="https://wa.me/{{ asesor_info.whatsapp }}" style="color:#137a43;">WhatsApp</a>{% endif %}</div>{% endif %}
+      </td></tr>
+    </table>
+  </td></tr>
+  {% endif %}
+    <!-- Cambio de plan -->
+  <tr><td style="padding:18px 28px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff8ec;border:1px solid #f5d9a8;border-radius:12px;">
+      <tr><td style="padding:14px 16px;font-size:13px;line-height:1.55;color:#7a4d0b;">
+        <b>¿Quiere cambiar de plan más adelante?</b><br>
+        El cambio a otro plan se realiza según las condiciones del contrato de
+        {{ presentacion.plan.aseguradora.nombre }}: por ejemplo, en la renovación de la póliza o
+        después del tiempo mínimo de permanencia que establezca la aseguradora. Las coberturas
+        nuevas pueden tener períodos de espera (carencia). Para solicitarlo, comuníquese con su asesor.
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- Pie -->
+  <tr><td style="padding:24px 28px 28px;">
+    <p style="font-size:12px;line-height:1.5;color:#8a94a6;margin:0;">
+      Este correo se generó automáticamente al emitir su póliza. Si no reconoce esta solicitud,
+      responda a este mensaje o comuníquese con su asesor.
+    </p>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

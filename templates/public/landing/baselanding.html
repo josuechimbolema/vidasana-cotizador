@@ -1,0 +1,135 @@
+{% load templatefunctions %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ titulo }} | {{ nombreempresa }}</title>
+    <meta name="description" content="{{ confi.descripcion|default:'Cotice asistencia médica para su familia, compare planes con el precio mensual real y emita en línea.' }}">
+    <meta name="keywords" content="{{ nombreempresa }}, cotizador de seguros, cotización en línea, asistencia médica, seguros Ecuador, comparador de planes, bróker de seguros, emisión en línea">
+    <meta name="robots" content="index, follow">
+    <meta name="author" content="{{ nombreempresa }}">
+    <link rel="canonical" href="{{ request.build_absolute_uri }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ nombreempresa }}">
+    <meta property="og:title" content="{{ titulo }} | {{ nombreempresa }}">
+    <meta property="og:description" content="{{ confi.descripcion|default:'Cotice asistencia médica para su familia, compare planes con el precio mensual real y emita en línea.' }}">
+    <meta property="og:url" content="{{ request.build_absolute_uri }}">
+    {% if logo %}<meta property="og:image" content="{{ logo }}">{% endif %}
+    <meta property="og:locale" content="es_EC">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ titulo }} | {{ nombreempresa }}">
+    <meta name="twitter:description" content="{{ confi.descripcion|default:'Cotice asistencia médica para su familia y emita en línea.' }}">
+    <meta name="theme-color" content="#1E4263">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <link href="{{ favicon }}" rel="shortcut icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    {% include 'public/landing/_fuentes_legibles.html' %}
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0,0&display=swap">
+    <link rel="stylesheet" href="/static/assets_riz/css/bootstrap.min.css?1.7">
+    <link rel="stylesheet" href="/static/css/public/landing.css?v=6.8">
+    <link rel="stylesheet" href="/static/css/public/bloqueo_am.css?v=1">
+    {% block head %}{% endblock %}
+    {% include 'public/landing/_marca_colores.html' %}
+</head>
+<body class="landing-body">
+<a class="lnd-skip-link" href="#contenido-principal">Saltar al contenido</a>
+
+{% block nav %}
+<header class="lnd-nav">
+    <div class="lnd-wrap lnd-nav-inner">
+        <a href="/" class="lnd-brand">
+            {% if logo %}
+                <img src="{{ logo }}" alt="{{ confi.nombre_empresa|default:nombreempresa }}" width="180" height="40">
+            {% else %}
+                <span>{{ nombreempresa|default:confi.nombre_empresa|default:"VidaSana" }}</span>
+            {% endif %}
+        </a>
+        <nav class="lnd-nav-menu" id="lnd-nav-menu" aria-label="Principal">
+            <a href="/#como-funciona">Cómo funciona</a>
+            {% block nav_ayuda %}{% endblock %}
+            <a href="/acercade/">Acerca de</a>
+            <a href="/cotizar/mis-cotizaciones/">Mis cotizaciones</a>
+            {% if request.user.is_authenticated %}
+                <a href="/panel/" class="d-lg-none">Ir al panel</a>
+            {% else %}
+                <a href="/login/" class="d-lg-none">Acceder</a>
+            {% endif %}
+        </nav>
+        <div class="lnd-nav-actions">
+            {% if request.user.is_authenticated %}
+                <a href="/panel/" class="lnd-btn lnd-btn-primary">Ir al panel</a>
+            {% else %}
+                <a href="/login/" class="lnd-btn lnd-btn-ghost d-none d-lg-inline-flex">Acceso para asesores</a>
+            {% endif %}
+            <button type="button" class="lnd-nav-toggle" id="lnd-nav-toggle" aria-controls="lnd-nav-menu" aria-expanded="false" aria-label="Abrir menú">
+                <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+            </button>
+        </div>
+    </div>
+</header>
+{% endblock %}
+
+<main id="contenido-principal">
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="lnd-foot">
+    <div class="lnd-wrap lnd-foot-inner">
+        <div class="lnd-foot-marca">
+            {% if logo %}
+                <img src="{{ logo }}" alt="{{ confi.nombre_empresa|default:nombreempresa }}" width="180" height="40" loading="lazy">
+            {% endif %}
+            <p>&copy; {% now "Y" %} {{ confi.nombre_empresa|default:nombreempresa }}.</p>
+        </div>
+        <nav class="lnd-foot-links" aria-label="Pie de página">
+            <a href="/acercade/">Acerca de</a>
+            <a href="/terminosycondiciones/">Términos y privacidad</a>
+        </nav>
+    </div>
+</footer>
+
+<script>
+    window.CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+    if (window.jQuery) {
+        jQuery.ajaxSetup({
+            beforeSend: function (xhr, opciones) {
+                if (!/^(GET|HEAD|OPTIONS|TRACE)$/.test(opciones.type || '')) {
+                    xhr.setRequestHeader('X-CSRFToken', window.CSRF);
+                }
+            }
+        });
+    }
+
+    (function () {
+        var toggle = document.getElementById('lnd-nav-toggle');
+        var menu = document.getElementById('lnd-nav-menu');
+        if (!toggle || !menu) return;
+        var sincronizar = function () {
+            toggle.setAttribute('aria-expanded', menu.classList.contains('is-open') ? 'true' : 'false');
+        };
+        toggle.addEventListener('click', function () {
+            menu.classList.toggle('is-open');
+            sincronizar();
+        });
+        menu.addEventListener('click', function (e) {
+            if (e.target.tagName === 'A') {
+                menu.classList.remove('is-open');
+                sincronizar();
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && menu.classList.contains('is-open')) {
+                menu.classList.remove('is-open');
+                sincronizar();
+                toggle.focus();
+            }
+        });
+    })();
+</script>
+{% block whatsapp_fab %}{% include 'public/landing/_marca_whatsapp.html' %}{% endblock %}
+<script src="/static/js/public/bloqueo_am.js?v=1"></script>
+{% block jscript %}{% endblock %}
+</body>
+</html>

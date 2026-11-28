@@ -1,0 +1,499 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/core/consola_api.css?v=2">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        {% comment %}El titulo y la descripcion los pinta base.html en la cabecera de la
+        pantalla, como en el resto del sistema; aca solo van las acciones.{% endcomment %}
+        <div></div>
+        <div>
+            <a class="btn btn-primary" href="/seguridad/credenciales-api/?criterio=VIDA_BUENA_AM"
+               title="Host y token de la aseguradora: se editan y se prueban ahí">
+                <i class="fas fa-key me-1"></i> Editar credenciales
+            </a>
+            <button class="btn btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#guiaVB">
+                <i class="fas fa-info-circle me-1"></i> ¿Cómo funciona?
+            </button>
+            {% if request.user.is_superuser or request.user.is_staff %}
+                <button class="btn btn-success" type="button" data-bs-toggle="collapse" data-bs-target="#docVB">
+                    <i class="fas fa-book me-1"></i> Documentación API
+                </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="collapse mb-3" id="guiaVB">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="mb-2"><i class="fas fa-book-open me-1 text-success"></i> Guía rápida</h6>
+                <p class="mb-2"><b>Qué es:</b> esta pantalla registra cada llamada a las APIs de aseguradoras de
+                    asistencia médica que emiten en línea. <b>Hoy está integrada Vida Buena</b>; a medida que se
+                    sumen más aseguradoras por API, sus llamadas aparecerán aquí con el mismo formato (columna
+                    <i>API</i> / <i>Emisión</i>). El mecanismo es el mismo para todas.</p>
+
+                <p class="mb-1"><b>Cómo se pone en marcha:</b></p>
+                <ol class="mb-2" style="padding-left:1.1rem;">
+                    <li><b>Credencial global (una sola)</b> — se carga una vez en <b>Seguridad → Configuración → Credenciales APIs</b>
+                        (aseguradora «Vida Buena — Asistencia Médica», <i>Host</i> + <i>Token</i>, con Tenant vacío). Sirve para todos.</li>
+                    <li><b>Activar el broker</b> — <b>Seguridad → Tenants → ⋮ → «Configurar Vida Buena»</b>: decides qué brokers ofrecen Vida Buena.</li>
+                    <li><b>Validar login</b> — botón de la tarjeta de credenciales (abajo): prueba en vivo que el token responde.</li>
+                    <li><b>Cotizar</b> — el cotizador arma la cotización (precio por tarifa local).</li>
+                    <li><b>Emitir</b> — Admin → «Cotizaciones Listas» → ✈ Emitir → se manda la emisión a la aseguradora.</li>
+                    <li><b>Auditar aquí</b> — cada llamada queda registrada: request enviado, respuesta cruda, estado OK/Error.</li>
+                </ol>
+
+                <p class="mb-1"><b>Cómo leer la tabla:</b></p>
+                <ul class="mb-2" style="padding-left:1.1rem;">
+                    <li><b>Estado</b> — <span class="badge bg-success">OK</span> (2xx) o <span class="badge bg-danger">Error</span> (la API rechazó / no respondió).</li>
+                    <li><b>Detalle</b> (<i class="fa fa-eye"></i>) — muestra la URL, lo enviado y la respuesta cruda de esa llamada.</li>
+                    <li><b>Emisión</b> — abre la póliza generada: payload, respuesta, <i>issuance_id</i>, Nº de póliza, estado.</li>
+                    <li>Filtra por <b>empresa</b> (desde la pantalla de Empresas ya llega filtrado), estado y fechas.</li>
+                </ul>
+
+                <p class="mb-0"><b>Regla de oro:</b> la <b>credencial es global</b> (una sola). Un broker ofrece la aseguradora
+                    solo si está <b>activada</b> para él. Si el login falla, el sistema no la activa.</p>
+            </div>
+        </div>
+    </div>
+
+    {% if request.user.is_superuser or request.user.is_staff %}
+    <div class="collapse mb-3" id="docVB">
+        <div class="card"><div class="card-body">
+            <h5 class="mb-1"><i class="fas fa-book text-success me-1"></i> Documentación — API Vida Buena (emisión en línea)</h5>
+            <p class="text-muted mb-3">Integración de <b>emisión en línea de asistencia médica</b>. Ambiente actual:
+                <b>DEV</b> (<code>portaltest.vidasana.ec</code>). Al pasar a producción solo se cambia el <b>Host</b>.</p>
+
+            <h6 class="mt-2"><i class="fas fa-key me-1"></i> Autenticación</h6>
+            <ul style="padding-left:1.1rem;">
+                <li><b>Bearer token global</b> (una sola credencial): header <code>Authorization: Bearer &lt;token&gt;</code>.</li>
+                <li>Header <code>Accept: application/json</code> en todas las llamadas.</li>
+                <li><b>Host</b> y <b>Token</b> son globales — se cargan una vez en Credenciales APIs (Tenant vacío).</li>
+            </ul>
+
+            <h6 class="mt-3"><i class="fas fa-plug me-1"></i> Endpoints</h6>
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead><tr><th>Método</th><th>Ruta</th><th>Para qué</th><th>Doc oficial</th></tr></thead>
+                    <tbody>
+                        <tr><td><span class="badge bg-success">GET</span></td>
+                            <td class="vb-url">/api/v1/online-issuance/plans</td>
+                            <td>Planes disponibles → id del plan (para enviarlo en la emisión).</td>
+                            <td><a href="https://portaltest.vidasana.ec/docs#emision-en-linea-GETapi-v1-online-issuance-plans" target="_blank">ver</a></td></tr>
+                        <tr><td><span class="badge bg-success">GET</span></td>
+                            <td class="vb-url">/api/v1/online-issuance/disease?filter[search]=…</td>
+                            <td>Enfermedades CIE10 → id para preexistencias.</td>
+                            <td><a href="https://portaltest.vidasana.ec/docs#emision-en-linea-GETapi-v1-online-issuance-disease" target="_blank">ver</a></td></tr>
+                        <tr><td><span class="badge bg-success">GET</span></td>
+                            <td class="vb-url">/api/v1/online-issuance/banks</td>
+                            <td>Entidades financieras → id del banco para el pago.</td>
+                            <td><a href="https://portaltest.vidasana.ec/docs#emision-en-linea-GETapi-v1-online-issuance-banks" target="_blank">ver</a></td></tr>
+                        <tr><td><span class="badge bg-primary">POST</span></td>
+                            <td class="vb-url">/api/v1/online-issuance</td>
+                            <td>Crear la emisión (multipart: contratante, asegurado, dependientes, plan, pago, documentos).</td>
+                            <td><a href="https://portaltest.vidasana.ec/docs#emision-en-linea-POSTapi-v1-online-issuance" target="_blank">ver</a></td></tr>
+                        <tr><td><span class="badge bg-secondary">GET</span></td>
+                            <td class="vb-url">/api/v1/insureds · /api/v1/dependents</td>
+                            <td>Prefill por identificación (asegurado / dependiente).</td>
+                            <td>—</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="mb-1"><small class="text-muted">✔ <b>Endpoint confirmado por prueba en vivo:</b> el POST es <code>/api/v1/online-issuance</code>
+                (el <code>/api/v1/issuances</code> del Postman da <b>404</b>).</small></p>
+            <p class="mb-2"><small class="text-muted">✔ <b>Campos obligatorios confirmados:</b> además de contractor/insured/plan/payment,
+                son <b>requeridos</b>: <code>payment[first_payment_receipt]</code> (archivo) y <b>todo</b> <code>refund_data</code>
+                (identification_type, identification_number, name, lastname, email, phone, bank_financial, account_card, account_type).</small></p>
+
+            <h6 class="mt-3"><i class="fas fa-list-ul me-1"></i> Valores permitidos (enums, de la doc oficial)</h6>
+            <div class="table-responsive"><table class="table table-sm">
+                <tbody>
+                    <tr><td><code>identification_type</code></td><td>C (cédula) · R (RUC) · P (pasaporte)</td></tr>
+                    <tr><td><code>gender</code></td><td>M · F</td></tr>
+                    <tr><td><code>civil_status</code></td><td>S (soltero) · M (casado) · D (divorciado) · W (viudo) · FU (unión libre)</td></tr>
+                    <tr><td><code>dependents[].relationship</code></td><td>T · SP · S · F</td></tr>
+                    <tr><td><code>plan.dental_plan</code></td><td>B (básico) · P (plus)</td></tr>
+                    <tr><td><code>payment.payment_type</code></td><td>CASH · BANK_DEBIT · CREDIT_CARD</td></tr>
+                    <tr><td><code>payment.payment_method</code></td><td>SAVINGS_ACCOUNT · CURRENT_ACCOUNT · CREDIT_CARD · BANK_TRANSFER</td></tr>
+                    <tr><td><code>payment.payment_period</code></td><td>MONTHLY · QUARTERLY · BIANNUAL · ANUAL</td></tr>
+                    <tr><td><code>refund_data.account_type</code></td><td>SAVINGS_ACCOUNT · CURRENT_ACCOUNT</td></tr>
+                </tbody>
+            </table></div>
+
+            <h6 class="mt-3"><i class="fas fa-terminal me-1"></i> cURL de ejemplo <small class="text-muted">(reemplaza <code>&lt;TOKEN&gt;</code> por el de la empresa; pégalo en Postman)</small></h6>
+            <pre class="vb-pre"># Planes disponibles
+curl -X GET 'https://portaltest.vidasana.ec/api/v1/online-issuance/plans' \
+  -H 'Accept: application/json' \
+  -H 'Authorization: Bearer &lt;TOKEN&gt;'
+
+# Enfermedades CIE10 (búsqueda)
+curl -X GET 'https://portaltest.vidasana.ec/api/v1/online-issuance/disease?filter[search]=diabetes' \
+  -H 'Accept: application/json' \
+  -H 'Authorization: Bearer &lt;TOKEN&gt;'
+
+# Entidades financieras
+curl -X GET 'https://portaltest.vidasana.ec/api/v1/online-issuance/banks' \
+  -H 'Accept: application/json' \
+  -H 'Authorization: Bearer &lt;TOKEN&gt;'
+
+# Crear emisión (multipart — resumido)
+curl -X POST 'https://portaltest.vidasana.ec/api/v1/online-issuance' \
+  -H 'Accept: application/json' \
+  -H 'Authorization: Bearer &lt;TOKEN&gt;' \
+  -F 'contractor[identification_type]=C' \
+  -F 'contractor[identification_number]=1722525613' \
+  -F 'contractor[name]=Christian' \
+  -F 'contractor[lastname]=Albán' \
+  -F 'contractor[gender]=M' \
+  -F 'contractor[birthdate]=1998-01-05' \
+  -F 'contractor[email]=chris@example.com' \
+  -F 'insured[identification_number]=1722525613' \
+  -F 'insured[preexistences][0][disease_id]=1869' \
+  -F 'insured[preexistences][0][diagnostic_date]=1998-01-05' \
+  -F 'plan[plan_id]=1701' \
+  -F 'plan[dental_plan]=B' \
+  -F 'payment[payment_type]=CASH' \
+  -F 'payment[payment_period]=MONTHLY' \
+  -F 'payment[bank_financial]=1' \
+  -F 'accept_terms=true' \
+  -F 'accept_lack=true' \
+  -F 'contractor[certificate]=@certificado.jpg' \
+  -F 'payment[first_payment_receipt]=@comprobante.pdf'</pre>
+
+            <h6 class="mt-3"><i class="fas fa-reply me-1"></i> Respuesta de creación (ejemplo)</h6>
+            <pre class="vb-pre">{
+    "message": "Issuance created successfully.",
+    "data": {
+        "issuance_id": 59117,
+        "quote_id": 518,
+        "policy_id": 59069,
+        "policy_number": "ASISMED-059069-R0",
+        "status": null
+    }
+}</pre>
+            <p class="mb-3"><small class="text-muted"><b>Pendiente Vida Buena (del correo):</b> en la respuesta de creación aún falta
+                el <b>link de pago</b> (tarjeta o débito bancario). El campo <code>payment_link</code> ya está listo, vacío por ahora.</small></p>
+
+            <h6 class="mt-3"><i class="fas fa-cog me-1"></i> Dónde configurar / ver las credenciales</h6>
+            <ul style="padding-left:1.1rem;">
+                <li><b>Credencial (única y global):</b> Seguridad → Configuración → pestaña <b>Credenciales APIs</b> → aseguradora «Vida Buena — Asistencia Médica». Claves: <code>VIDA_BUENA_AM.Host</code> y <code>VIDA_BUENA_AM.Token</code>, con <b>Tenant vacío</b>.</li>
+                <li><b>Activar por broker:</b> Seguridad → Tenants → ⋮ del broker → <b>«Configurar Vida Buena»</b> (solo activa/desactiva; valida el login antes de activar).</li>
+                <li><b>Ver efectivas + validar login:</b> en esta misma pantalla, tarjeta de credenciales de abajo (botón «Validar login»).</li>
+                <li><b>Resolución:</b> credencial global → <code>credenciales.json</code> (existe fallback por empresa, pero hoy se usa una sola global).</li>
+            </ul>
+
+            <h6 class="mt-3"><i class="fas fa-map-signs me-1"></i> Cómo lo usa el sistema (mapeo interno)</h6>
+            <ul style="padding-left:1.1rem;">
+                <li>Aseguradora en <b>modo API</b> (<code>AseguradoraAM.modo_cotizacion=API</code>, <code>codigo_api=VIDA_BUENA</code>).</li>
+                <li>Cada plan local mapea su id de la API en <code>PlanAM.plan_id_vidabuena</code> (ej. MAGNO 30.000 → 1701).</li>
+                <li>El <b>precio</b> sale de la tarifa local; la <b>emisión</b> va por la API. La emisión se guarda en <code>EmisionAM</code> y cada llamada en <code>EmisionApiRequestAM</code> (esta tabla).</li>
+                <li>Catálogo de planes/mapeo: Admin → <b>Catálogo</b>. Emitir: Admin → <b>Cotizaciones Listas → ✈ Emitir</b>.</li>
+            </ul>
+
+            <h6 class="mt-3"><i class="fas fa-plus-circle me-1"></i> Sumar otra aseguradora por API (a futuro)</h6>
+            <p class="mb-0"><small class="text-muted">Mismo patrón: claves <code>&lt;ASEG&gt;.Host/.Token</code> por empresa,
+                <code>AseguradoraAM</code> en modo API con su <code>codigo_api</code>, mapear <code>plan_id_*</code>, y sus llamadas
+                aparecen aquí automáticamente. No hay que rehacer esta pantalla.</small></p>
+        </div></div>
+    </div>
+    {% endif %}
+
+    {% if cred %}
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <b><i class="fas fa-key me-1"></i> Credenciales Vida Buena
+                    {% if cred.empresa %}— {{ cred.empresa.nombre }}{% else %}(sin empresa en foco){% endif %}</b>
+                {% if request.user.is_superuser or request.user.is_staff %}
+                    <button class="btn btn-sm btn-info" id="btnValidarVB" onclick="validarLoginVB(this)">
+                        <i class="fas fa-plug me-1"></i> Validar login (planes)</button>
+                {% endif %}
+            </div>
+            <div class="row">
+                {% for it in cred.items %}
+                    <div class="col-md-6 vb-cred-item mb-1">
+                        <span class="text-muted">{{ it.clave }}:</span>
+                        <b>{{ it.valor }}</b>
+                        <span class="badge bg-light text-dark origen">{{ it.origen }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+            {% if not cred.listo %}
+                <div class="alert alert-warning py-2 mt-2 mb-0">
+                    Falta la credencial global (Host o Token). Cárgala una vez en
+                    <b>Seguridad → Configuración → Credenciales APIs</b> (aseguradora «Vida Buena — Asistencia Médica»,
+                    con <b>Tenant vacío</b>).
+                </div>
+            {% endif %}
+            <div class="detalle-login-vb mt-2"></div>
+            <div class="mt-2">
+                <small class="text-muted">Endpoints:
+                    {% for e in cred.endpoints %}<span class="vb-url">{{ e.nombre }}: {{ e.url }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}
+                </small>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-body">
+            {% if emisiones_cotizacion %}
+                <div class="alert alert-success py-2 mb-3">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap">
+                        <span><i class="fas fa-file-circle-check me-1"></i>
+                            Cotización <b>#{{ cotizacion_id }}</b> — emisión registrada</span>
+                        <span>
+                            {% for em in emisiones_cotizacion %}
+                                <button type="button" class="btn btn-sm btn-success ms-1"
+                                        onclick="verEmision({{ em.pk }})">
+                                    <i class="fas fa-eye me-1"></i> Ver emisión #{{ em.pk }}{% if em.policy_number %} · {{ em.policy_number }}{% endif %}
+                                </button>
+                            {% endfor %}
+                        </span>
+                    </div>
+                </div>
+            {% endif %}
+            {% if busc_empresa %}
+                <div class="alert alert-info d-flex justify-content-between align-items-center py-2 mb-3">
+                    <span><i class="fas fa-heartbeat me-1"></i> Mostrando solo el entorno
+                        <b>{% if empresa_obj %}{{ empresa_obj.nombre }} ({{ empresa_obj.host }}){% else %}#{{ busc_empresa }}{% endif %}</b></span>
+                    <a href="{{ ruta }}" class="btn btn-sm btn-secondary"><i class="fas fa-times me-1"></i> Quitar filtro</a>
+                </div>
+            {% endif %}
+            {% comment %}Mismo armado que Seguridad → Tenants y que Cotizaciones: cada
+            campo con su label, los desplegables con select2 y auto-submit, y los botones
+            al final. Antes eran dos filas de controles sin etiqueta, donde el criterio de
+            cada uno solo se leia en el placeholder.{% endcomment %}
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Búsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0 bg-white">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0" name="criterio"
+                                   placeholder="URL, acción o respuesta" value="{{ criterio }}">
+                        </div>
+                    </div>
+                    {% if request.user.is_superuser or request.user.is_staff %}
+                        <div class="col-md-4">
+                            <label class="form-label">Entorno</label>
+                            <select class="form-control select2" name="empresa" onchange="this.form.submit()">
+                                <option value="">Todos</option>
+                                {% for a in entornos %}
+                                    <option value="{{ a.pk }}" {% if busc_empresa == a.pk|stringformat:'s' %}selected{% endif %}>{{ a.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    {% endif %}
+                    <div class="col-md-2">
+                        <label class="form-label">Resultado</label>
+                        <select class="form-control select2" name="estado" onchange="this.form.submit()">
+                            <option value="">Todos</option>
+                            <option value="ok" {% if busc_estado == 'ok' %}selected{% endif %}>Exitosas</option>
+                            <option value="error" {% if busc_estado == 'error' %}selected{% endif %}>Con error</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Cotización (id)</label>
+                        <input type="text" class="form-control" name="cotizacion" value="{{ cotizacion_id }}"
+                               placeholder="Ej.: 36">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Desde</label>
+                        <input type="date" class="form-control" name="desde" value="{{ desde }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Hasta</label>
+                        <div class="d-flex gap-2">
+                            <input type="date" class="form-control" name="hasta" value="{{ hasta }}">
+                            <button type="submit" class="btn btn-primary" title="Buscar">
+                                <i class="fas fa-search"></i>
+                            </button>
+                            <a href="{{ ruta }}" class="btn btn-default" title="Ver todo">
+                                <i class="fas fa-sync-alt"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="am-counters">
+        <div class="am-counter is-primary">
+            <div class="lbl">Llamadas</div>
+            <div class="val">{{ resumen.total|default:0|intcomma }}</div>
+        </div>
+        <div class="am-counter is-success">
+            <div class="lbl">Respondieron OK</div>
+            <div class="val">{{ resumen.ok|default:0|intcomma }}</div>
+        </div>
+        <div class="am-counter is-danger">
+            <div class="lbl">Con error</div>
+            <div class="val">{{ resumen.con_error|default:0|intcomma }}</div>
+        </div>
+        <div class="am-counter is-info">
+            <div class="lbl">Tasa de éxito</div>
+            <div class="val">{{ resumen.pct_ok|default:0 }}%</div>
+        </div>
+        <div class="am-counter is-warning">
+            <div class="lbl">Última llamada</div>
+            <div class="val" style="font-size:15px;">
+                {% if resumen.ultima %}{{ resumen.ultima|date:"d/M/Y H:i" }}{% else %}—{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Fecha / Hora</th>
+                        {% if request.user.is_superuser or request.user.is_staff %}<th>Entorno</th>{% endif %}
+                        <th>Emisión</th>
+                        <th>Cotización</th>
+                        <th>Acción / URL</th>
+                        <th class="text-center">Estado</th>
+                        <th class="text-center">Detalle</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for r in listado %}
+                        <tr>
+                            <td class="text-nowrap">{{ r.fecha_registro|date:"d/m/Y" }}<br>
+                                <small class="text-muted">{{ r.fecha_registro|time:"H:i" }}</small></td>
+                            {% if request.user.is_superuser or request.user.is_staff %}
+                                <td><small>{{ r.empresa.nombre|default:'—' }}</small></td>
+                            {% endif %}
+                            <td>{% if r.emision_id %}
+                                <button class="btn btn-info btn-sm text-nowrap"
+                                        title="Abrir el detalle de la emisión #{{ r.emision_id }}"
+                                        onclick="verEmision({{ r.emision_id }})">
+                                    <i class="fas fa-file-circle-check me-1"></i> Ver emisión #{{ r.emision_id }}
+                                </button>
+                                {% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            <td>{% if r.cotizacion_am_id %}<a href="?cotizacion={{ r.cotizacion_am_id }}">#{{ r.cotizacion_am_id }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            <td>
+                                <div>{{ r.accion|truncatechars:80 }}</div>
+                                <div class="vb-url">{{ r.url|truncatechars:110 }}</div>
+                            </td>
+                            <td class="text-center">
+                                {% if r.con_error %}
+                                    <span class="badge bg-danger"><i class="fas fa-times-circle me-1"></i>Error</span>
+                                {% else %}
+                                    <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>OK</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <button class="btn btn-primary btn-sm" title="Ver detalle de la llamada"
+                                        onclick="verTrazaVB({{ r.pk }})">
+                                    <i class="fa fa-eye"></i></button>
+                                {% if r.emision_id %}
+                                    <button class="btn btn-success btn-sm ms-1"
+                                            title="Ver emisión #{{ r.emision_id }}"
+                                            onclick="verEmision({{ r.emision_id }})">
+                                        <i class="fas fa-file-circle-check"></i></button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-5">
+                                <i class="far fa-folder-open" style="font-size: 2.5rem;"></i>
+                                <p class="mt-2 mb-0">No hay llamadas a la API de Vida Buena con estos filtros.</p>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-3">{% include "paginacion.html" %}</div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalTrazaVB">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0"><i class="fas fa-stream me-1"></i> Detalle de la llamada</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body trazaaquivb"></div>
+                <div class="modal-footer">
+                    <a href="javascript:;" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Cerrar</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalEmisionVB">
+        <div class="modal-dialog modal-xl modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0"><i class="fas fa-file-medical me-1"></i> Emisión</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body emisionaquivb"></div>
+                <div class="modal-footer">
+                    <a href="javascript:;" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Cerrar</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block jscript %}
+<script>
+    function verTrazaVB(id) {
+        $.ajax({type: 'GET', url: '{{ ruta }}', data: {action: 'detalle', id: id}, dataType: 'json',
+            beforeSend: function () { $('.trazaaquivb').html('<div class="text-center py-4"><span class="spinner-border"></span></div>'); },
+            success: function (d) {
+                if (d.result === true) { $('.trazaaquivb').html(d.data); bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTrazaVB'), {backdrop: 'static'}).show(); }
+                else { Swal.fire(d.mensaje, '{{ nombreempresa }}', 'error'); }
+            }, error: function () { Swal.fire('Error de conexión.', '{{ nombreempresa }}', 'error'); }});
+    }
+
+    function verEmision(id) {
+        $.ajax({type: 'GET', url: '{{ ruta }}', data: {action: 'emision', id: id}, dataType: 'json',
+            beforeSend: function () { $('.emisionaquivb').html('<div class="text-center py-4"><span class="spinner-border"></span></div>'); },
+            success: function (d) {
+                if (d.result === true) { $('.emisionaquivb').html(d.data); bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEmisionVB'), {backdrop: 'static'}).show(); }
+                else { Swal.fire(d.mensaje, '{{ nombreempresa }}', 'error'); }
+            }, error: function () { Swal.fire('Error de conexión.', '{{ nombreempresa }}', 'error'); }});
+    }
+
+    function validarLoginVB(btn) {
+        var $btn = $(btn);
+        var empresa = $('select[name="empresa"]').val() || '';
+        $.ajax({type: 'GET', url: '{{ ruta }}', data: {action: 'validar_login_api', empresa: empresa}, dataType: 'json',
+            beforeSend: function () { $btn.prop('disabled', true); $('.detalle-login-vb').html('<span class="spinner-border spinner-border-sm"></span> Validando...'); },
+            success: function (d) {
+                var badge = d.result === true
+                    ? '<span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>' + d.mensaje + '</span>'
+                    : '<span class="badge bg-danger"><i class="fas fa-times-circle me-1"></i>' + d.mensaje + '</span>';
+                var html = badge;
+                if (d.detalle) { html += $('<pre class="vb-pre mt-2"></pre>').text(d.detalle).prop('outerHTML'); }
+                $('.detalle-login-vb').html(html);
+            },
+            error: function () { $('.detalle-login-vb').html('<span class="badge bg-danger">Error de conexión</span>'); },
+            complete: function () { $btn.prop('disabled', false); }});
+    }
+
+    // Si se llega desde una emisión recién creada (?emision=<id>), abre su detalle.
+    $(function () {
+        var em = new URLSearchParams(window.location.search).get('emision');
+        if (em) { verEmision(em); }
+    });
+</script>
+{% endblock %}

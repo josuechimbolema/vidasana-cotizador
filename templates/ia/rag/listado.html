@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    /* Una card por RAG: el borde izquierdo dice de un vistazo si ya tiene indice. */
+    .rag-card { border: 1px solid #E2E8F0; border-radius: 10px; transition: box-shadow .15s linear; }
+    .rag-card:hover { box-shadow: 0 2px 10px rgba(15, 38, 61, .08); }
+    .rag-card--lista { border-left: 4px solid #10B981; }
+    .rag-card--vacia { border-left: 4px solid #CBD5E1; }
+
+    .rag-metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+    .rag-metricas > div {
+        background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+        padding: 6px 10px; display: flex; flex-direction: column; min-width: 0;
+    }
+    .rag-metricas .lbl {
+        font-size: 10px; font-weight: 700; letter-spacing: .04em;
+        text-transform: uppercase; color: #64748B;
+    }
+    .rag-metricas .val { font-size: 17px; font-weight: 700; color: #0F172A; line-height: 1.2; }
+</style>
+    <div class="alert alert-info py-2 mb-3">
+        <i class="fas fa-info-circle me-1"></i>
+        <b>Base de conocimiento (RAG) por aseguradora de asistencia médica.</b> La IA responde
+        apoyándose en información RECUPERADA de este repositorio, compartido entre todos los
+        entornos. Funciona en 2 pasos:
+        <ol class="mb-1 mt-1">
+            <li><b>Alimentarlo</b>: suba N archivos en 📄 <b>Documentos</b> (condiciones generales,
+                cláusulas, tarifarios de salud — el texto se extrae con Tika) y dele <b>⚙ Construir</b>.
+                Al construir entran solos los <b>planes, coberturas, tarifas, plan dental y reglas</b>
+                de esa aseguradora (catálogo del cotizador AM).</li>
+            <li><b>Usarlo</b>: al construir, el texto se vuelve un índice de búsqueda inteligente —
+                cuando un cliente pregunta en el chat se recuperan SOLO los fragmentos que responden
+                ESA pregunta y se combinan con los planes de SU cotización.</li>
+        </ol>
+        El <b>RAG General AM</b> acumula además las respuestas marcadas 👍 (aprendizaje cross-tenant).
+        El chat funciona sin RAGs; con ellos responde con más detalle.
+    </div>
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Búsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0"
+                                   placeholder="Buscar aseguradora..." name="criterio" value="{{ criterio }}">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Acciones</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-1"></i>
+                            </button>
+                            {% if url_vars %}
+                                <a href="{{ ruta }}" class="btn btn-default" title="Ver todo">
+                                    <i class="fas fa-sync-alt"></i>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="javascript:void(0)" onclick="crearTodos()" class="btn btn-primary" id="btnCrearTodos"
+           title="Crea el RAG General AM + uno por cada aseguradora de asistencia médica">
+            <i class="fas fa-magic me-2"></i> Crear RAGs de todas las aseguradoras</a>
+        <a href="javascript:void(0)" onclick="formModal(0, 'Nuevo RAG de Aseguradora AM', 'add')"
+           class="btn btn-success"><i class="fas fa-plus-circle me-2"></i> Nuevo RAG de Aseguradora</a>
+        {% if not tiene_general %}
+            <a href="javascript:void(0)" onclick="crearGeneral()" class="btn btn-secondary">
+                <i class="fas fa-brain me-2"></i> Crear solo RAG General</a>
+        {% endif %}
+        <a href="javascript:void(0)" onclick="construirTodos()" class="btn btn-success" id="btnConstruirTodos"
+           title="Construye de una vez todos los RAGs que aún no tienen índice">
+            <i class="fas fa-cogs me-2"></i> Construir TODOS los pendientes</a>
+        <a href="javascript:void(0)" onclick="checkTika()" class="btn btn-info" id="btnCheckTika"
+           title="Verifica que el servidor Tika (extracción de texto de PDFs) esté respondiendo">
+            <i class="fas fa-heartbeat me-2"></i> Estado de Tika</a>
+    </div>
+
+    <!-- Modal Construir -->
+    <div class="modal fade" id="modalConstruir">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0">
+                        <i class="fas fa-cogs me-2"></i><span id="modalConstruirTitulo"></span>
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="modalConstruirCuerpo"></div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal">
+                        <i class="fa fa-window-close"></i> Cancelar</button>
+                    <button type="button" class="btn btn-success" id="btnConstruirAhora">
+                        <i class="fas fa-cogs"></i> Construir ahora</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% comment %}Cards en vez de tabla: cada RAG es una unidad con su estado y sus
+    acciones, y en una tabla las siete columnas dejaban los botones escondidos en un
+    menu de tres puntos. Aca lo que hay que hacer con cada uno esta a la vista.
+    {% endcomment %}
+    <div class="row g-3">
+        {% for l in listado %}
+            <div class="col-12 col-lg-6">
+                <div class="card h-100 rag-card {% if l.tiene_rag %}rag-card--lista{% else %}rag-card--vacia{% endif %}">
+                    <div class="card-body d-flex flex-column">
+
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="pe-2">
+                                <h6 class="mb-1">
+                                    {% if l.es_general %}
+                                        <i class="fas fa-brain text-primary me-1"></i>RAG General de Aprendizaje
+                                    {% elif l.empresa_id %}
+                                        <i class="fas fa-store text-info me-1"></i>Memoria de {{ l.empresa.nombre }}
+                                    {% else %}
+                                        <i class="fas fa-building-shield text-success me-1"></i>{{ l.aseguradora.nombre }}
+                                    {% endif %}
+                                </h6>
+                                <small class="text-muted">
+                                    {% if l.es_general %}
+                                        Lo que otros clientes marcaron como útil (👍), compartido entre todos los brókers.
+                                    {% elif l.empresa_id %}
+                                        Lo propio de este bróker: horarios, formas de pago, promociones.
+                                    {% else %}
+                                        Catálogo de la aseguradora: planes, coberturas, tarifas, dental y reglas.
+                                    {% endif %}
+                                </small>
+                            </div>
+                            {% if l.tiene_rag %}
+                                <span class="badge bg-success flex-shrink-0"><i class="fa fa-check me-1"></i>Listo</span>
+                            {% else %}
+                                <span class="badge bg-secondary flex-shrink-0" title="Todavía sin índice: el asistente lo saltea">
+                                    <i class="fa fa-hourglass-half me-1"></i>Sin construir
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <div class="rag-metricas mb-3">
+                            <div><span class="lbl">Fragmentos</span><span class="val">{{ l.total_fragmentos|default:0 }}</span></div>
+                            <div><span class="lbl">Documentos</span><span class="val">{{ l.get_documentos.count }}</span></div>
+                            <div><span class="lbl">Búsqueda</span>
+                                <span class="val" style="font-size:12px;">
+                                    {% if l.api_key_embeddings %}Texto + Semántica{% else %}Solo texto{% endif %}
+                                </span>
+                            </div>
+                            <div><span class="lbl">Actualizado</span>
+                                <span class="val" style="font-size:12px;">
+                                    {% if l.rag_actualizado_en %}{{ l.rag_actualizado_en|date:'d/m/Y H:i' }}{% else %}—{% endif %}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="mt-auto d-flex flex-wrap gap-2">
+                            <button class="btn btn-sm btn-success" onclick="construirRag({{ l.pk }}, '{{ l|escapejs }}')"
+                                    title="Rearma el índice con todo lo que tenga cargado">
+                                <i class="fas fa-cogs me-1"></i>{% if l.tiene_rag %}Reconstruir{% else %}Construir{% endif %}
+                            </button>
+                            <button class="btn btn-sm btn-primary" onclick="documentosModal({{ l.pk }}, '{{ l|escapejs }}')"
+                                    title="Subir PDF o texto, y agregar preguntas y respuestas">
+                                <i class="fas fa-file-circle-plus me-1"></i>Alimentar
+                            </button>
+                            <button class="btn btn-sm btn-light" onclick="verContenidoRag({{ l.pk }}, '{{ l|escapejs }}')"
+                                    title="Ver qué quedó indexado">
+                                <i class="fas fa-eye me-1"></i>Conocimiento
+                            </button>
+                            <button class="btn btn-sm btn-light" onclick="probarRag({{ l.pk }}, '{{ l|escapejs }}')"
+                                    title="Hacerle una pregunta y ver qué recupera">
+                                <i class="fas fa-comments me-1"></i>Probar
+                            </button>
+                            <div class="dropdown ms-auto">
+                                <button class="btn btn-sm btn-icon" type="button" data-bs-toggle="dropdown"
+                                        style="background:none;border:none;">
+                                    <i class="fas fa-ellipsis-v"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <a class="dropdown-item" href="javascript:void(0);"
+                                           onclick="formModal({{ l.pk }}, 'Editar {{ l|escapejs }}', 'change')">
+                                            <i class="fas fa-edit me-2 text-info"></i>Configurar
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" href="javascript:void(0);"
+                                           onclick="eliminarajax({{ l.pk }}, '{{ l|escapejs }}', 'delete')">
+                                            <i class="fas fa-trash me-2 text-danger"></i>Eliminar
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="col-12">
+                <div class="alert alert-info mb-0">
+                    Todavía no hay bases de conocimiento. Empezá con
+                    <b>Crear RAGs de todas las aseguradoras</b>.
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    <div class="mt-3">
+        {% include 'paginacion.html' %}
+    </div>
+
+    <div class="modal fade" id="modalDetalle">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="post" enctype="multipart/form-data" action="{{ ruta }}"
+                      class="form-horizontal form-label-left">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h6 class="modal-title m-0"><b id="modalNombre"></b></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body detalleProd"></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalContenidoRag">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0">
+                        <i class="fas fa-eye me-2"></i><span id="modalContenidoRagTitulo"></span>
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="modalContenidoRagCuerpo"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalProbarRag">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0">
+                        <i class="fas fa-comments me-2"></i><span id="modalProbarRagTitulo"></span>
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="modalProbarRagCuerpo"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalDocumentos">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0"><b id="modalDocsNombre"></b></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body cuerpoDocumentos"></div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=9.2"></script>
+    <script src="/static/ia/admin_rag.js?v=8"></script>
+{% endblock %}

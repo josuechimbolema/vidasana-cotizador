@@ -1,0 +1,102 @@
+{% comment %}
+Widget de ALMA, la asistente de asistencia médica — botón flotante + ventana de chat.
+Reutiliza el CSS y el JS del chat de `static/ia`, apuntando al
+endpoint AM vía window.COTIA_URL y resolviendo la cotización por token firmado.
+
+Incluir en la vista del cotizador AM SOLO si el tenant tiene la IA activa:
+
+    {% if ia_am_activa %}
+        {% include 'ia/_widget_chat_am.html' %}
+    {% endif %}
+
+Requiere en el contexto: `ia_am_token` (get_encrypt({'pk': cotizacion_am_id})).
+El flag `ia_am_activa` lo setea la vista con
+`cotizacion_am_ia.view_chat_am.ia_am_activa_para_tenant(request)`.
+
+`ia_am_bot` es el nombre configurado del asistente (ALMA por defecto). Viaja en el
+contexto porque el FAB y la nube de saludo se leen ANTES de abrir el chat, cuando
+todavía no hubo respuesta del backend; al abrir, el JS lo reemplaza por el que
+devuelve el servidor.
+{% endcomment %}
+<link href="/static/ia/chat.css?v=11" rel="stylesheet"/>
+{% comment %}Puente de color: re-mapea la paleta del widget a la del portal de
+/cotimedica/. Va DESPUÉS de chat.css — si se carga antes, gana el azul.{% endcomment %}
+<link href="/static/ia/chat_am.css?v=2" rel="stylesheet"/>
+<link href="/static/ia/voz/avatar.css?v=13" rel="stylesheet"/>
+<link href="/static/ia/voz/ventana.css?v=15" rel="stylesheet"/>
+<link href="/static/ia/voz/widget-chat-voz.css?v=15" rel="stylesheet"/>
+
+<div class="cotia-widget" id="cotiaWidget">
+    <div class="cotia-tooltip" id="cotiaTooltip">
+        <span>{{ ia_am_textos.tooltip|default:'Hola, soy ALMA 👋 ¿Le ayudo con sus planes de salud?' }}</span>
+        <button class="cotia-tooltip-close" type="button"
+                onclick="document.getElementById('cotiaTooltip').style.display='none'" title="Cerrar">×
+        </button>
+    </div>
+    <button type="button" class="cotia-fab" id="cotiaFab"
+            title="Hablar con {{ ia_am_bot|default:'ALMA' }} sobre su cotización médica">
+        <span class="cotia-fab-pulse"></span>
+        <span class="cotia-fab-icon">
+            <svg class="cotia-alma-glifo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                <path d="M16 27.2C15.5 27.2 4.8 20.5 4.8 13.3 4.8 9.4 7.8 6.6 11.4 6.6 13.4 6.6 15.1 7.5 16 8.9 16.9 7.5 18.6 6.6 20.6 6.6 24.2 6.6 27.2 9.4 27.2 13.3 27.2 20.5 16.5 27.2 16 27.2Z"
+                      fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+                <path d="M9.8 14.6H12.8L14.4 11.2 16.8 17.4 18.5 14.6H22.2"
+                      fill="none" stroke="currentColor" stroke-width="2.1"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </span>
+        <span class="cotia-fab-label">{{ ia_am_bot|default:'ALMA' }}</span>
+    </button>
+</div>
+
+<div class="cotia-panel" id="cotiaPanel">
+    <div class="cotia-header">
+        <div class="cotia-header-avatar">
+            <svg class="cotia-alma-glifo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                <path d="M16 27.2C15.5 27.2 4.8 20.5 4.8 13.3 4.8 9.4 7.8 6.6 11.4 6.6 13.4 6.6 15.1 7.5 16 8.9 16.9 7.5 18.6 6.6 20.6 6.6 24.2 6.6 27.2 9.4 27.2 13.3 27.2 20.5 16.5 27.2 16 27.2Z"
+                      fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+                <path d="M9.8 14.6H12.8L14.4 11.2 16.8 17.4 18.5 14.6H22.2"
+                      fill="none" stroke="currentColor" stroke-width="2.1"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <div>
+            <div class="cotia-header-title" id="cotiaTitulo">{{ ia_am_bot|default:'ALMA' }}</div>
+            <div class="cotia-header-sub">{{ ia_am_textos.subtitulo|default:'Planes, coberturas y plan dental' }}</div>
+        </div>
+        <button type="button" class="cotia-header-reiniciar" id="cotiaExpandir" title="Ver en pantalla completa">
+            <i class="fas fa-expand-alt"></i>
+        </button>
+        <button type="button" class="cotia-header-reiniciar" id="cotiaReiniciar" style="margin-left:0;"
+                title="Reiniciar chat: borra la conversación y vuelve a estudiar su cotización actual">
+            <i class="fas fa-redo-alt"></i>
+        </button>
+        <button type="button" class="cotia-header-close" id="cotiaCerrar" title="Cerrar">×</button>
+    </div>
+    <div class="cotia-mensajes" id="cotiaMensajes"></div>
+    <div class="cotia-chips" id="cotiaChips" style="display:none"></div>
+    <div class="cotia-input-zone">
+        <input type="text" id="cotiaInput" maxlength="1000"
+               placeholder="{{ ia_am_textos.placeholder|default:'Escríbale a ALMA...' }}" autocomplete="off">
+        <button type="button" class="cotia-btn-enviar" id="cotiaBtnEnviar" title="Enviar">
+            <i class="fas fa-paper-plane"></i>
+        </button>
+    </div>
+    <div class="cotia-disclaimer">{{ ia_am_bot|default:'ALMA' }} responde con IA sobre su cotización. Verifique las condiciones con su asesor.</div>
+</div>
+
+<script>
+    window.COTIA_URL = '/cotimedica-ia/chat/';
+    window.COTIA_TOKEN = '{{ ia_am_token }}';
+    window.COTIA_ETAPA = '{{ ia_am_etapa|default:"enviada" }}';
+    window.COTIA_ORIGEN = '{{ ia_am_origen|default:"cotizacion" }}';
+    window.COTIA_BOT = "{{ ia_am_bot|default:'ALMA'|escapejs }}";
+    window.COTIA_PANTALLA = '{{ ia_am_pantalla|default:"" }}';
+    window.COTIA_CP = '{{ ia_am_cp|default:"" }}';
+</script>
+<script src="/static/ia/voz/avatar.js?v=20"></script>
+<script src="/static/ia/voz/motor.js?v=20261001"></script>
+<script src="/static/ia/voz/chatbot-voz.js?v=20261005a"></script>
+<script src="/static/ia/voz/ventana.js?v=15"></script>
+<script src="/static/ia/voz/widget-chat-voz.js?v=20261007b"></script>
+<script src="/static/ia/chat.js?v=20"></script>

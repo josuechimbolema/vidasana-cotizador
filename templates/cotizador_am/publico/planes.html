@@ -1,0 +1,413 @@
+{% extends 'public/landing/baselanding.html' %}
+{% load l10n presentacion_am %}
+
+{% block nav %}{% include 'cotizador_am/publico/_nav_cotizador.html' %}{% endblock %}
+{% block whatsapp_fab %}{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylecotam/vidasana.css?v=1">
+    <link rel="stylesheet" href="/static/css/public/cotizador_am.css?v=4">
+    <link rel="stylesheet" href="/static/css/public/planes_am.css?v=7">
+    <link rel="stylesheet" href="/static/css/public/ficha_plan_am.css?v=1">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/public/glass_am.css?v=3">
+{% endblock %}
+
+{% block content %}
+
+<section class="hero-am">
+    <div class="container">
+        <div class="hero-eyebrow"><i class="fas fa-list-check"></i> Paso 2 de 3 · Elija su plan</div>
+        <h1>Planes <span class="accent">verificados</span> para su perfil</h1>
+        <p>
+            {% if es_grupo %}
+                Elija un plan: se aplica a todo el grupo y cada miembro paga su prima
+                según su edad y su sexo.
+            {% else %}
+                Compare las coberturas y elija el que mejor lo proteja.
+            {% endif %}
+        </p>
+        <div class="hero-trust-row">
+            <span class="hero-trust-pill">
+                <i class="fas fa-users"></i> {% if es_grupo %}{{ miembros|length }} personas{% else %}Plan individual{% endif %}
+            </span>
+            <span class="hero-trust-pill"><i class="fas fa-shield-alt"></i> Filtrados por edad y sexo</span>
+            <span class="hero-trust-pill"><i class="fas fa-bolt"></i> Cotización inmediata</span>
+        </div>
+    </div>
+</section>
+
+<div class="container-am">
+
+    {% if error %}
+        <div class="am-card mb-4">
+            <div class="step-body text-center">
+                <i class="fas fa-triangle-exclamation fa-2x text-warning mb-2"></i>
+                <h4>{{ error }}</h4>
+                <a href="/cotizar/{% if token %}?reusar={{ token }}{% endif %}"
+                   class="btn btn-am-primary mt-3">
+                    <i class="fas fa-arrow-left me-1"></i> Volver al formulario
+                </a>
+            </div>
+        </div>
+    {% else %}
+
+    <div class="cliente-bar">
+        <div class="item">
+            <span class="lbl">Titular</span>
+            <span class="val">{{ cliente.nombres }} {{ cliente.apellidos }}</span>
+        </div>
+        <div class="item">
+            <span class="lbl">Cédula</span>
+            <span class="val">{{ cliente.cedula }}</span>
+        </div>
+        <div class="item">
+            <span class="lbl">Edad</span>
+            <span class="val">{{ miembros.0.edad }} años</span>
+        </div>
+        <div class="item">
+            <span class="lbl">Sexo</span>
+            <span class="val">{{ miembros.0.sexo_label }}</span>
+        </div>
+        {% if es_grupo %}
+            <div class="item">
+                <span class="lbl">Grupo</span>
+                <span class="val">{{ tipo_grupo_label }} · {{ miembros|length }} personas</span>
+            </div>
+        {% endif %}
+        <a href="/cotizar/?reusar={{ token }}" class="btn btn-am-outline btn-sm"
+           style="margin-left:auto;" title="Editar sus datos y volver a cotizar">
+            <i class="fas fa-pen me-1"></i> Cambiar datos
+        </a>
+    </div>
+
+    {% if es_grupo %}
+        <div class="grupo-miembros-resumen">
+            {% for m in miembros %}
+                <div class="grupo-miembro-pill">
+                    <i class="fas fa-user-circle"></i>
+                    <div class="pill-info">
+                        <strong>{{ m.parentesco_label }}</strong>
+                        <small>{{ m.edad }} años · {{ m.sexo_label }}</small>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if plan_recomendado and razon_recomendacion_frase %}
+        <div class="banner-todos">
+            <i class="fa fa-bullseye" aria-hidden="true"></i>
+            <div class="info">
+                Para lo que usted busca, le recomendamos <strong>{{ plan_recomendado.nombre }}</strong> de {{ plan_recomendado.aseguradora }}.
+                {{ razon_recomendacion_frase }}
+                <small class="d-block">Puede elegir cualquier otro plan; este solo va primero.</small>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="planes-grid" id="planes-grid">
+        {% for p in planes %}
+            <div class="plan-card{% if p.es_recomendado %} plan-card-recomendado{% endif %}"
+                 data-plan="{{ p.plan_id }}" id="card-{{ p.plan_id }}">
+                {% if p.es_recomendado %}
+                    <div class="plan-badge-recomendado"><i class="fa fa-bullseye"></i> Recomendado</div>
+                {% endif %}
+                {% if p.foto_url %}
+                    <div class="plan-banner" style="background-image:url('{{ p.foto_url }}');">
+                        {% if p.aseguradora_logo %}
+                            <img src="{{ p.aseguradora_logo }}" class="plan-banner-logo" alt="{{ p.aseguradora }}">
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="plan-banner plan-banner-empty">
+                        <i class="fas fa-shield-heart"></i>
+                        {% if p.aseguradora_logo %}
+                            <img src="{{ p.aseguradora_logo }}" class="plan-banner-logo" alt="{{ p.aseguradora }}">
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                {% if p.mostrar_tipo %}
+                    <div class="plan-tipo-badge plan-tipo-{{ p.tipo_plan|lower }}">
+                        {% if p.tipo_plan == 'ECONOMICO' %}<i class="fas fa-piggy-bank"></i>
+                        {% elif p.tipo_plan == 'EQUILIBRADO' %}<i class="fas fa-scale-balanced"></i>
+                        {% elif p.tipo_plan == 'ALTA_PROTECCION' %}<i class="fas fa-shield-alt"></i>
+                        {% else %}<i class="fas fa-table-cells-large"></i>{% endif %}
+                        {{ p.tipo_plan_label }}
+                    </div>
+                {% endif %}
+
+                <div class="plan-aseguradora">{{ p.aseguradora }}</div>
+                <div class="plan-nombre">{{ p.nombre }}</div>
+
+                <div class="plan-prima total-grupo">
+                    <span class="lbl">Total mensual{% if es_grupo %} · {{ miembros|length }} personas{% endif %}</span>
+                    <span class="val" id="prima-{{ p.plan_id }}">{{ p.opciones_dental.0.total_mensual|dinero }}</span>
+                </div>
+
+                <fieldset class="plan-dental">
+                    <legend>Cobertura dental</legend>
+                    <div class="plan-dental-row">
+                        {% for d in p.opciones_dental %}
+                            <label>
+                                <input type="radio" name="dent-{{ p.plan_id }}" value="{{ d.plan_dental_id }}"
+                                       data-total="{{ d.total_mensual|unlocalize }}"
+                                       data-precios="{% spaceless %}{% for pm in d.detalle_miembros %}{{ pm.idx }}:{{ pm.prima_mensual|unlocalize }}{% if not forloop.last %},{% endif %}{% endfor %}{% endspaceless %}"
+                                       data-nombre="{{ d.plan_dental_nombre }}"
+                                       {% if forloop.first %}checked{% endif %}>
+                                <span class="opt">
+                                    {{ d.plan_dental_nombre }}
+                                    <small>{% if d.extra_mensual %}+{{ d.extra_mensual|dinero }} al mes{% else %}Incluida{% endif %}</small>
+                                </span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+
+                {% if es_grupo %}
+                    <div class="ficha-titulo">Prima mensual por persona</div>
+                    <ul class="personas-prima" id="precios-{{ p.plan_id }}">
+                        {% for pm in p.opciones_dental.0.detalle_miembros %}
+                            <li>
+                                <span class="quien">
+                                    <strong>{{ pm.etiqueta }}</strong>
+                                    <span>{{ pm.edad }} años · {{ pm.sexo_label }}</span>
+                                </span>
+                                <span class="monto" data-miembro-idx="{{ pm.idx }}">{{ pm.prima_mensual|dinero }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                <div class="ficha-titulo">Datos del plan</div>
+                {% include 'cotizador_am/publico/_ficha_plan.html' with plan=p.plan plan_dental=None %}
+
+                {% if p.coberturas_destacadas %}
+                    <div class="plan-coberturas">
+                        <div class="titulo">Lo que cubre</div>
+                        <ul>
+                            {% for c in p.coberturas_destacadas %}
+                                <li{% if not c.cubre %} class="no-cubre"{% endif %}>
+                                    <i class="fas {% if c.cubre %}fa-check-circle{% else %}fa-circle-xmark{% endif %}" aria-hidden="true"></i>
+                                    <span>{{ c.nombre }}{% if c.valor %}: <strong>{{ c.valor|truncatechars:60 }}</strong>{% endif %}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        {% if p.total_coberturas > p.coberturas_destacadas|length %}
+                            <button type="button" class="ver-detalle" onclick="verDetalle({{ p.plan_id }});">
+                                <i class="fas fa-eye" aria-hidden="true"></i> Ver todas las coberturas ({{ p.total_coberturas }})
+                            </button>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                <button type="button" class="btn-seleccionar-plan" data-plan="{{ p.plan_id }}">
+                    <span class="bsp-default"><i class="fas fa-plus-circle"></i> Elegir este plan</span>
+                    <span class="bsp-selected"><i class="fas fa-check-circle"></i> Plan elegido</span>
+                </button>
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="alert alert-danger d-none mt-4" id="error-cotizar"></div>
+
+    <div class="resumen-bar" id="resumen-bar">
+        <div class="resumen-vals">
+            <div class="item">
+                <div class="lbl">Plan elegido</div>
+                <div class="val" id="r-plan">— Sin elegir —</div>
+            </div>
+            <div class="item">
+                <div class="lbl">Total mensual{% if es_grupo %} · {{ miembros|length }} personas{% endif %}</div>
+                <div class="val" id="r-total">—</div>
+            </div>
+        </div>
+        <div class="resumen-acciones">
+            <a href="/cotizar/?reusar={{ token }}" class="btn btn-am-primary"
+               title="Volver al formulario con sus datos precargados">
+                <i class="fas fa-rotate-left me-1"></i> Volver a cotizar
+            </a>
+            <button id="btn-cotizar" class="btn btn-am-success" disabled>
+                <i class="fas fa-stethoscope me-1"></i> Cotizar y generar PDF
+            </button>
+        </div>
+    </div>
+
+    {% endif %}
+</div>
+
+<div class="modal fade" id="modalCoberturas" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalCoberturasTitulo">Detalle del plan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="modalCoberturasCuerpo"></div>
+        </div>
+    </div>
+</div>
+
+{% if ia_am_activa %}
+    {% include 'ia/_widget_chat_am.html' %}
+{% endif %}
+{% endblock %}
+
+{% block jscript %}
+{% if not error %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    var TOKEN = '{{ token }}';
+    var ES_GRUPO = {% if es_grupo %}true{% else %}false{% endif %};
+    var COBERTURAS = {
+        {% for p in planes %}
+        '{{ p.plan_id }}': {
+            nombre: '{{ p.nombre|escapejs }} · {{ p.aseguradora|escapejs }}',
+            categorias: [
+                {% for g in p.coberturas_agrupadas %}
+                {titulo: '{{ g.titulo|escapejs }}', filas: [
+                    {% for c in g.items %}
+                    {nombre: '{{ c.nombre|escapejs }}', valor: '{{ c.valor|escapejs }}', noAplica: {% if c.no_aplica %}true{% else %}false{% endif %}}{% if not forloop.last %},{% endif %}
+                    {% endfor %}
+                ]}{% if not forloop.last %},{% endif %}
+                {% endfor %}
+            ]
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    };
+
+    var elegido = null;
+    var error = document.getElementById('error-cotizar');
+    var botonCotizar = document.getElementById('btn-cotizar');
+
+    function dinero(valor) {
+        var partes = (Number(valor) || 0).toFixed(2).split('.');
+        return '$' + partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + partes[1];
+    }
+
+    function texto(valor) {
+        var nodo = document.createElement('span');
+        nodo.textContent = valor == null ? '' : valor;
+        return nodo.innerHTML;
+    }
+
+    function opcionElegida(planId) {
+        return document.querySelector('input[name="dent-' + planId + '"]:checked');
+    }
+
+    function refrescarPrecios(planId) {
+        var opcion = opcionElegida(planId);
+        if (!opcion) return;
+        var total = opcion.dataset.total;
+        var celda = document.getElementById('prima-' + planId);
+        if (celda) { celda.textContent = dinero(total); }
+
+        if (ES_GRUPO && opcion.dataset.precios) {
+            opcion.dataset.precios.split(',').forEach(function (par) {
+                var partes = par.split(':');
+                var val = document.querySelector(
+                    '#precios-' + planId + ' [data-miembro-idx="' + partes[0] + '"]');
+                if (val) { val.textContent = dinero(partes[1]); }
+            });
+        }
+        if (elegido && elegido.planId === planId) { seleccionar(planId); }
+    }
+
+    function seleccionar(planId) {
+        var opcion = opcionElegida(planId);
+        var card = document.getElementById('card-' + planId);
+        if (!opcion || !card) return;
+
+        document.querySelectorAll('.plan-card.selected').forEach(function (c) {
+            c.classList.remove('selected');
+        });
+        card.classList.add('selected');
+
+        elegido = {
+            planId: planId,
+            dentalId: opcion.value,
+            nombre: card.querySelector('.plan-nombre').textContent.trim() +
+                    ' · Dental: ' + opcion.dataset.nombre,
+            total: opcion.dataset.total
+        };
+        document.getElementById('r-plan').textContent = elegido.nombre;
+        document.getElementById('r-total').textContent = dinero(elegido.total);
+        botonCotizar.disabled = false;
+    }
+
+    document.querySelectorAll('.btn-seleccionar-plan').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            seleccionar(boton.dataset.plan);
+            document.getElementById('resumen-bar')
+                    .scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        });
+    });
+
+    document.querySelectorAll('.plan-dental-row input').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+            refrescarPrecios(radio.name.replace('dent-', ''));
+        });
+    });
+
+    window.verDetalle = function (planId) {
+        var plan = COBERTURAS[String(planId)];
+        if (!plan) return;
+        var html = '';
+        plan.categorias.forEach(function (cat) {
+            html += '<h6 class="detalle-cat">' + texto(cat.titulo) + '</h6>';
+            html += '<table class="table table-sm detalle-tabla mb-0"><tbody>';
+            cat.filas.forEach(function (f) {
+                html += '<tr><td>' + texto(f.nombre) + '</td><td' + (f.noAplica ? ' class="no-aplica"' : '') + '>' +
+                        (f.valor ? texto(f.valor) : '—') + '</td></tr>';
+            });
+            html += '</tbody></table>';
+        });
+        document.getElementById('modalCoberturasTitulo').textContent = plan.nombre;
+        document.getElementById('modalCoberturasCuerpo').innerHTML = html;
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById('modalCoberturas')).show();
+    };
+
+    botonCotizar.addEventListener('click', function () {
+        if (!elegido) return;
+        botonCotizar.disabled = true;
+        error.classList.add('d-none');
+        bloquearPantalla('Generando su cotización', [
+            'Registrando el plan elegido…',
+            'Armando el documento de su cotización…',
+            'Enviando la copia a su correo…',
+        ]);
+
+        fetch(window.location.pathname, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF},
+            body: JSON.stringify({
+                action: 'cotizar',
+                token: TOKEN,
+                plan_id: elegido.planId,
+                plan_dental_id: elegido.dentalId
+            })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d.ok && d.redirect_url) {
+                window.location = d.redirect_url;
+                return;
+            }
+            desbloquearPantalla();
+            error.textContent = d.error || 'No se pudo generar la cotización.';
+            error.classList.remove('d-none');
+            botonCotizar.disabled = false;
+        }).catch(function () {
+            desbloquearPantalla();
+            error.textContent = 'Error de conexión.';
+            error.classList.remove('d-none');
+            botonCotizar.disabled = false;
+        });
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 130" width="300" height="130" role="img" aria-label="El equipo MOAI">
+  <title>El ahu — el equipo de especialistas</title>
+  <g fill="#d7e0ef">
+    <g transform="translate(4,22) scale(0.62)"><path d="M8 34C8 26 14 22 21 22L49 22C56 22 62 26 62 34L62 64C62 84 56 100 48 108C44 113 38 116 35 116C32 116 26 113 22 108C14 100 8 84 8 64Z"/></g>
+    <g transform="translate(58,8) scale(0.62)"><path d="M8 14C8 6 14 2 21 2L49 2C56 2 62 6 62 14L62 44C62 64 56 80 48 88C44 93 38 96 35 96C32 96 26 93 22 88C14 80 8 64 8 44Z"/></g>
+    <g transform="translate(112,29) scale(0.62)"><path d="M8 44C8 36 14 32 21 32L49 32C56 32 62 36 62 44L62 74C62 94 56 110 48 118C44 123 38 126 35 126C32 126 26 123 22 118C14 110 8 94 8 74Z"/></g>
+    <g transform="translate(166,15) scale(0.62)"><path d="M8 24C8 16 14 12 21 12L49 12C56 12 62 16 62 24L62 54C62 74 56 90 48 98C44 103 38 106 35 106C32 106 26 103 22 98C14 90 8 74 8 54Z"/></g>
+    <g transform="translate(220,34) scale(0.62)"><path d="M8 52C8 44 14 40 21 40L49 40C56 40 62 44 62 52L62 82C62 102 56 118 48 126C44 131 38 134 35 134C32 134 26 131 22 126C14 118 8 102 8 82Z"/></g>
+  </g>
+  <g transform="translate(58,8) scale(0.62)"><rect x="15" y="-18" width="40" height="16" rx="4" fill="#f4b740"/></g>
+  <rect x="0" y="118" width="278" height="5" rx="2.5" fill="#5a6b86"/>
+</svg>

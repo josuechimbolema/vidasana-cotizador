@@ -1,0 +1,334 @@
+{% load presentacion_am %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ cotizacion.numero_cotizacion }} · {{ plan.nombre }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 18mm 16mm 18mm;
+            @bottom-center {
+                content: "Cotización {{ cotizacion.numero_cotizacion }} · Página " counter(page) " de " counter(pages);
+                font-family: 'Helvetica', Arial, sans-serif;
+                font-size: 8.5pt;
+                color: #64748B;
+            }
+        }
+        @page :first {
+            margin: 0;
+            @bottom-center { content: none; }
+        }
+        body {
+            font-family: 'Helvetica', Arial, sans-serif;
+            font-size: 10pt;
+            line-height: 1.4;
+            color: #1E293B;
+            margin: 0;
+            padding: 0;
+        }
+        h2, h3, .cat-title { break-after: avoid; page-break-after: avoid; }
+        tr { break-inside: avoid; page-break-inside: avoid; }
+        h2 {
+            color: #1E4263; font-size: 15pt; font-weight: 700;
+            margin: 18pt 0 8pt; padding-bottom: 4pt;
+            border-bottom: 1pt solid #E2E8F0;
+        }
+        h3 { color: #1E4263; font-size: 11.5pt; font-weight: 700; margin: 12pt 0 6pt; }
+        .num { text-align: right; white-space: nowrap; }
+
+        .cover {
+            position: relative;
+            height: 297mm;
+            overflow: hidden;
+            text-align: center;
+            page-break-after: always;
+            break-after: page;
+        }
+        .cover .banda { height: 8mm; background: #1E4263; }
+        .cover .cuerpo { padding: 24mm 20mm 0; }
+        .cover .eyebrow {
+            display: inline-block; background: #F1F5F9; color: #1E4263;
+            border-radius: 20pt; padding: 4pt 14pt; margin-bottom: 18pt;
+            font-size: 9pt; letter-spacing: .14em; text-transform: uppercase;
+        }
+        .cover .aseg-name {
+            font-size: 13pt; font-weight: 700; color: #475569;
+            letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6pt;
+        }
+        .cover h1 { font-size: 28pt; font-weight: 800; line-height: 1.15; color: #1E4263; margin: 0 0 6pt; }
+        .cover .dental { font-size: 12pt; color: #475569; }
+        .cover .foto { margin: 14pt auto 4pt; }
+        .cover .foto img { max-width: 220pt; max-height: 130pt; border: 1pt solid #E2E8F0; }
+        .cover .prima-box {
+            display: inline-block; margin-top: 14pt; padding: 12pt 28pt;
+            background: #1E4263; color: #FFFFFF;
+        }
+        .cover .prima-box .lbl {
+            font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: #E2E8F0;
+        }
+        .cover .prima-box .val { font-size: 30pt; font-weight: 800; line-height: 1.1; margin-top: 2pt; }
+        .cover .prima-box .val small { font-size: 13pt; font-weight: 400; color: #E2E8F0; }
+        .cover .prima-box .grupo {
+            margin-top: 8pt; padding-top: 7pt; border-top: 1pt solid #4488AD;
+            font-size: 10.5pt; color: #FFFFFF;
+        }
+        .cover .prima-box .grupo b { font-size: 13pt; }
+        .cover .miembro-bar {
+            margin-top: 22pt; padding-top: 12pt; border-top: 1pt solid #E2E8F0;
+            font-size: 10.5pt; color: #475569;
+        }
+        .cover .miembro-bar b { color: #1E4263; }
+        .cover .pie {
+            position: absolute; bottom: 16mm; left: 16mm; right: 16mm;
+            font-size: 9pt; color: #64748B;
+        }
+
+        .pdf-head {
+            width: 100%; border-collapse: collapse; margin-bottom: 12pt;
+            border-bottom: 2pt solid #4488AD;
+        }
+        .pdf-head td { padding: 0 0 6pt; font-size: 9.5pt; color: #475569; vertical-align: bottom; }
+        .pdf-head b { color: #1E4263; }
+        .pdf-head .derecha { text-align: right; }
+        .pdf-head .derecha img { max-height: 30pt; max-width: 120pt; }
+        .pdf-head .numero { font-size: 11pt; font-weight: 700; color: #1E4263; }
+
+        .miembro-info { font-size: 10pt; color: #475569; margin-bottom: 8pt; }
+        .miembro-info b { color: #1E4263; }
+
+        .plan-summary {
+            width: 100%; border-collapse: collapse; background: #F8FAFC;
+            border-left: 4pt solid #4488AD; margin-bottom: 10pt;
+        }
+        .plan-summary td { padding: 10pt 14pt; vertical-align: middle; }
+        .plan-summary td.col-img { width: 64pt; padding-right: 0; }
+        .plan-summary td.col-img img { width: 56pt; max-height: 56pt; }
+        .plan-summary .aseg { font-size: 9pt; color: #475569; text-transform: uppercase; letter-spacing: .05em; }
+        .plan-summary .nombre { font-size: 16pt; font-weight: 800; color: #1E4263; margin: 1pt 0; }
+        .plan-summary .dental { font-size: 10pt; color: #1E293B; }
+        .plan-summary .col-prima { text-align: right; width: 130pt; }
+        .plan-summary .col-prima .lbl { font-size: 8.5pt; color: #475569; text-transform: uppercase; letter-spacing: .05em; }
+        .plan-summary .col-prima .val { font-size: 19pt; font-weight: 800; color: #1E4263; white-space: nowrap; }
+        .plan-summary .col-prima .val small { font-size: 9.5pt; font-weight: 400; color: #475569; }
+        .plan-summary .col-prima .anual { font-size: 9.5pt; color: #475569; }
+
+        table.tabla { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+        table.tabla th {
+            text-align: left; padding: 5pt 8pt; background: #F1F5F9; color: #1E4263;
+            font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em;
+            border-bottom: 1pt solid #94A3B8;
+        }
+        table.tabla th.num { text-align: right; }
+        table.tabla td { padding: 5pt 8pt; border-bottom: 1pt solid #E2E8F0; vertical-align: top; }
+        table.tabla td .sub { display: block; font-size: 9pt; color: #475569; }
+        table.tabla td.prima { font-weight: 700; color: #1E4263; }
+        table.tabla tr.actual td { background: #F8FAFC; }
+        table.tabla tr.total td {
+            background: #F1F5F9; font-weight: 800; color: #1E4263;
+            border-top: 1.5pt solid #1E4263; border-bottom: 0;
+        }
+
+        table.datos-plan { width: calc(100% + 8pt); border-collapse: separate; border-spacing: 4pt; margin: -4pt -4pt 0; }
+        table.datos-plan td {
+            width: 33%; background: #F8FAFC; border: 1pt solid #E2E8F0;
+            padding: 7pt 9pt; vertical-align: top;
+        }
+        table.datos-plan .lbl { font-size: 8.5pt; color: #475569; text-transform: uppercase; letter-spacing: .05em; }
+        table.datos-plan .val { font-size: 11.5pt; font-weight: 800; color: #1E4263; margin-top: 2pt; }
+
+        table.cob { width: 100%; border-collapse: collapse; margin-bottom: 8pt; font-size: 9.5pt; }
+        table.cob th.cat-title {
+            background: #1E4263; color: #FFFFFF; text-align: left;
+            padding: 5pt 9pt; font-size: 9.5pt; font-weight: 700; letter-spacing: .03em;
+        }
+        table.cob th.col {
+            background: #F1F5F9; color: #1E4263; text-align: left; padding: 4pt 9pt;
+            font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em;
+        }
+        table.cob th.col.num { text-align: right; }
+        table.cob td { padding: 4pt 9pt; border-bottom: 1pt solid #E2E8F0; vertical-align: top; }
+        table.cob td.nombre-cob { width: 58%; }
+        table.cob td.valor { font-weight: 700; color: #1E4263; }
+        table.cob tr.na td { color: #64748B; }
+        table.cob tr.na td.valor { font-weight: 400; color: #64748B; }
+        table.cob tr.subcat td {
+            background: #F8FAFC; color: #1E4263; font-weight: 700; font-size: 9pt;
+            text-transform: uppercase; letter-spacing: .05em; padding-top: 6pt;
+        }
+
+        .asesor-box {
+            width: 100%; border-collapse: collapse; background: #F8FAFC;
+            margin-top: 16pt; break-inside: avoid; page-break-inside: avoid;
+        }
+        .asesor-box td { padding: 10pt 14pt; vertical-align: middle; }
+        .asesor-box .lbl { font-size: 8.5pt; color: #475569; text-transform: uppercase; letter-spacing: .08em; }
+        .asesor-box .nombre { font-size: 12pt; font-weight: 800; color: #1E4263; }
+        .asesor-box .contacto { font-size: 9.5pt; color: #1E293B; }
+        .asesor-box .vigencia { text-align: right; }
+        .asesor-box .vigencia b { font-size: 10.5pt; color: #1E4263; }
+        .legal {
+            margin-top: 10pt; padding-top: 8pt; border-top: 1pt solid #E2E8F0;
+            font-size: 8.5pt; color: #64748B; line-height: 1.45;
+        }
+    </style>
+</head>
+<body>
+
+<div class="cover">
+    <div class="banda"></div>
+    <div class="cuerpo">
+        <div class="eyebrow">Plan de asistencia médica</div>
+        <div class="aseg-name">{{ aseguradora.nombre }}</div>
+        <h1>{{ plan.nombre }}</h1>
+        <div class="dental">Dental: {{ plan_dental.nombre }}</div>
+
+        {% if foto_plan %}
+            <div class="foto"><img src="{{ foto_plan }}" alt="{{ plan.nombre }}"></div>
+        {% endif %}
+
+        <div class="prima-box">
+            <div class="lbl">{% if es_grupo %}Valor mensual de {{ asegurado.nombre_real|default:asegurado.etiqueta }}{% else %}Total mensual{% endif %}</div>
+            <div class="val">{{ cotizacion_plan.prima_mensual|dinero }} <small>al mes</small></div>
+            {% if personas_producto %}
+                <div class="grupo">{{ etiqueta_total_producto }}: <b>{{ total_producto|dinero }}</b></div>
+            {% endif %}
+        </div>
+
+        <div class="miembro-bar">
+            Para <b>{{ asegurado.nombre_real|default:asegurado.etiqueta }}</b>{% if asegurado.nombre_real and es_grupo %} · {{ asegurado.etiqueta }}{% endif %} · {{ asegurado.edad_calculada }} años
+        </div>
+    </div>
+    <div class="pie">
+        Cotización {{ cotizacion.numero_cotizacion }} · Fecha de cotización {{ fecha_cotizacion|date:"d/m/Y" }} · Válida hasta {{ valida_hasta|date:"d/m/Y" }} · Documento referencial
+    </div>
+</div>
+
+<table class="pdf-head">
+    <tr>
+        <td><b>{{ aseguradora.nombre }} · {{ plan.nombre }}</b><br>Fecha de cotización {{ fecha_cotizacion|date:"d/m/Y" }} · Válida hasta {{ valida_hasta|date:"d/m/Y" }}</td>
+        <td class="derecha">
+            {% if logo_aseguradora %}<img src="{{ logo_aseguradora }}" alt="{{ aseguradora.nombre }}"><br>{% endif %}
+            <span class="numero">{{ cotizacion.numero_cotizacion }}</span>
+        </td>
+    </tr>
+</table>
+
+<div class="miembro-info">
+    Plan cotizado para <b>{{ asegurado.nombre_real|default:asegurado.etiqueta }}</b>{% if asegurado.nombre_real and es_grupo %} · {{ asegurado.etiqueta }}{% endif %} · {{ asegurado.edad_calculada }} años · {{ asegurado.get_sexo_display }}{% if asegurado.cedula %} · Cédula {{ asegurado.cedula }}{% endif %}
+</div>
+
+<table class="plan-summary">
+    <tr>
+        {% if foto_plan %}<td class="col-img"><img src="{{ foto_plan }}" alt=""></td>{% endif %}
+        <td>
+            <div class="aseg">{{ aseguradora.nombre }}</div>
+            <div class="nombre">{{ plan.nombre }}</div>
+            <div class="dental">Dental: {{ plan_dental.nombre }}</div>
+        </td>
+        <td class="col-prima">
+            <div class="lbl">{% if es_grupo %}Prima mensual{% else %}Total mensual{% endif %}</div>
+            <div class="val">{{ cotizacion_plan.prima_mensual|dinero }} <small>al mes</small></div>
+            <div class="anual">{% if es_grupo %}Prima anual{% else %}Total anual{% endif %} {{ cotizacion_plan.prima_anual|dinero }}</div>
+        </td>
+    </tr>
+</table>
+
+{% if personas_producto %}
+    <h3>Personas con este plan</h3>
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th>Persona</th>
+                <th>Edad</th>
+                <th class="num">Prima mensual</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in personas_producto %}
+                <tr{% if p.asegurado.pk == asegurado.pk %} class="actual"{% endif %}>
+                    <td><b>{{ p.etiqueta }}</b>{% if p.nombre_real %}<span class="sub">{{ p.nombre_real }}</span>{% endif %}</td>
+                    <td>{{ p.asegurado.edad_calculada }} años</td>
+                    <td class="num prima">{{ p.prima_mensual|dinero }}</td>
+                </tr>
+            {% endfor %}
+            <tr class="total">
+                <td colspan="2">{{ etiqueta_total_producto }}</td>
+                <td class="num">{{ total_producto|dinero }} al mes</td>
+            </tr>
+        </tbody>
+    </table>
+{% endif %}
+
+<h3>Datos del plan</h3>
+<table class="datos-plan">
+    {% for d in datos_plan %}
+        {% if forloop.counter0|divisibleby:3 %}<tr>{% endif %}
+        <td>
+            <div class="lbl">{{ d.etiqueta }}</div>
+            <div class="val">{{ d.valor }}</div>
+        </td>
+        {% if forloop.counter|divisibleby:3 or forloop.last %}</tr>{% endif %}
+    {% endfor %}
+</table>
+
+{% if coberturas %}
+    <h2>Cuadro de coberturas</h2>
+    {% for g in coberturas %}
+        <table class="cob">
+            <thead>
+                <tr><th class="cat-title" colspan="2">{{ g.titulo }}</th></tr>
+            </thead>
+            <tbody>
+                {% for i in g.items %}
+                    <tr{% if i.no_aplica %} class="na"{% endif %}>
+                        <td class="nombre-cob">{{ i.nombre }}</td>
+                        <td class="valor">{{ i.valor|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% endif %}
+
+{% if dental_grupos %}
+    <h2>Dental: {{ plan_dental.nombre }}</h2>
+    <table class="cob">
+        <thead>
+            <tr><th class="col">Procedimiento</th><th class="col num">Copago</th></tr>
+        </thead>
+        <tbody>
+            {% for g in dental_grupos %}
+                {% if g.titulo %}<tr class="subcat"><td colspan="2">{{ g.titulo }}</td></tr>{% endif %}
+                {% for p in g.items %}
+                    <tr>
+                        <td class="nombre-cob">{{ p.procedimiento|lower|capfirst }}</td>
+                        <td class="valor num">{% if p.copago %}{{ p.copago|dinero }}{% else %}Sin copago{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+
+{% if asesor_info %}
+    <table class="asesor-box">
+        <tr>
+            <td>
+                <div class="lbl">Su asesor</div>
+                <div class="nombre">{{ asesor_info.nombre }}</div>
+                <div class="contacto">{% if asesor_info.email %}{{ asesor_info.email }}{% endif %}{% if asesor_info.email and asesor_info.telefono %} · {% endif %}{% if asesor_info.telefono %}{{ asesor_info.telefono }}{% endif %}</div>
+            </td>
+            <td class="vigencia">
+                <div class="lbl">Cotización {{ cotizacion.numero_cotizacion }}</div>
+                <b>Válida hasta {{ valida_hasta|date:"d/m/Y" }}</b>
+            </td>
+        </tr>
+    </table>
+{% endif %}
+
+<div class="legal">
+    Esta cotización es referencial y no constituye un contrato de seguro. Es válida por {{ vigencia_dias }} días, hasta el {{ valida_hasta|date:"d/m/Y" }}. La emisión depende de las condiciones de {{ aseguradora.nombre }}. Las coberturas, deducibles y exclusiones definitivas constan en el contrato al momento de la suscripción.
+</div>
+
+</body>
+</html>

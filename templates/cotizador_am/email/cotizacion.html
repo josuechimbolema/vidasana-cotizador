@@ -1,0 +1,167 @@
+{% load presentacion_am %}<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotización {{ cotizacion.numero_cotizacion }}</title>
+</head>
+<body style="margin:0; padding:0; background:#F1F5F9; font-family:Helvetica, Arial, sans-serif; color:#1E293B;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F1F5F9;">
+<tr>
+<td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px; background:#FFFFFF;">
+
+    <tr>
+        <td style="background:#1E4263; padding:28px 28px 24px; color:#FFFFFF;">
+            <div style="font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:#E2E8F0;">Cotización de asistencia médica</div>
+            <div style="font-size:24px; font-weight:800; line-height:1.25; margin:8px 0 6px; color:#FFFFFF;">Su cotización está lista</div>
+            <div style="font-size:16px; font-weight:700; color:#FFFFFF;">{{ titular.nombres }} {{ titular.apellidos }}</div>
+            <div style="font-size:14px; color:#E2E8F0; margin-top:6px;">
+                Cotización {{ cotizacion.numero_cotizacion }} · {% if es_grupo %}{{ n_personas }} personas{% else %}Cobertura individual{% endif %}<br>
+                Fecha de cotización {{ fecha_cotizacion|date:"d/m/Y" }} · Válida hasta {{ valida_hasta|date:"d/m/Y" }}
+            </div>
+        </td>
+    </tr>
+
+    <tr>
+        <td style="padding:24px 28px 8px;">
+
+        {% if modo == 'plan_comun' %}
+            <div style="font-size:13px; color:#475569; text-transform:uppercase; letter-spacing:.06em;">{% if es_grupo %}Plan elegido para todo el grupo{% else %}Plan elegido{% endif %}</div>
+            <div style="font-size:21px; font-weight:800; color:#1E4263; margin:2px 0 12px;">{{ aseguradora.nombre }} · {{ plan.nombre }}</div>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1E4263;">
+                <tr>
+                    <td style="padding:14px 18px; color:#FFFFFF;">
+                        <div style="font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#E2E8F0;">{{ etiqueta_total }}</div>
+                        <div style="font-size:28px; font-weight:800; color:#FFFFFF;">{{ total_mensual|dinero }} <span style="font-size:15px; font-weight:400; color:#E2E8F0;">al mes</span></div>
+                        <div style="font-size:14px; color:#E2E8F0;">Total anual {{ total_anual|dinero }}{% if es_grupo %} para {{ n_personas }} personas{% endif %}</div>
+                    </td>
+                </tr>
+            </table>
+
+            <div style="font-size:15px; color:#1E4263; margin:12px 0;"><b>Dental:</b> {{ plan_dental.nombre }}</div>
+
+            {% if es_grupo %}
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px; border-collapse:collapse; margin-bottom:16px;">
+                    <tr>
+                        <th align="left" style="background:#F1F5F9; color:#1E4263; padding:8px; font-size:13px;">Persona</th>
+                        <th align="left" style="background:#F1F5F9; color:#1E4263; padding:8px; font-size:13px;">Edad</th>
+                        <th align="right" style="background:#F1F5F9; color:#1E4263; padding:8px; font-size:13px;">Prima mensual</th>
+                    </tr>
+                    {% for p in personas %}
+                        <tr>
+                            <td style="padding:8px; border-bottom:1px solid #E2E8F0;"><b>{{ p.etiqueta }}</b>{% if p.nombre_real %}<br><span style="color:#475569;">{{ p.nombre_real }}</span>{% endif %}</td>
+                            <td style="padding:8px; border-bottom:1px solid #E2E8F0;">{{ p.asegurado.edad_calculada }} años</td>
+                            <td align="right" style="padding:8px; border-bottom:1px solid #E2E8F0; font-weight:700; color:#1E4263; white-space:nowrap;">{{ p.prima_mensual|dinero }}</td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px; border-collapse:collapse; background:#F8FAFC;">
+                {% for d in datos_plan %}
+                    <tr>
+                        <td style="padding:8px 12px; color:#475569; border-bottom:1px solid #E2E8F0;">{{ d.etiqueta }}</td>
+                        <td align="right" style="padding:8px 12px; font-weight:700; color:#1E4263; border-bottom:1px solid #E2E8F0;">{{ d.valor }}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+
+        {% elif modo == 'mixto' %}
+            <div style="font-size:21px; font-weight:800; color:#1E4263; margin:0 0 12px;">Planes elegidos por persona</div>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1E4263;">
+                <tr>
+                    <td style="padding:14px 18px; color:#FFFFFF;">
+                        <div style="font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#E2E8F0;">{{ etiqueta_total }}</div>
+                        <div style="font-size:28px; font-weight:800; color:#FFFFFF;">{{ total_mensual|dinero }} <span style="font-size:15px; font-weight:400; color:#E2E8F0;">al mes</span></div>
+                        <div style="font-size:14px; color:#E2E8F0;">Total anual {{ total_anual|dinero }}</div>
+                    </td>
+                </tr>
+            </table>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px; border-collapse:collapse; margin:14px 0 4px;">
+                <tr>
+                    <th align="left" style="background:#F1F5F9; color:#1E4263; padding:8px; font-size:13px;">Persona</th>
+                    <th align="left" style="background:#F1F5F9; color:#1E4263; padding:8px; font-size:13px;">Plan</th>
+                    <th align="right" style="background:#F1F5F9; color:#1E4263; padding:8px; font-size:13px;">Prima mensual</th>
+                </tr>
+                {% for e in elegidos %}
+                    <tr>
+                        <td style="padding:8px; border-bottom:1px solid #E2E8F0;"><b>{{ e.etiqueta }}</b>{% if e.nombre_real %}<br><span style="color:#475569;">{{ e.nombre_real }}</span>{% endif %}<br><span style="color:#475569;">{{ e.asegurado.edad_calculada }} años</span></td>
+                        <td style="padding:8px; border-bottom:1px solid #E2E8F0;">{{ e.plan_cotizado.aseguradora.nombre }} · {{ e.plan_cotizado.plan.nombre }}<br><span style="color:#475569;">Dental: {{ e.plan_cotizado.plan_dental.nombre }}</span></td>
+                        <td align="right" style="padding:8px; border-bottom:1px solid #E2E8F0; font-weight:700; color:#1E4263; white-space:nowrap;">{{ e.prima_mensual|dinero }}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+
+        {% else %}
+            <div style="font-size:21px; font-weight:800; color:#1E4263; margin:0 0 6px;">{{ n_opciones }} opci{{ n_opciones|pluralize:"ón,ones" }} {% if es_grupo %}para {{ n_personas }} personas{% else %}para usted{% endif %}</div>
+            {% if total_mensual %}
+                <div style="font-size:15px; color:#1E293B; margin-bottom:14px;">Desde <b style="color:#1E4263;">{{ total_mensual|dinero }} al mes</b>{% if es_grupo %} con un mismo plan para todo el grupo{% endif %}.</div>
+            {% endif %}
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px; border-collapse:collapse;">
+                {% for op in opciones %}
+                    <tr>
+                        <td style="padding:12px 0 12px 12px; border-bottom:1px solid #E2E8F0; border-left:4px solid {% if op.elegida %}#1E4263{% else %}#4488AD{% endif %};">
+                            <div style="font-size:16px; font-weight:800; color:#1E4263;">{{ op.aseguradora.nombre }} · {{ op.plan.nombre }}</div>
+                            <div style="color:#1E293B;">Dental: {{ op.plan_dental.nombre }}</div>
+                            {% if es_grupo and not op.completa %}<div style="color:#475569;">Cubre a {{ op.personas|length }} de {{ n_personas }} personas</div>{% endif %}
+                        </td>
+                        <td align="right" style="padding:12px; border-bottom:1px solid #E2E8F0; white-space:nowrap;">
+                            <div style="font-size:12.5px; color:#475569;">{% if not es_grupo %}Total mensual{% elif op.completa %}Total mensual del grupo{% else %}Total mensual{% endif %}</div>
+                            <div style="font-size:18px; font-weight:800; color:#1E4263;">{{ op.total_mensual|dinero }}</div>
+                            <div style="font-size:13px; color:#475569;">al mes</div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% endif %}
+
+            <p style="font-size:15px; line-height:1.5; color:#1E293B; margin:20px 0 8px;">
+                {% if pdf_adjunto %}
+                    {% if modo == 'plan_comun' %}Adjuntamos el PDF con los datos del plan y su cuadro de coberturas.{% else %}Adjuntamos el PDF con el resumen y la comparación de los planes. El cuadro de coberturas de cada plan está en la página de su cotización.{% endif %}
+                {% else %}
+                    El detalle de su cotización está en la página de su cotización.
+                {% endif %}
+            </p>
+
+            {% if enlace_resultado %}
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:16px auto 8px;">
+                    <tr>
+                        <td style="background:#E38A2B; border-radius:8px;">
+                            <a href="{{ enlace_resultado }}" style="display:inline-block; padding:14px 26px; font-size:16px; font-weight:700; color:#1E293B; text-decoration:none;">Ver mi cotización</a>
+                        </td>
+                    </tr>
+                </table>
+            {% endif %}
+
+            {% if asesor_info %}
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F8FAFC; margin:18px 0 8px;">
+                    <tr>
+                        <td style="padding:14px 18px;">
+                            <div style="font-size:13px; color:#475569; text-transform:uppercase; letter-spacing:.06em;">Su asesor</div>
+                            <div style="font-size:16px; font-weight:800; color:#1E4263;">{{ asesor_info.nombre }}</div>
+                            <div style="font-size:14px; color:#1E293B;">{% if asesor_info.email %}{{ asesor_info.email }}{% endif %}{% if asesor_info.email and asesor_info.telefono %} · {% endif %}{% if asesor_info.telefono %}{{ asesor_info.telefono }}{% endif %}</div>
+                        </td>
+                    </tr>
+                </table>
+            {% endif %}
+        </td>
+    </tr>
+
+    <tr>
+        <td style="padding:16px 28px 22px; background:#F1F5F9; font-size:13px; line-height:1.5; color:#475569; text-align:center;">
+            Cotización referencial, válida hasta el {{ valida_hasta|date:"d/m/Y" }} y sujeta a la verificación de lo declarado y a la aprobación de la aseguradora.<br>
+            {{ nombreempresa|default:"" }}
+        </td>
+    </tr>
+
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

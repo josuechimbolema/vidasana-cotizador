@@ -1,0 +1,42 @@
+{% if versiones.secciones %}
+<div class="vsl-ver-secciones">
+    {% for s in versiones.secciones %}
+        <details class="vsl-ver-seccion">
+            <summary class="vsl-ver-seccion-titulo"><span>{{ s.titulo }}</span></summary>
+            <form class="vsl-ver-form" data-version-seccion="{{ s.clave }}" data-url="{{ request.path }}" data-agente="{{ versiones.agente }}" autocomplete="off">
+                {% if s.ayuda %}<p class="vsl-ver-ayuda">{{ s.ayuda }}</p>{% endif %}
+                {% for c in s.campos %}
+                    <div class="vsl-ver-campo">
+                        <label class="vsl-ver-label" for="{{ c.id }}">{{ c.etiqueta }}{% if c.tipo == 'lista' %} <small>(uno por línea)</small>{% endif %}</label>
+                        {% if c.tipo == 'texto_largo' %}
+                            <textarea id="{{ c.id }}" name="{{ c.clave }}" data-tipo="texto_largo" rows="5" maxlength="{% if c.max_largo %}{{ c.max_largo }}{% else %}4000{% endif %}" class="form-control form-control-sm"{% if c.ayuda %} aria-describedby="{{ c.id }}-ayuda"{% endif %}>{{ c.valor }}</textarea>
+                        {% elif c.tipo == 'lista' %}
+                            <textarea id="{{ c.id }}" name="{{ c.clave }}" data-tipo="lista" rows="4" class="form-control form-control-sm"{% if c.ayuda %} aria-describedby="{{ c.id }}-ayuda"{% endif %}>{{ c.valor }}</textarea>
+                        {% elif c.tipo == 'numero' or c.tipo == 'decimal' %}
+                            <input type="number" id="{{ c.id }}" name="{{ c.clave }}" data-tipo="{{ c.tipo }}" inputmode="{% if c.tipo == 'numero' %}numeric{% else %}decimal{% endif %}" class="form-control form-control-sm vsl-ver-numero"
+                                   value="{{ c.valor|stringformat:'s' }}" step="{{ c.paso }}"{% if c.min is not None %} min="{{ c.min|stringformat:'s' }}"{% endif %}{% if c.max is not None %} max="{{ c.max|stringformat:'s' }}"{% endif %} required{% if c.ayuda %} aria-describedby="{{ c.id }}-ayuda"{% endif %}>
+                        {% else %}
+                            <input type="text" id="{{ c.id }}" name="{{ c.clave }}" data-tipo="texto" maxlength="{% if c.max_largo %}{{ c.max_largo }}{% else %}300{% endif %}" class="form-control form-control-sm"
+                                   value="{{ c.valor }}"{% if c.ayuda %} aria-describedby="{{ c.id }}-ayuda"{% endif %}>
+                        {% endif %}
+                        {% if c.ayuda %}<p class="vsl-ver-ayuda" id="{{ c.id }}-ayuda">{{ c.ayuda }}</p>{% endif %}
+                    </div>
+                {% endfor %}
+                <div class="vsl-ver-pie">
+                    <button type="submit" class="btn btn-success btn-sm">
+                        <i class="fas fa-save" aria-hidden="true"></i> Guardar en el borrador
+                    </button>
+                    <span class="vsl-ver-estado" data-ver-estado-seccion role="status" aria-live="polite"></span>
+                </div>
+            </form>
+        </details>
+    {% endfor %}
+</div>
+{% endif %}
+{% if versiones.parametros_en_ia %}
+    <p class="vsl-ver-nota">
+        <i class="fas fa-sliders-h" aria-hidden="true"></i>
+        Los parámetros de este asistente (temperatura, topes, historial, transcripción) se editan en
+        <a href="/ia/admin/configuracion-sistema/">IA del sistema ↗</a>; al guardarlos se publica una versión nueva.
+    </p>
+{% endif %}

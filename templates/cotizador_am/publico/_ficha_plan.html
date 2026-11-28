@@ -1,0 +1,9 @@
+{% load presentacion_am %}<dl class="ficha-plan">
+    <div class="ficha-item"><dt>Suma asegurada</dt><dd>{{ plan.monto_cobertura|dinero0 }}</dd></div>
+    <div class="ficha-item"><dt>Deducible anual por persona</dt><dd>{{ plan.deducible_anual|deducible }}</dd></div>
+    <div class="ficha-item"><dt>Modalidad y red</dt><dd>{{ plan.get_modalidad_display }}{% if plan.nivel_referencia %} · Red {{ plan.nivel_referencia }}{% endif %}</dd></div>
+    <div class="ficha-item"><dt>Tipo de cobertura</dt><dd>{{ plan.get_tipo_cobertura_display }}</dd></div>
+    {% if plan.cobertura_geografica %}<div class="ficha-item"><dt>Ámbito</dt><dd>{{ plan.cobertura_geografica }}</dd></div>{% endif %}
+    {% if plan.monto_muerte_accidental %}<div class="ficha-item"><dt>Muerte accidental (solo titular)</dt><dd>{{ plan.monto_muerte_accidental|dinero0 }}</dd></div>{% endif %}
+    {% if plan_dental %}<div class="ficha-item ficha-dental"><dt>Dental</dt><dd>{{ plan_dental.nombre }}</dd></div>{% endif %}
+</dl>

@@ -1,0 +1,27 @@
+# Nada de esto entra a la imagen.
+venv/
+.venv/
+env/
+.git/
+.vscode/
+.idea/
+**/__pycache__/
+*.pyc
+*.log
+staticfiles/
+backups/
+*.dump
+*.sql
+node_modules/
+# Secretos: credenciales.docker.json se monta al arrancar, nunca va dentro de la imagen.
+credenciales*.json
+constantes_vapid.json
+.env
+# Archivos sueltos de diagnóstico
+docker_info.txt
+config.txt
+claves.txt
+servicio.txt
+conyuge.txt
+*.ps1
+GUIA_DOCKER.md

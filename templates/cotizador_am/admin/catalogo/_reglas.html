@@ -1,0 +1,107 @@
+{% include 'cotizador_am/admin/catalogo/_contexto_aseguradora.html' %}
+
+<p class="cat-nota">
+    <i class="fa fa-route" aria-hidden="true"></i>
+    <span>Cuando el cotizador tiene que sugerir un plan, el motor recorre estas reglas de arriba hacia abajo y se queda con la primera que coincide con el grupo. Una condición que no aparece en la frase no filtra. Si ninguna coincide, usa la regla por defecto. Para cada bróker solo cuentan las reglas de las aseguradoras que tiene habilitadas{% if otras_aseguradoras %}; si tiene varias, sus reglas se ordenan juntas por prioridad{% endif %}.</span>
+</p>
+
+{% if defaults|length != 1 %}
+    <p class="cat-nota">
+        <i class="fa fa-triangle-exclamation" aria-hidden="true"></i>
+        <span>{% if not defaults %}No hay regla por defecto: si ninguna coincide, el cotizador no sugiere plan. Marcá una como «por defecto».{% else %}Hay {{ defaults|length }} reglas por defecto en el motor y solo cuenta la primera: «{{ defaults.0.nombre }}». Dejá una sola marcada.{% endif %}</span>
+    </p>
+{% endif %}
+
+<div class="cat-motor">
+    <section class="card cat-tarjeta" aria-labelledby="cat-reglas-titulo">
+        <div class="cat-barra border-0 border-bottom rounded-0 mb-0" data-filtros="#cat-reglas">
+            <div class="cat-buscador">
+                <label class="form-label" for="cat-filtro-reglas" id="cat-reglas-titulo">{{ list_count }} regla{{ list_count|pluralize }}, en el orden en que se evalúan{% if n_tapadas %} · {{ n_tapadas }} nunca se dispara{{ n_tapadas|pluralize:"n" }}{% endif %}</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fa fa-search" aria-hidden="true"></i></span>
+                    <input type="search" class="form-control" id="cat-filtro-reglas" data-filtro-texto value="{{ criterio }}"
+                           placeholder="Plan, condición o razón…" autocomplete="off" spellcheck="false">
+                </div>
+            </div>
+            <div class="cat-barra-fin">
+                <button type="button" class="btn btn-success" onclick="formModal(0, 'Nueva regla', 'add')">
+                    <i class="fas fa-plus-circle me-1" aria-hidden="true"></i>Nueva regla
+                </button>
+            </div>
+        </div>
+        <ol class="cat-lista" id="cat-reglas">
+            {% for r in listado %}
+                <li class="cat-regla{% if r.es_default %} is-default{% endif %}" data-item data-regla="{{ r.pk }}"
+                    data-default="{% if r.es_default %}1{% else %}0{% endif %}"
+                    data-texto="{{ r.frase }} {{ r.plan.nombre }} {{ r.plan.codigo }} {{ r.razon }} {{ r.nombre }}">
+                    <div class="cat-prioridad"><small>Prioridad</small>{{ r.prioridad }}</div>
+                    <div class="min-w-0">
+                        <p class="cat-regla-frase">{{ r.frase }} <span aria-hidden="true">→</span><span class="visually-hidden">, recomienda</span> <span class="cat-regla-plan">{{ r.plan.nombre }}</span></p>
+                        <p class="cat-regla-razon">«{{ r.razon }}»</p>
+                        <div class="cat-regla-meta">
+                            <span class="cat-etiqueta cat-etiqueta--ok cat-regla-marca cat-regla-marca--si"><i class="fa fa-check" aria-hidden="true"></i>Se dispara con este grupo</span>
+                            <span class="cat-etiqueta cat-etiqueta--neutra cat-regla-marca cat-regla-marca--no"><i class="fa fa-xmark" aria-hidden="true"></i>No coincide con este grupo</span>
+                            {% if r.es_default %}<span class="cat-etiqueta cat-etiqueta--neutra"><i class="fa fa-star" aria-hidden="true"></i>Regla por defecto</span>{% endif %}
+                            {% if r.ignorada %}
+                                <span class="cat-etiqueta cat-etiqueta--alerta"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i>Su plan está dado de baja: el motor la ignora</span>
+                            {% elif r.tapada_por %}
+                                <span class="cat-etiqueta cat-etiqueta--alerta"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i>{% if r.es_default %}Nunca se usa: la regla por defecto que cuenta es «{{ r.tapada_por.nombre }}»{% else %}Nunca se dispara: antes coincide «{{ r.tapada_por.nombre }}» (prioridad {{ r.tapada_por.prioridad }}){% endif %}</span>
+                            {% endif %}
+                            <span class="cat-regla-nombre">{{ r.nombre }}</span>
+                        </div>
+                    </div>
+                    <div class="cat-regla-acciones text-nowrap">
+                        <button type="button" class="btn btn-sm btn-light" onclick="formModal({{ r.pk }}, 'Editar regla', 'change')">
+                            <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light" onclick="eliminarajax({{ r.pk }}, '{{ r.nombre|escapejs }}', 'reglas')" aria-label="Eliminar la regla {{ r.nombre }}">
+                            <i class="fas fa-trash text-danger" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="cat-vacio m-3">Esta aseguradora no tiene reglas: el motor nunca sugiere sus planes. Cargá la primera con «Nueva regla».</li>
+            {% endfor %}
+            {% if listado %}<li class="cat-vacio m-3" data-sin-resultados hidden>Ninguna regla coincide con la búsqueda.</li>{% endif %}
+        </ol>
+    </section>
+
+    <aside class="card cat-tarjeta cat-simulador" aria-labelledby="cat-sim-titulo">
+        <div class="card-body">
+            <h3 class="cat-simulador-titulo" id="cat-sim-titulo">Probar el motor</h3>
+            <p class="text-muted small mb-3">Armá un grupo y mirá qué regla se dispara y qué plan sugiere. No guarda nada.</p>
+            <form data-simulador novalidate>
+                <div class="mb-3">
+                    <label class="form-label" for="sim-edades">Edades del grupo</label>
+                    <input type="text" class="form-control" id="sim-edades" name="edades" inputmode="numeric"
+                           placeholder="Ej.: 45, 42, 12…" autocomplete="off" aria-describedby="sim-edades-ayuda" required>
+                    <div class="form-text" id="sim-edades-ayuda">Una edad por persona, separadas por coma.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="sim-presupuesto">Presupuesto</label>
+                    <select class="form-select" id="sim-presupuesto" name="presupuesto">
+                        {% for valor, etiqueta in opciones_presupuesto %}<option value="{{ valor }}" {% if valor == 'desconocido' %}selected{% endif %}>{% if valor == 'desconocido' %}No lo dijo{% else %}{{ etiqueta }}{% endif %}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="sim-red">Preferencia de red</label>
+                    <select class="form-select" id="sim-red" name="red">
+                        {% for valor, etiqueta in opciones_red %}<option value="{{ valor }}" {% if valor == 'desconocido' %}selected{% endif %}>{% if valor == 'desconocido' %}No lo dijo{% else %}{{ etiqueta }}{% endif %}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="sim-maxima" name="maxima" value="1">
+                    <label class="form-check-label" for="sim-maxima">Pide máxima protección</label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100"><i class="fa fa-play me-1" aria-hidden="true"></i>Probar el motor</button>
+            </form>
+            <div class="cat-resultado" data-resultado hidden aria-live="polite">
+                <div class="cat-resultado-eyebrow">Sugiere</div>
+                <p class="cat-resultado-plan" data-r-plan></p>
+                <p class="cat-resultado-regla" data-r-regla></p>
+                <p class="cat-resultado-razon" data-r-razon></p>
+                <ul class="cat-resultado-lectura" data-r-lectura aria-label="Cómo leyó el grupo"></ul>
+            </div>
+        </div>
+    </aside>
+</div>

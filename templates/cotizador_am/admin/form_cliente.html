@@ -1,0 +1,39 @@
+<div class="row">
+    <input type="hidden" value="{{ filtro.id }}" name="pk">
+    <input type="hidden" name="action" value="{{ action }}"/>
+    {% for field in form %}
+        {% if field.is_hidden %}
+            {{ field }}
+        {% else %}
+            <div class="col-lg-{{ field.field.widget.attrs.col|default:'6' }}">
+                <div class="mb-3">
+                    <label class="form-label" for="id_{{ field.name }}">{{ field.label }}</label><br>
+                    {{ field }}
+                    <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+                </div>
+            </div>
+        {% endif %}
+    {% endfor %}
+</div>
+
+{% if filtro.tenant_origen %}
+    <p class="text-muted small mb-2">
+        <i class="fa fa-store me-1" aria-hidden="true"></i>Entró por {{ filtro.tenant_origen.nombre }}
+        el {{ filtro.fecha_registro|date:"d/m/Y" }}.
+    </p>
+{% endif %}
+
+<div class="ln_solid"></div>
+
+<div class="mb-3">
+    <div class="col-md-12 col-sm-12 col-xs-12 text-end">
+        <a href="javascript:;" class="btn btn-danger" data-bs-dismiss="modal">
+            <i class="fa fa-window-close" aria-hidden="true"></i> Cancelar
+        </a>
+        <button type="submit" class="btn btn-success">
+            <i class="fa fa-save" aria-hidden="true"></i> Guardar
+        </button>
+    </div>
+</div>
+
+{{ form.media|safe }}

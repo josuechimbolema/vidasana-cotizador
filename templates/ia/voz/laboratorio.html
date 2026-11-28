@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block head %}
+    <link href="/static/ia/voz/avatar.css?v=13" rel="stylesheet"/>
+    <link href="/static/ia/voz/ventana.css?v=15" rel="stylesheet"/>
+    <link href="/static/ia/voz/lab.css?v=23" rel="stylesheet"/>
+    {% block lab_css %}{% endblock %}
+{% endblock %}
+{% block content %}
+    <div class="vsl-lab" id="vslLab"
+         data-url="{{ request.path }}"
+         data-bot="{{ lab.cabecera.nombre }}"
+         data-worklet="/static/ia/voz/captura-worklet.js?v=8"
+         data-tiene-chatbot="{{ credencial_chatbot|yesno:'1,0' }}"
+         data-muestra="{{ frase_muestra }}"
+         data-donde="{{ lab.donde_hablar }}"
+         data-entorno="{{ request.empresa.nombre }}"
+         {% block lab_atributos %}{% endblock %}>
+        {% csrf_token %}
+        <header class="vsl-cabecera">
+            {% if lab.cabecera.avatar %}
+                <img class="vsl-cabecera-avatar" id="vslAvatarCabecera" src="{{ lab.cabecera.avatar }}" alt="{{ lab.cabecera.nombre }}">
+            {% else %}
+                <span class="vsl-cabecera-avatar vsl-cabecera-icono" aria-hidden="true"><i class="fas {{ lab.cabecera.icono }}"></i></span>
+            {% endif %}
+            <div>
+                <strong id="vslNombreCabecera">{{ lab.cabecera.nombre }}</strong>
+                <span>{{ lab.cabecera.rol }}</span>
+            </div>
+            <a class="btn btn-light btn-sm ms-auto" href="{{ lab.cabecera.url_abrir }}" target="_blank" rel="noopener">
+                <i class="fas fa-external-link-alt" aria-hidden="true"></i> {{ lab.cabecera.texto_abrir }}
+            </a>
+        </header>
+
+        {% include 'ia/voz/_lab_versiones.html' %}
+
+        {% block lab_extra %}{% endblock %}
+
+        <details class="vsl-guia" id="vslGuia">
+            <summary>
+                <span><i class="fas fa-graduation-cap" aria-hidden="true"></i> ¿Cómo funciona el laboratorio?</span>
+                <button type="button" class="btn btn-primary btn-sm" id="btnTutorial"><i class="fas fa-play-circle" aria-hidden="true"></i> Ver tutorial paso a paso</button>
+            </summary>
+            <ol class="vsl-guia-pasos">
+                <li><b>Elige con qué voz habla</b> {{ lab.cabecera.nombre }} (panel izquierdo). Responde siempre el chatbot del entorno, el mismo del chat escrito; la voz puede ser la del navegador ($0), un servidor propio ($0) o la IA de voz (se paga por frase).</li>
+                {% if lab.con_cotizacion %}
+                    <li><b>Elige una cotización de prueba</b> (arriba al centro): el asistente conoce sus planes, precios y coberturas.</li>
+                {% endif %}
+                <li><b>Toca Hablar</b>, permite el micrófono y pregunta {{ lab.como_quien }}: {{ lab.ejemplos }}. Te saluda primero; cuando dejas de hablar, el anillo se llena y responde.</li>
+                <li><b>Revisa</b> las métricas, la transcripción y los eventos (derecha). La traza completa con costos queda en <a href="{{ lab.url_traza }}">Conversaciones IA</a>.</li>
+                <li>La prueba usa lo que tienes en pantalla aunque no lo guardes. <b>Guardar</b> lo deja en el <b>borrador</b>; <b>Publicar</b> lo aplica {{ lab.donde_publica }} (y puedes volver a cualquier versión anterior).</li>
+            </ol>
+        </details>
+        <div class="vsl-alertas" id="vslAlertas" aria-live="polite"></div>
+        <div class="vsl-grid">
+
+            {% include 'ia/voz/_lab_config.html' %}
+
+            <section class="vsl-centro">
+                <div class="vsl-prueba">
+                    {% if lab.con_cotizacion %}
+                        <div>
+                            <label class="vsl-label" for="vslCotizacion">Cotización de prueba <small class="text-muted">(últimas 10)</small></label>
+                            <select id="vslCotizacion" class="form-control form-control-sm">
+                                {% for c in cotizaciones %}
+                                    <option value="{{ c.id }}">{{ c.texto }}</option>
+                                {% empty %}
+                                    <option value="">No hay cotizaciones con planes</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    {% endif %}
+                    {% include 'ia/voz/_lab_chatbot.html' %}
+                </div>
+                <div id="vslVentana"></div>
+                <p class="vsl-ayuda vsl-centrado">Usa audífonos: con parlantes el micrófono capta a {{ lab.cabecera.nombre }} y se interrumpe.</p>
+            </section>
+
+            {% include 'ia/voz/_lab_metricas.html' %}
+        </div>
+        {% include 'ia/voz/_lab_secciones.html' %}
+        <audio id="vslMuestra" hidden></audio>
+    </div>
+{% endblock %}
+{% block jscript %}
+    <script src="/static/ia/voz/avatar.js?v=20"></script>
+    <script src="/static/ia/voz/motor.js?v=20261001"></script>
+    <script src="/static/ia/voz/chatbot-voz.js?v=20261005a"></script>
+    <script src="/static/ia/voz/ventana.js?v=15"></script>
+    <script src="/static/ia/voz/versiones.js?v=2"></script>
+    <script src="/static/ia/voz/lab.js?v=20261005a"></script>
+    <script src="/static/ia/voz/guia.js?v=10"></script>
+    {% block lab_js %}{% endblock %}
+{% endblock %}

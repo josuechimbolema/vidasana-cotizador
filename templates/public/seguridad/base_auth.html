@@ -1,0 +1,107 @@
+{% extends 'public/landing/baselanding.html' %}
+
+{% block head %}
+    <link href="/static/fonts/fontawesome/css/all.css?v=6.1.1" rel="stylesheet"/>
+    <link href="/static/assets_riz/css/bootstrap.css?v1.1" rel="stylesheet" type="text/css"/>
+    <link href="/static/select2/select2.min.css?2.5" rel="stylesheet"/>
+    <link rel="stylesheet" href="/static/sweetalert2/sweetalert2.css?1.0"/>
+    <link rel="stylesheet" href="/static/spinner.css?0.6" type="text/css"/>
+    <link rel="stylesheet" href="/static/css/public/auth.css?v6.5"/>
+    {% block auth_head %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+    <section class="au-stage">
+        <div class="au-card {% block au_card_class %}{% endblock %}">
+
+            <p class="au-eyebrow">{% block au_eyebrow %}Acceso seguro{% endblock %}</p>
+            <h1 class="au-title">{% block au_title %}{% endblock %}</h1>
+            <p class="au-sub">{% block au_sub %}{% endblock %}</p>
+
+            {% block auth_body %}{% endblock %}
+
+            <div class="au-links">
+                {% block au_links %}{% endblock %}
+            </div>
+        </div>
+    </section>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/landing/assets/js/jquery-3.6.1.min.js"></script>
+    <script src="/static/jquery.blockUI.js"></script>
+    <script src="/static/sweetalert2/sweetalert2.js"></script>
+    <script src="/static/select2/select2.min.js?2"></script>
+    <script src="/static/select2/i18n/es.js?0.2"></script>
+    <script src="/static/validaciones/funciones.js?v=3"></script>
+    <script>
+        function pantallaespera() {
+            $.blockUI({
+                message: `<div id="loader" class="m-loaders-spinner"><div class="spinner"><div class="right-side"><div class="bar"></div></div><div class="left-side"><div class="bar"></div></div></div></div>`,
+                css: {backgroundColor: 'transparent', border: '0', zIndex: 9999999},
+                overlayCSS: {backgroundColor: '#12293E', opacity: 0.6, zIndex: 9999990}
+            });
+        }
+
+        function mensajeDanger(mensaje) {
+            Swal.fire('', mensaje, 'error');
+        }
+
+        function mensajeWarning(mensaje) {
+            Swal.fire('', mensaje, 'warning');
+        }
+
+        function mensajeSuccess(mensaje) {
+            Swal.fire('', mensaje, 'success');
+        }
+
+        function alertaDanger(mensaje) {
+            Swal.fire({toast: true, position: 'top-end', type: 'error', title: mensaje, showConfirmButton: false, timer: 6000});
+        }
+
+        function alertaSuccess(mensaje) {
+            Swal.fire({toast: true, position: 'top-end', type: 'success', title: mensaje, showConfirmButton: false, timer: 6000});
+        }
+
+        $.ajaxSetup({
+            beforeSend: function (xhr, settings) {
+                function getCookie(name) {
+                    var cookieValue = null;
+                    if (document.cookie && document.cookie !== '') {
+                        var cookies = document.cookie.split(';');
+                        for (var i = 0; i < cookies.length; i++) {
+                            var cookie = jQuery.trim(cookies[i]);
+                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                                break;
+                            }
+                        }
+                    }
+                    return cookieValue;
+                }
+
+                if (!(/^http:.*/.test(settings.url) || /^https:.*/.test(settings.url))) {
+                    xhr.setRequestHeader("X-CSRFToken", getCookie('csrftoken'));
+                }
+            }
+        });
+
+        $('.valnum').on('keypress', function (e) {
+            return soloNumeros(e);
+        });
+
+        $(document).on('click', '.au-pass-toggle', function () {
+            var inp = $(this).siblings('input');
+            var tipo = inp.attr('type') === 'password' ? 'text' : 'password';
+            inp.attr('type', tipo);
+            $(this).find('i').attr('class', tipo === 'password' ? 'fas fa-eye' : 'fas fa-eye-slash');
+        });
+
+        {% if messages %}
+            {% for message in messages %}
+                Swal.fire('{{ message|escapejs }}', '{{ nombreempresa|escapejs }}', '{% if message.tags %}{{ message.tags }}{% endif %}');
+            {% endfor %}
+        {% endif %}
+    </script>
+    {% block auth_jscript %}{% endblock %}
+{% endblock %}

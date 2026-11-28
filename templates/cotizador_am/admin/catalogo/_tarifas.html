@@ -1,0 +1,122 @@
+{% load presentacion_am %}
+{% include 'cotizador_am/admin/catalogo/_contexto_plan.html' %}
+
+<dl class="cat-resumen-tarifas">
+    <div><dt>Edades cubiertas</dt><dd>{% if resumen.total %}De {{ resumen.desde }} a {{ resumen.hasta }} años{% else %}Ninguna{% endif %}</dd></div>
+    <div><dt>Tarifas cargadas</dt><dd>{{ resumen.total }}</dd></div>
+    <div class="{% if resumen.huecos %}is-alerta{% elif resumen.total %}is-ok{% endif %}"><dt>Huecos de edad</dt><dd>{% if resumen.huecos %}{% for h in resumen.huecos %}{{ h.texto }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}Ninguno{% endif %}</dd></div>
+    <div class="{% if resumen.faltantes %}is-alerta{% elif resumen.total %}is-ok{% endif %}"><dt>Celdas sin tarifa</dt><dd>{% if resumen.faltantes %}{{ resumen.faltantes }}{% else %}Ninguna{% endif %}</dd></div>
+    {% if resumen.solapes %}<div class="is-alerta"><dt>Rangos que se pisan</dt><dd>{{ resumen.solapes|join:", " }}</dd></div>{% endif %}
+    <div><dt>Planes dentales</dt><dd>{% for d in planes_dentales %}{{ d.nombre|cut:"Plan Dental " }}{% if d.recargo_mensual %} (+{{ d.recargo_mensual|dinero }}){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Ninguno{% endfor %}</dd></div>
+</dl>
+
+<div class="cat-barra">
+    <div>
+        <label class="form-label" for="cat-edad">Buscar una edad</label>
+        <input type="number" class="form-control" id="cat-edad" min="0" max="120" inputmode="numeric"
+               value="{{ filtro_edad }}" placeholder="Ej.: 45…" data-resaltar-edad aria-describedby="cat-edad-ayuda">
+        <div class="form-text" id="cat-edad-ayuda" data-edad-ayuda>Resalta la fila que se cobra a esa edad.</div>
+    </div>
+    <div>
+        <span class="form-label d-block" id="cat-sexo-etiqueta">Sexo</span>
+        <div class="cat-filtros" role="group" aria-labelledby="cat-sexo-etiqueta">
+            <a href="?recurso=tarifas&pk_padre={{ padre.pk }}{% if filtro_dental %}&dental={{ filtro_dental }}{% endif %}"
+               class="btn btn-sm {% if not filtro_sexo %}btn-primary{% else %}btn-light{% endif %}" {% if not filtro_sexo %}aria-current="true"{% endif %}>Ambos</a>
+            <a href="?recurso=tarifas&pk_padre={{ padre.pk }}&sexo=M{% if filtro_dental %}&dental={{ filtro_dental }}{% endif %}"
+               class="btn btn-sm {% if filtro_sexo == 'M' %}btn-primary{% else %}btn-light{% endif %}" {% if filtro_sexo == 'M' %}aria-current="true"{% endif %}>Masculino</a>
+            <a href="?recurso=tarifas&pk_padre={{ padre.pk }}&sexo=F{% if filtro_dental %}&dental={{ filtro_dental }}{% endif %}"
+               class="btn btn-sm {% if filtro_sexo == 'F' %}btn-primary{% else %}btn-light{% endif %}" {% if filtro_sexo == 'F' %}aria-current="true"{% endif %}>Femenino</a>
+        </div>
+    </div>
+    {% if planes_dentales|length > 1 %}
+    <div>
+        <span class="form-label d-block" id="cat-dental-etiqueta">Plan dental</span>
+        <div class="cat-filtros" role="group" aria-labelledby="cat-dental-etiqueta">
+            <a href="?recurso=tarifas&pk_padre={{ padre.pk }}{% if filtro_sexo %}&sexo={{ filtro_sexo }}{% endif %}"
+               class="btn btn-sm {% if not filtro_dental %}btn-primary{% else %}btn-light{% endif %}" {% if not filtro_dental %}aria-current="true"{% endif %}>Todos</a>
+            {% for d in planes_dentales %}
+                <a href="?recurso=tarifas&pk_padre={{ padre.pk }}&dental={{ d.codigo }}{% if filtro_sexo %}&sexo={{ filtro_sexo }}{% endif %}"
+                   class="btn btn-sm {% if filtro_dental == d.codigo %}btn-primary{% else %}btn-light{% endif %}" {% if filtro_dental == d.codigo %}aria-current="true"{% endif %}>{{ d.nombre|cut:"Plan Dental " }}</a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    <div class="cat-barra-fin">
+        <button type="button" class="btn btn-success" onclick="formModal(0, 'Nueva tarifa', 'add')">
+            <i class="fas fa-plus-circle me-1" aria-hidden="true"></i>Nueva tarifa
+        </button>
+    </div>
+</div>
+
+{% if resumen.filas %}
+<div class="card cat-tarjeta">
+    <div class="table-responsive">
+        <table class="table table-hover text-center align-middle mb-0 cat-tabla-tarifas">
+            <caption class="px-3">Prima mensual por persona. Tocá un monto para editarlo.</caption>
+            <thead class="table-light">
+                <tr>
+                    <th scope="col" rowspan="2" class="text-start align-bottom">Edad</th>
+                    {% for g in grupos_sexo %}
+                        <th scope="colgroup" colspan="{{ g.n }}" class="cat-th-sexo cat-inicio-grupo">{{ g.label }}</th>
+                    {% endfor %}
+                    <th scope="col" rowspan="2" class="align-bottom"><span class="visually-hidden">Acciones del rango</span></th>
+                </tr>
+                <tr>
+                    {% for col in columnas_pivote %}
+                        <th scope="col" class="cat-th-dental{% if col.inicio_grupo %} cat-inicio-grupo{% endif %}">{{ col.dental_nombre|cut:"Plan Dental " }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+            {% for fila in resumen.filas %}
+                {% if fila.tipo == 'hueco' %}
+                    <tr class="cat-hueco">
+                        <td colspan="{{ n_columnas }}">
+                            <i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Sin tarifa de {{ fila.texto }}: nadie de esa edad puede cotizar este plan.
+                            <button type="button" class="cat-agregar ms-2" onclick="formModal(0, 'Nueva tarifa · {{ fila.texto }}', 'add', {edad_min: {{ fila.edad_min }}, edad_max: {{ fila.edad_max }}})">Agregar tarifa</button>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr data-rango data-edad-min="{{ fila.edad_min }}" data-edad-max="{{ fila.edad_max }}">
+                        <th scope="row" class="cat-td-edad">{{ fila.texto }}</th>
+                        {% for celda in fila.visibles %}
+                            {% if celda.tarifa %}
+                                <td class="cat-celda{% if celda.inicio %} cat-inicio-grupo{% endif %}">
+                                    <button type="button" class="cat-monto" data-tarifa="{{ celda.tarifa.pk }}"
+                                            onclick="formModal({{ celda.tarifa.pk }}, 'Editar tarifa · {{ fila.texto }}', 'change')"
+                                            aria-label="{{ celda.tarifa.prima_mensual|dinero }}, {{ fila.texto }}, {% if celda.sexo == 'M' %}masculino{% else %}femenino{% endif %}, {{ celda.dental_nombre }}. Editar">{{ celda.tarifa.prima_mensual|dinero }}</button>
+                                    <button type="button" class="cat-celda-borrar"
+                                            onclick="eliminarajax({{ celda.tarifa.pk }}, 'la tarifa de {{ fila.texto }}', 'tarifas')"
+                                            aria-label="Eliminar la tarifa de {{ fila.texto }}, {% if celda.sexo == 'M' %}masculino{% else %}femenino{% endif %}, {{ celda.dental_nombre }}">
+                                        <i class="fa fa-trash" aria-hidden="true"></i>
+                                    </button>
+                                </td>
+                            {% else %}
+                                <td class="cat-celda is-falta{% if celda.inicio %} cat-inicio-grupo{% endif %}">
+                                    <button type="button" class="cat-agregar"
+                                            onclick="formModal(0, 'Nueva tarifa · {{ fila.texto }}', 'add', {edad_min: {{ fila.edad_min }}, edad_max: {{ fila.edad_max }}, sexo: '{{ celda.sexo }}', plan_dental: {{ celda.dental_pk }}})"
+                                            aria-label="Falta la tarifa de {{ fila.texto }}, {% if celda.sexo == 'M' %}masculino{% else %}femenino{% endif %}, {{ celda.dental_nombre }}. Agregar">Falta · agregar</button>
+                                </td>
+                            {% endif %}
+                        {% endfor %}
+                        <td class="text-end">
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-light cat-menu-boton" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Acciones del rango {{ fila.texto }}">
+                                    <i class="fas fa-ellipsis-v" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><button type="button" class="dropdown-item" onclick="formModal(0, 'Nueva tarifa · {{ fila.texto }}', 'add', {edad_min: {{ fila.edad_min }}, edad_max: {{ fila.edad_max }}})"><i class="fa fa-plus me-2 text-success" aria-hidden="true"></i>Agregar tarifa en este rango</button></li>
+                                    <li><button type="button" class="dropdown-item" onclick="borrarFilaRango({{ fila.edad_min }}, {{ fila.edad_max }}, '{{ fila.texto }}')"><i class="fa fa-trash me-2 text-danger" aria-hidden="true"></i>Borrar las tarifas visibles del rango</button></li>
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                {% endif %}
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+    <p class="cat-vacio">Este plan todavía no tiene tarifas: no se puede cotizar. Cargá la primera con «Nueva tarifa».</p>
+{% endif %}

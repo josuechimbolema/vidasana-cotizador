@@ -1,0 +1,38 @@
+/* Bloque "Lectura del periodo" del reporte de consumo (ia/consumo/listado.html).
+   Panel plano, paleta VidaSana: marino #1E4263 sobre gris muy claro. */
+
+.lectura-dato {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: .6rem .75rem;
+    height: 100%;
+}
+
+.lectura-dato .rotulo {
+    font-size: 12px;
+    color: #64748B;
+}
+
+.lectura-dato .valor {
+    font-size: 20px;
+    font-weight: 700;
+    color: #1E4263;
+    line-height: 1.2;
+}
+
+.lectura-dato .pie {
+    font-size: 12px;
+    color: #64748B;
+    margin-top: 2px;
+}
+
+.lectura-nota {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: .55rem .7rem;
+    font-size: 13px;
+    color: #475569;
+    height: 100%;
+}

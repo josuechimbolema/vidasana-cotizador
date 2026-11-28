@@ -1,0 +1,115 @@
+<div class="row">
+    <div class="col-12">
+        <div class="table-responsive">
+            <table class="table table-striped align-middle mb-0">
+                <tbody>
+                <tr>
+                    <th style="width:230px;">Aseguradora</th>
+                    <td>{{ integracion.aseguradora }}</td>
+                </tr>
+                <tr>
+                    <th>Modo de cotización</th>
+                    <td>
+                        {% if integracion.es_api %}
+                            <span class="badge bg-info text-dark">API</span>
+                            <span class="text-muted small ms-1">El precio sale de la tarifa
+                                local; la emisión va contra la aseguradora.</span>
+                        {% else %}
+                            <span class="badge bg-light text-dark">Local</span>
+                            <span class="text-muted small ms-1">Tarifa y emisión locales: no
+                                se llama a ninguna API.</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <th>Integración</th>
+                    <td>
+                        {% if integracion.codigo_api %}
+                            <code>{{ integracion.codigo_api }}</code>
+                        {% else %}
+                            <span class="text-muted">Sin integración asignada</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% if integracion.es_api %}
+                    <tr>
+                        <th>Host configurado</th>
+                        <td>
+                            {% if integracion.host %}
+                                <code>{{ integracion.host }}</code>
+                            {% else %}
+                                <span class="badge bg-danger">Falta</span>
+                                <span class="text-muted small ms-1">Regístrelo en
+                                    Configuración → Credenciales de APIs.</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Credencial</th>
+                        <td>
+                            {% if integracion.credencial %}
+                                <code>{{ integracion.credencial }}</code>
+                            {% else %}
+                                <span class="badge bg-danger">Falta</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Planes mapeados con la API</th>
+                        <td>
+                            <span class="badge {% if integracion.planes_mapeados == integracion.planes_total %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                {{ integracion.planes_mapeados }} de {{ integracion.planes_total }}
+                            </span>
+                            {% if integracion.planes_sin_mapear %}
+                                <div class="text-muted small mt-1">
+                                    Sin código de la API:
+                                    {% for p in integracion.planes_sin_mapear %}
+                                        {{ p }}{% if not forloop.last %} · {% endif %}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Llamadas registradas</th>
+                        <td>
+                            {{ integracion.trazas }}
+                            {% if integracion.trazas_con_error %}
+                                <span class="badge bg-danger ms-1">
+                                    {{ integracion.trazas_con_error }} con error
+                                </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endif %}
+                <tr>
+                    <th>Brókers que la cotizan</th>
+                    <td>
+                        {% if integracion.empresas %}
+                            {% for e in integracion.empresas %}
+                                <span class="badge bg-secondary">{{ e }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-muted">Ningún bróker la tiene habilitada.</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal-footer">
+    {% if integracion.es_api %}
+        <a href="/seguridad/credenciales-api/" class="btn btn-default">
+            <i class="fas fa-key me-1"></i> Ver credenciales
+        </a>
+        {% if request.user.is_superuser %}
+        <a href="/cotimedica/admin/trazabilidad/" class="btn btn-default">
+            <i class="fas fa-route me-1"></i> Ver trazabilidad
+        </a>
+        {% endif %}
+    {% endif %}
+    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Cerrar</button>
+</div>

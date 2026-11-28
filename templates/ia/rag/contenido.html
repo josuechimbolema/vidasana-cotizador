@@ -1,0 +1,27 @@
+{% comment %}Ver detalle de un RAG AM: fragmentos indexados y de dónde salieron.{% endcomment %}
+<div class="d-flex flex-wrap align-items-center mb-2" style="gap:10px;font-size:.8rem;">
+    <span><b>{{ total }}</b> fragmento(s) indexado(s)</span>
+    {% for tipo, cant in tipos %}
+        <span class="badge bg-secondary">{{ tipo }}: {{ cant }}</span>
+    {% endfor %}
+    {% if total > 200 %}<small class="text-muted">(mostrando los primeros 200)</small>{% endif %}
+</div>
+{% if fragmentos %}
+    <p class="text-muted mb-2" style="font-size:.76rem;">
+        Esto es EXACTAMENTE lo que el buscador tiene disponible: ante cada pregunta del cliente
+        se recuperan solo los fragmentos relevantes y viajan al modelo.
+    </p>
+    <div style="max-height:480px;overflow:auto;border:1px solid #e2e8f0;border-radius:6px;padding:8px;background:#f8f9fa;">
+        {% for f in fragmentos %}
+            <div style="background:#fff;border:1px solid #eef2f7;border-radius:4px;padding:8px;margin-bottom:6px;">
+                <span class="badge bg-info text-dark" style="font-size:.62rem;">{{ f.tipo }}</span>
+                <pre style="font-family:var(--bs-font-sans-serif);font-size:.74rem;line-height:1.45;white-space:pre-wrap;margin:4px 0 0;">{{ f.texto }}</pre>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-warning py-2" style="font-size:.82rem;">
+        Este RAG aún no tiene contenido indexado — dele <b>⚙ Construir</b> para llenarlo con el
+        catálogo (planes, coberturas, tarifas, dental, reglas) y los PDFs subidos.
+    </div>
+{% endif %}

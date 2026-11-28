@@ -1,0 +1,76 @@
+.am-counters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.am-counter { flex: 1 1 180px; background: #fff; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+.am-counter .lbl { font-size: 10.5px; color: #64748B; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.am-counter .val { font-size: 22px; font-weight: 800; line-height: 1.1; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.am-counter.is-primary { border-left: 4px solid #2563EB; }
+.am-counter.is-primary .val { color: #1B3A6B; }
+.am-counter.is-success { border-left: 4px solid #10B981; }
+.am-counter.is-success .val { color: #065F46; }
+.am-counter.is-info    { border-left: 4px solid #0EA5E9; }
+.am-counter.is-info .val { color: #0369A1; }
+.am-counter.is-warning { border-left: 4px solid #F59E0B; }
+.am-counter.is-warning .val { color: #92400E; }
+
+.pills-estado { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 14px; }
+.pills-estado .rounded-pill { font-size: 11px; }
+
+.tabla-cotizaciones > tbody > tr > td,
+.tabla-cotizaciones > thead > tr > th { vertical-align: top; }
+
+.tabla-cotizaciones > thead > tr > th {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    color: #64748B;
+    white-space: nowrap;
+    padding: 12px 10px;
+}
+
+.tabla-cotizaciones > tbody > tr > td {
+    padding: 14px 10px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.tabla-cotizaciones td small,
+.tabla-cotizaciones td .badge { margin-top: 3px; }
+.tabla-cotizaciones td small { line-height: 1.45; }
+
+.tabla-cotizaciones td code {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1B3A6B;
+    background: #EEF2F7;
+    padding: 2px 6px;
+    border-radius: 5px;
+}
+
+.tabla-cotizaciones .cot-acompanantes {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #D1D5DB;
+}
+
+.tabla-cotizaciones .cot-acompanantes small { display: block; color: #64748B; }
+
+.tabla-cotizaciones .cot-plan-aseg { display: block; color: #64748B; font-size: 12px; }
+.tabla-cotizaciones .cot-plan-nombre { display: block; font-weight: 700; color: #12293E; }
+.tabla-cotizaciones .cot-plan-dental { display: block; color: #64748B; }
+.tabla-cotizaciones .cot-plan-mixto { color: #92400E; font-weight: 600; }
+.tabla-cotizaciones .cot-plan-pendiente { color: #64748B; }
+
+.tabla-cotizaciones .cot-monto { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.tabla-cotizaciones .cot-estado { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.tabla-cotizaciones .select-estado { min-width: 118px; font-size: 12px; }
+.tabla-cotizaciones .cot-emision { white-space: normal; text-align: left; }
+.tabla-cotizaciones .cot-archivada { padding-top: 6px; border-top: 1px dashed #D1D5DB; }
+.tabla-cotizaciones .cot-archivada small { display: block; color: #64748B; }
+
+.tabla-cotizaciones th:last-child,
+.tabla-cotizaciones td:last-child { white-space: nowrap; width: 1%; }
+.tabla-cotizaciones td:last-child .btn { margin: 2px 1px; }
+
+.table > tbody > tr.fila-elegida > td:first-child { box-shadow: inset 3px 0 0 #10B981; }
+.table > tbody > tr.fila-elegida:hover > td { background-color: #F0FDF4; }

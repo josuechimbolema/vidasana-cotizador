@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% load templatefunctions %}
+
+{% block atras %}{{ request.path }}{% endblock %}
+
+{% block content %}
+    <div class="row justify-content-center">
+        <div class="col-12 col-xxl-10">
+            <div class="alert alert-info py-2 d-flex align-items-start" style="gap:.6rem;font-size:.84rem;">
+                <i class="fas fa-info-circle mt-1"></i>
+                <div>
+                    Esto es lo que ven tus clientes en el cotizador: la marca de tu portal y el
+                    contacto al que te escriben. El <b>teléfono</b> es el número del botón de
+                    WhatsApp y el que el asistente entrega cuando alguien pide hablar con un asesor.
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header py-2">
+                    <div class="row align-items-center">
+                        <div class="col">
+                            <h5 class="card-title mb-0">{{ empresa_actual.nombre }}</h5>
+                        </div>
+                        {% if empresa_actual.host %}
+                            <div class="col-auto">
+                                <span class="badge bg-secondary">{{ empresa_actual.host }}</span>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="card-body py-2">
+                    <form method="post" enctype="multipart/form-data" action="{{ ruta }}" class="form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="change"/>
+
+                        <div class="row g-1">
+                            {% for field in form %}
+                                {% if field.is_hidden %}
+                                    {{ field }}
+                                {% else %}
+                                    <div class="col-lg-{{ field.field.widget.attrs.col }}">
+                                        <div class="mb-2">
+                                            <label class="form-label small mb-1" for="id_{{ field.name }}">{{ field.label }}</label><br>
+                                            {{ field }}
+                                            {% if field.help_text %}
+                                                <small class="text-muted d-block mt-1">{{ field.help_text }}</small>
+                                            {% endif %}
+                                            <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+                                        </div>
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+
+                        <div class="row mt-2">
+                            <div class="col-12">
+                                <a class="btn btn-danger btn-sm me-1" href="/panel/">
+                                    <i class="fa fa-window-close me-1"></i> Cancelar
+                                </a>
+                                <button type="submit" id="submit" class="btn btn-success btn-sm">
+                                    <i class="fa fa-save me-1"></i> Guardar
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=1"></script>
+    {{ form.media }}
+{% endblock %}

@@ -1,0 +1,945 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block content %}
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="alert alert-info py-2 mb-0 flex-grow-1 me-2">
+            <i class="fas fa-brain me-1"></i>
+            <b>Centro de IA</b> — estado del asistente de <b>asistencia médica</b>: consumo del
+            período, conocimiento (RAG) y situación de cada entorno.
+        </div>
+        <button class="btn btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#guiaIA">
+            <i class="fas fa-circle-question me-1"></i> ¿Cómo funciona?
+        </button>
+    </div>
+
+    <div class="collapse mb-3" id="guiaIA">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="mb-2"><i class="fas fa-book-open me-1 text-primary"></i> Cómo está armado el asistente</h6>
+
+                <p class="mb-2"><b>Quién responde.</b> El asistente del cotizador (ALMA) contesta con un
+                    modelo LLM y se apoya en tres bases de conocimiento que consulta <b>a la vez</b> y que
+                    se complementan — ninguna reemplaza a la otra:</p>
+                <ul class="mb-3" style="padding-left:1.1rem;">
+                    <li><b>Catálogo de la aseguradora</b> — qué cubre cada plan: coberturas, tarifas,
+                        dental y reglas. Entra solo al construir el RAG.</li>
+                    <li><b>Memoria del bróker</b> — cómo trabaja ese bróker: horarios, formas de pago,
+                        promociones. Nace vacía con cada entorno; hay que cargarle sus documentos.</li>
+                    <li><b>RAG General de Aprendizaje</b> — lo que otros clientes marcaron con 👍.
+                        Se llena solo: al pulsar el pulgar, el par pregunta→respuesta se indexa al instante.</li>
+                </ul>
+
+                <p class="mb-1"><b>Dónde se configura cada cosa</b> — son pantallas distintas a propósito:</p>
+                <ul class="mb-3" style="padding-left:1.1rem;">
+                    <li><a href="/ia/admin/credenciales/"><b>ApiKeys IA</b></a> — las llaves de los
+                        proveedores. Una llave puede servir a varios brókers.</li>
+                    <li><a href="/ia/admin/configuracion/"><b>Asistente por empresa</b></a> — qué bróker
+                        tiene asistente y con cuál llave. Sin fila, ese bróker no tiene chat.</li>
+                    <li><a href="/ia/admin/configuracion-sistema/"><b>IA del sistema</b></a> — las URLs de
+                        los servicios (Tika, Ollama, Gemini…) y la tarifa de Ollama. Son del sistema entero.</li>
+                    <li><a href="/ia/admin/rags/"><b>Base de conocimiento</b></a> — alimentar y construir
+                        los RAG: subir PDFs (el texto lo extrae Tika) o cargar preguntas y respuestas a mano.</li>
+                    <li><a href="/ia/admin/catalogo-llm/"><b>Catálogo LLM</b></a> — qué modelos se ofrecen
+                        y a qué precio se calcula su consumo.</li>
+                </ul>
+
+                <p class="mb-1"><b>Cómo se pone a andar un bróker</b>, en orden:</p>
+                <ol class="mb-3" style="padding-left:1.1rem;">
+                    <li>Cargar una llave en <b>ApiKeys IA</b> y probarla ahí mismo.</li>
+                    <li>En <b>Asistente por empresa</b>, activar el bróker: el modal pide con qué ApiKey
+                        responde. Sin llave no se puede encender.</li>
+                    <li>En <b>Base de conocimiento</b>, construir el RAG de la aseguradora. Opcional pero
+                        recomendado: cargarle a la memoria del bróker lo suyo.</li>
+                </ol>
+
+                <p class="mb-1"><b>Si algo no responde como esperás:</b></p>
+                <ul class="mb-0" style="padding-left:1.1rem;">
+                    <li><i>No aparece el chat en el cotizador</i> — el bróker no tiene el asistente activo,
+                        o su fila quedó sin ApiKey.</li>
+                    <li><i>Contesta pero sin detalle</i> — el RAG de esa aseguradora no está construido.
+                        El chat funciona igual sin RAG; con él responde con lo que dice el condicionado.</li>
+                    <li><i>Contesta algo equivocado</i> — cargale la corrección como
+                        <b>pregunta y respuesta</b> en su RAG y reconstruilo. Es lo más directo.</li>
+                    <li><i>Dice «Texto» y no «Texto + Semántica»</i> — no hay llave de embeddings.
+                        Funciona igual con búsqueda por palabras; la semántica se activa sola cuando la haya.</li>
+                    <li><i>Un RAG figura sin índice teniendo contenido</i> — reconstruilo. El índice vive
+                        en archivos del servidor: una base traída de otra máquina no los trae.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Desde</label>
+                        <input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}" class="form-control">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Hasta</label>
+                        <input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Acciones</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-1"></i> Filtrar
+                            </button>
+                            <a href="{{ ruta }}" class="btn btn-default" title="Mes en curso">
+                                <i class="fas fa-sync-alt"></i>
+                            </a>
+                            <span class="align-self-center text-muted small">
+                                Todo el tablero usa este rango.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md col-sm-6 mb-2">
+            <div class="card h-100 border-primary"><div class="card-body text-center py-3">
+                <div class="text-muted" style="font-size:.8rem;">Hoy {{ hoy_fecha|date:"d/m/Y" }}</div>
+                <div style="font-size:1.6rem;font-weight:700;">${{ resumen.hoy.usd|default:0|floatformat:4 }}</div>
+                <small class="text-muted">{{ resumen.hoy.tokens|default:0|intcomma }} tokens ·
+                    {{ resumen.hoy.llamadas|default:0|intcomma }} llamadas</small>
+            </div></div>
+        </div>
+        <div class="col-md col-sm-6 mb-2">
+            <div class="card h-100"><div class="card-body text-center py-3">
+                <div class="text-muted" style="font-size:.8rem;">Tokens del período</div>
+                <div style="font-size:1.6rem;font-weight:700;">{{ resumen.tokens_mes|intcomma }}</div>
+                <small class="text-muted">{{ desde|date:"d/m/Y" }} — {{ hasta|date:"d/m/Y" }}</small>
+            </div></div>
+        </div>
+        <div class="col-md col-sm-6 mb-2">
+            <div class="card h-100"><div class="card-body text-center py-3">
+                <div class="text-muted" style="font-size:.8rem;">Gasto del período (USD)</div>
+                <div style="font-size:1.6rem;font-weight:700;">${{ resumen.usd_mes|floatformat:2|intcomma }}</div>
+            </div></div>
+        </div>
+        <div class="col-md col-sm-6 mb-2">
+            <div class="card h-100"><div class="card-body text-center py-3">
+                <div class="text-muted" style="font-size:.8rem;">Conversaciones</div>
+                <div style="font-size:1.6rem;font-weight:700;">{{ resumen.convs|intcomma }}</div>
+                <small class="text-muted">Chats del asistente</small>
+            </div></div>
+        </div>
+        <div class="col-md col-sm-6 mb-2">
+            <div class="card h-100"><div class="card-body text-center py-3">
+                <div class="text-muted" style="font-size:.8rem;">Errores del mes</div>
+                <div style="font-size:1.6rem;font-weight:700;{% if resumen.errores_mes %}color:#dc3545;{% endif %}">
+                    {{ resumen.errores_mes|intcomma }}</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <span class="me-3"><b>RAG General de aprendizaje:</b>
+            {% if resumen.rag_general and resumen.rag_general.tiene_rag %}
+                <span class="badge bg-success">Activo · {{ resumen.rag_general.total_fragmentos }} frag</span>
+            {% else %}<span class="badge bg-secondary">No creado</span>{% endif %}</span>
+        <span><b>RAGs por aseguradora:</b>
+            <span class="badge bg-primary">{{ resumen.rags_ok }} / {{ resumen.rags_total }} construidos</span></span>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0"><i class="fas fa-layer-group me-2"></i>Consumo por servicio</h5>
+            <div>
+                <button type="button" class="btn btn-sm btn-info" id="btnDetalleKeys">
+                    <i class="fas fa-key"></i> Ver qué key usa cada caso</button>
+                <small class="text-muted ms-2">{{ desde|date:"d/m/Y" }} — {{ hasta|date:"d/m/Y" }}</small>
+            </div>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-2"><small>
+                Qué parte del sistema gastó, en términos del negocio. Los dos chats toman su
+                API Key del <b>pool de credenciales</b> (una por entorno); el lector de PDFs y
+                la construcción de RAG usan la de <b>Configuración IA</b>, que es del sistema y
+                no del pool — por eso aparecen como «sin credencial» en la tabla de abajo.
+            </small></p>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Servicio</th>
+                        <th>Key que usa</th>
+                        <th class="text-end" title="Del rango de fechas de arriba, no de hoy.">Llamadas</th>
+                        <th class="text-end" title="Del rango de fechas de arriba, no de hoy.">Tokens</th>
+                        <th class="text-end">Tokens por llamada</th>
+                        <th class="text-end" title="Del rango de fechas de arriba; incluye lo de hoy.">USD</th>
+                        <th class="text-end" title="Tasa real: USD por millón de tokens. Un modelo barato (gemini-flash ~$0.30) vs uno caro/imputado salta a la vista aquí.">USD / 1M tok</th>
+                        <th class="text-end" title="Consumo de HOY, sin importar el rango de fechas de arriba.">Hoy</th>
+                        <th>Último uso</th>
+                        <th class="text-center">Detalle</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for s in servicios_ia %}
+                        <tr {% if not s.llamadas %}class="text-muted"{% endif %}>
+                            <td>
+                                <i class="fas {{ s.icono }} me-1"></i> <b>{{ s.nombre }}</b>
+                                <br><small class="text-muted">{{ s.detalle }}</small>
+                            </td>
+                            <td>
+                                {% if s.origen == 'pool' %}
+                                    <span class="badge bg-primary">Pool por entorno</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Configuración IA</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">{{ s.llamadas|intcomma }}</td>
+                            <td class="text-end"><b>{{ s.tokens|intcomma }}</b></td>
+                            <td class="text-end">{{ s.tokens_por_llamada|intcomma }}</td>
+                            <td class="text-end">${{ s.usd|floatformat:4 }}</td>
+                            <td class="text-end">{% if s.tokens %}<b>${{ s.usd_por_1m|floatformat:2 }}</b>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            <td class="text-end">
+                                {% if s.hoy_llamadas %}
+                                    <b>${{ s.hoy_usd|floatformat:4 }}</b>
+                                    <br><small class="text-muted">{{ s.hoy_tokens|intcomma }} tok ·
+                                        {{ s.hoy_llamadas|intcomma }} llam.</small>
+                                {% else %}
+                                    <span class="text-muted">sin uso hoy</span>
+                                {% endif %}
+                            </td>
+                            <td><small>{{ s.ultimo_uso|date:"d/m/Y H:i"|default:"—" }}</small></td>
+                            <td class="text-center">
+                                {% if s.llamadas %}
+                                <button type="button" class="btn btn-sm btn-info btnDetalleServicio"
+                                        data-clave="{{ s.clave }}" data-nombre="{{ s.nombre }}">
+                                    <i class="fas fa-users"></i> Ver detalle</button>
+                                {% else %}<span class="text-muted">—</span>{% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0"><i class="fas fa-wand-magic-sparkles me-2"></i>Optimizador de consumo</h5>
+            <button type="button" class="btn btn-sm btn-primary" id="btnOptimizar"
+                    data-desde="{{ desde|date:'Y-m-d' }}" data-hasta="{{ hasta|date:'Y-m-d' }}">
+                <i class="fas fa-magnifying-glass-chart"></i> Analizar el consumo del período</button>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-2"><small>
+                Revisión aritmética (sin gastar tokens) del gasto del período: dónde se está
+                pagando de más y qué cambiar. Es solo diagnóstico — no toca nada.
+            </small></p>
+            <div id="optimizarInicial" class="text-muted">
+                <i class="fas fa-arrow-up me-1"></i> Pulsa <b>Analizar</b> para auditar el rango
+                {{ desde|date:"d/m/Y" }} — {{ hasta|date:"d/m/Y" }}.
+            </div>
+            <div id="optimizarResultado" style="display:none;"></div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0"><i class="fas fa-vial me-2"></i>Banco de pruebas de agentes</h5>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-2"><small>
+                Corre un set de preguntas contra el agente (con el <b>motor real</b>) y un
+                <b>juez IA</b> califica cada respuesta: ¿usó datos reales?, ¿inventó?, ¿respetó
+                las reglas? <b>No guarda nada</b> — no ensucia el historial ni la memoria. Hace
+                varias llamadas reales al LLM: tarda unos segundos y tiene un costo (se muestra
+                en el reporte).
+            </small></p>
+            <div class="row g-3">
+                <div class="col-md-8 mb-2">
+                    <label class="mb-1"><b>Cotización a probar</b></label>
+                    <select id="bancoConv" class="form-control form-control-sm">
+                        {% for c in convs_prueba %}
+                            <option value="{{ c.id }}">{{ c.label }}</option>
+                        {% empty %}
+                            <option value="">— No hay conversaciones registradas todavía —</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4 mb-2 d-flex align-items-end">
+                    <button type="button" id="btnBanco" class="btn btn-primary btn-sm btn-block">
+                        <i class="fas fa-play me-1"></i>Ejecutar banco</button>
+                </div>
+            </div>
+            <div class="mb-2">
+                <label class="mb-1"><b>Preguntas</b>
+                    <small class="text-muted">(una por línea; vacío = set por defecto)</small></label>
+                <textarea id="bancoPreguntas" class="form-control form-control-sm" rows="3"
+                          placeholder="Deja vacío para usar el set por defecto…"></textarea>
+            </div>
+            <div id="bancoResultado"></div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0"><i class="fas fa-calendar-day me-2"></i>Consumo por día
+                <span class="badge bg-primary">{{ filas_dia|length }}</span></h5>
+            <small class="text-muted">{{ desde|date:"d/m/Y" }} — {{ hasta|date:"d/m/Y" }}</small>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Día</th>
+                        <th class="text-end">Llamadas</th>
+                        <th class="text-end">Tokens</th>
+                        <th class="text-end">USD</th>
+                        <th class="text-end" title="Tasa real: USD por millón de tokens.">USD / 1M tok</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for d in filas_dia %}
+                        <tr {% if d.es_hoy %}class="table-primary"{% endif %}>
+                            <td>{{ d.dia|date:"d/m/Y" }}
+                                {% if d.es_hoy %}<span class="badge bg-primary">hoy</span>{% endif %}</td>
+                            <td class="text-end">{{ d.llamadas|intcomma }}</td>
+                            <td class="text-end"><b>{{ d.tokens|intcomma }}</b></td>
+                            <td class="text-end">${{ d.usd|floatformat:4 }}</td>
+                            <td class="text-end">{% if d.tokens %}${{ d.usd_por_1m|floatformat:2 }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="text-muted">Sin consumo en el período.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0"><i class="fas fa-key me-2"></i>Consumo por API Key
+                <span class="badge bg-primary">{{ filas_credencial|length }}</span></h5>
+            <small class="text-muted">{{ desde|date:"d/m/Y" }} — {{ hasta|date:"d/m/Y" }}</small>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>API Key</th>
+                        <th>Proveedor / modelo</th>
+                        <th class="text-end">Llamadas</th>
+                        <th class="text-end">Tokens</th>
+                        <th class="text-end">USD</th>
+                        <th class="text-end" title="Tasa real: USD por millón de tokens.">USD / 1M tok</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for f in filas_credencial %}
+                        <tr {% if not f.tokens %}class="text-muted"{% endif %}>
+                            <td>{{ f.nombre }}</td>
+                            <td>
+                                <span class="badge bg-dark">{{ f.proveedor }}</span>
+                                {% if f.modelo %}<span class="badge bg-secondary">{{ f.modelo }}</span>{% endif %}
+                            </td>
+                            <td class="text-end">{{ f.llamadas|intcomma }}</td>
+                            <td class="text-end"><b>{{ f.tokens|intcomma }}</b></td>
+                            <td class="text-end">${{ f.usd|floatformat:4 }}</td>
+                            <td class="text-end">{% if f.tokens %}<b>${{ f.usd_por_1m|floatformat:2 }}</b>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="text-muted">No hay API keys registradas en el pool.</td></tr>
+                    {% endfor %}
+                    {% if sin_credencial.tokens %}
+                        <tr class="table-warning">
+                            <td colspan="2"><i class="fas fa-question-circle me-1"></i>
+                                Sin credencial del pool asignada
+                                <a href="#" id="btnDetalleKeys2" class="small ms-1">¿Qué es esto?</a>
+                                <button type="button" class="btn btn-sm btn-info ms-2" id="btnSinCredencial">
+                                    <i class="fas fa-users me-1"></i>Ver quién la está usando</button></td>
+                            <td class="text-end">{{ sin_credencial.llamadas|intcomma }}</td>
+                            <td class="text-end"><b>{{ sin_credencial.tokens|intcomma }}</b></td>
+                            <td class="text-end">${{ sin_credencial.usd|floatformat:4 }}</td>
+                            <td class="text-end"><span class="text-muted">varios</span></td>
+                        </tr>
+                    {% endif %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-muted mb-0 mt-2"><small>
+                <i class="fas fa-triangle-exclamation me-1"></i>
+                Los embeddings (construcción de RAG) se registran con 0 tokens, así que su
+                consumo real NO está incluido en estas cifras.
+            </small></p>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0"><i class="fas fa-building me-2"></i>Conocimiento (RAG) por aseguradora
+                <span class="badge bg-primary">{{ total_aseg }}</span></h5>
+            <div>
+                <a href="/ia/admin/rags/" class="btn btn-sm btn-primary"><i class="fas fa-heart-pulse"></i> Base de conocimiento</a>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle">
+                    <thead class="table-light"><tr>
+                        <th>Aseguradora</th>
+                        <th class="text-center">RAG</th>
+                        <th class="text-center">Frag.</th>
+                        <th class="text-center">Docs</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for a in filas_aseg %}
+                        <tr>
+                            <td><b>{{ a.nombre }}</b></td>
+                            <td class="text-center">
+                                {% if a.ok %}<span class="badge bg-success">SÍ</span>
+                                {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+                            </td>
+                            <td class="text-center">{{ a.frag }}</td>
+                            <td class="text-center">{{ a.docs }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">
+                            Sin RAGs creados. Créalos en Base de conocimiento.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0"><i class="fas fa-sitemap me-2"></i>Estado y consumo por entorno
+                <span class="badge bg-primary">{{ total_tenant }}</span></h5>
+            <div>
+                <a href="/ia/admin/consumo/" class="btn btn-sm btn-primary"><i class="fas fa-coins"></i> Consumo</a>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle">
+                    <thead class="table-light"><tr>
+                        <th>Entorno</th>
+                        <th class="text-center">IA</th>
+                        <th>Credencial</th>
+                        <th class="text-end">USD mes</th>
+                        <th class="text-end">Límite</th>
+                        <th class="text-end">Tokens mes</th>
+                        <th class="text-center">Convs</th>
+                        <th>Último error</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for t in filas_tenant %}
+                        <tr>
+                            <td><b>{{ t.nombre }}</b></td>
+                            <td class="text-center">
+                                {% if t.activo %}<span class="badge bg-success">ON</span>
+                                {% else %}<span class="badge bg-secondary">OFF</span>{% endif %}
+                            </td>
+                            <td><small>{{ t.credencial }}</small></td>
+                            <td class="text-end {% if t.supera_mensual %}text-danger fw-bold{% endif %}">
+                                ${{ t.usd_mes|floatformat:2|intcomma }}</td>
+                            <td class="text-end">
+                                {% if t.limite_mensual %}${{ t.limite_mensual|floatformat:2|intcomma }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            <td class="text-end">{{ t.tokens_mes|intcomma }}</td>
+                            <td class="text-center">{{ t.convs }}</td>
+                            <td>
+                                {% if t.error %}<span class="text-danger" title="{{ t.error }}"><i class="fas fa-triangle-exclamation"></i> {{ t.error|truncatechars:50 }}</span>
+                                {% else %}<span class="text-muted">—</span>{% endif %}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted py-3">
+                            Ningún entorno tiene configuración de IA todavía.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalDetalleServicio" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0"><i class="fas fa-users me-2"></i>Quién usa
+                        <span id="detalleServicioNombre"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="detalleServicioCargando" class="text-center text-muted py-4">
+                        <i class="fas fa-spinner fa-spin"></i> Cargando…</div>
+                    <div id="detalleServicioContenido" style="display:none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalSinCredencial" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0"><i class="fas fa-users me-2"></i>Quién consume sin credencial del pool</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="sinCredCargando" class="text-center text-muted py-4">
+                        <i class="fas fa-spinner fa-spin"></i> Cargando…</div>
+                    <div id="sinCredContenido" style="display:none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalDetalleKeys" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0"><i class="fas fa-key me-2"></i>Qué API Key usa cada caso</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="detalleKeysCargando" class="text-center text-muted py-4">
+                        <i class="fas fa-spinner fa-spin"></i> Cargando…</div>
+                    <div id="detalleKeysContenido" style="display:none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <a href="/seguridad/configuracion/" class="btn btn-secondary btn-sm">
+                        <i class="fas fa-cogs me-1"></i>Configuración IA</a>
+                    <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        var botones = document.querySelectorAll('.btnDetalleServicio');
+        if (!botones.length) return;
+        var cache = {};
+
+        function esc(t) {
+            var d = document.createElement('div');
+            d.textContent = (t == null ? '' : t);
+            return d.innerHTML;
+        }
+
+        function num(n) { return (n || 0).toLocaleString('es-EC'); }
+
+        function render(d) {
+            var h = '';
+            var t = d.totales || {};
+            h += '<div class="alert alert-light border py-2 mb-3">';
+            h += '<b>Período ' + esc(d.desde) + ' a ' + esc(d.hasta) + ':</b> ' + num(t.llamadas);
+            h += ' llamada(s) · ' + num(t.tokens) + ' tokens · <b>$' + (t.usd || 0).toFixed(4) + '</b>';
+            h += '<br><b>Hoy ' + esc(d.hoy) + ':</b> ' + num(t.hoy_llamadas) + ' llamada(s) · ';
+            h += num(t.hoy_tokens) + ' tokens · <b>$' + (t.hoy_usd || 0).toFixed(4) + '</b>';
+            h += '<br><small class="text-muted">Lo de hoy está incluido dentro del período; '
+                + 'no son cifras que se sumen.</small></div>';
+
+            h += '<div class="table-responsive"><table class="table table-sm table-hover mb-0"><thead><tr>';
+            h += '<th>Entorno</th><th class="text-end">Llamadas</th><th class="text-end">Tokens</th>';
+            h += '<th class="text-end">USD</th><th class="text-end">Hoy</th>';
+            h += '<th>Último uso</th><th class="text-center">Ir a</th>';
+            h += '</tr></thead><tbody>';
+            (d.entornos || []).forEach(function (e) {
+                h += '<tr><td><b>' + esc(e.nombre) + '</b></td>';
+                h += '<td class="text-end">' + num(e.llamadas) + '</td>';
+                h += '<td class="text-end"><b>' + num(e.tokens) + '</b></td>';
+                h += '<td class="text-end">$' + (e.usd || 0).toFixed(4) + '</td>';
+                h += '<td class="text-end">' + (e.hoy_llamadas
+                    ? '<b>$' + (e.hoy_usd || 0).toFixed(4) + '</b><br><small class="text-muted">'
+                      + num(e.hoy_tokens) + ' tok · ' + num(e.hoy_llamadas) + ' llam.</small>'
+                    : '<span class="text-muted">sin uso hoy</span>') + '</td>';
+                h += '<td><small>' + esc(e.ultimo_uso || '—') + '</small></td>';
+                h += '<td class="text-center">';
+                if (e.conversaciones) {
+                    h += '<i class="fas fa-comments me-1"></i>' + num(e.conversaciones);
+                } else {
+                    h += '<span class="text-muted">—</span>';
+                }
+                h += '</td></tr>';
+            });
+            if (!(d.entornos || []).length)
+                h += '<tr><td colspan="7" class="text-muted">Sin uso en el período.</td></tr>';
+            h += '</tbody></table></div>';
+
+            document.getElementById('detalleServicioContenido').innerHTML = h;
+            document.getElementById('detalleServicioCargando').style.display = 'none';
+            document.getElementById('detalleServicioContenido').style.display = 'block';
+        }
+
+        botones.forEach(function (b) {
+            b.addEventListener('click', function () {
+                var clave = b.dataset.clave;
+                document.getElementById('detalleServicioNombre').textContent = b.dataset.nombre || '';
+                document.getElementById('detalleServicioCargando').style.display = 'block';
+                document.getElementById('detalleServicioContenido').style.display = 'none';
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalleServicio')).show();
+                if (cache[clave]) { render(cache[clave]); return; }
+                fetch('?action=detalle_servicio&clave=' + encodeURIComponent(clave)
+                      + '&desde={{ desde|date:"Y-m-d" }}&hasta={{ hasta|date:"Y-m-d" }}',
+                      {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) { cache[clave] = d; render(d); })
+                    .catch(function (e) {
+                        document.getElementById('detalleServicioCargando').innerHTML =
+                            '<span class="text-danger">No se pudo cargar: ' + e + '</span>';
+                    });
+            });
+        });
+    })();
+    </script>
+
+    <script>
+    (function () {
+        var btn = document.getElementById('btnSinCredencial');
+        if (!btn) return;
+        var cargado = false;
+
+        function esc(t) {
+            var d = document.createElement('div');
+            d.textContent = (t == null ? '' : t);
+            return d.innerHTML;
+        }
+
+        function num(n) {
+            return (n || 0).toLocaleString('es-EC');
+        }
+
+        function render(d) {
+            var h = '';
+            var t = d.totales || {};
+
+            h += '<div class="alert alert-light border py-2 mb-3">';
+            h += '<b>' + num(t.llamadas) + '</b> llamada(s) · <b>' + num(t.tokens) + '</b> tokens · ';
+            h += '<b>$' + (t.usd || 0).toFixed(4) + '</b> entre ' + esc(d.desde) + ' y ' + esc(d.hasta) + '. ';
+            if (d.chats_sin_pool) {
+                h += '<span class="text-danger">Hay <b>' + d.chats_sin_pool + '</b> entorno(s) cuyo ';
+                h += '<b>chat</b> gastó sin credencial del pool: su API Key está puesta a mano en el ';
+                h += 'tenant. Lo demás (lector de PDFs, RAG, feedback) usa la key de Configuración IA ';
+                h += 'y es lo esperado.</span>';
+            } else {
+                h += 'Todo corresponde a servicios del <b>sistema</b> (lector de PDFs, RAG, feedback), ';
+                h += 'que usan la key de Configuración IA y no la del pool: es lo esperado.';
+            }
+            h += '</div>';
+
+            h += '<h6><i class="fas fa-sitemap me-1"></i>Por entorno</h6>';
+            h += '<div class="table-responsive"><table class="table table-sm table-hover mb-3"><thead><tr>';
+            h += '<th>Entorno</th><th>Qué gastó</th><th class="text-end">Llamadas</th>';
+            h += '<th class="text-end">Tokens</th><th class="text-end">USD</th>';
+            h += '<th>Último uso</th><th class="text-center">Ir a</th>';
+            h += '</tr></thead><tbody>';
+            (d.entornos || []).forEach(function (e) {
+                h += '<tr' + (e.revisar ? ' class="table-warning"' : '') + '>';
+                h += '<td><b>' + esc(e.nombre) + '</b>';
+                if (e.revisar) h += ' <span class="badge bg-danger">key fuera del pool</span>';
+                h += '</td>';
+                h += '<td><small>' + (e.servicios || []).map(esc).join(' · ') + '</small></td>';
+                h += '<td class="text-end">' + num(e.llamadas) + '</td>';
+                h += '<td class="text-end"><b>' + num(e.tokens) + '</b></td>';
+                h += '<td class="text-end">$' + (e.usd || 0).toFixed(4) + '</td>';
+                h += '<td><small>' + esc(e.ultimo_uso || '—') + '</small></td>';
+                h += '<td class="text-center">';
+                if (e.conversaciones) {
+                    h += '<i class="fas fa-comments me-1"></i>' + num(e.conversaciones);
+                } else {
+                    h += '<span class="text-muted">—</span>';
+                }
+                h += '</td></tr>';
+            });
+            if (!(d.entornos || []).length)
+                h += '<tr><td colspan="7" class="text-muted">No hay consumo sin credencial en el rango.</td></tr>';
+            h += '</tbody></table></div>';
+
+            h += '<h6><i class="fas fa-layer-group me-1"></i>Por servicio</h6>';
+            h += '<div class="table-responsive"><table class="table table-sm table-hover mb-0"><thead><tr>';
+            h += '<th>Servicio</th><th>¿Es esperado?</th><th class="text-end">Llamadas</th>';
+            h += '<th class="text-end">Tokens</th><th class="text-end">USD</th><th>Último uso</th>';
+            h += '</tr></thead><tbody>';
+            (d.servicios || []).forEach(function (s) {
+                h += '<tr><td>' + esc(s.nombre) + '</td>';
+                h += '<td>' + (s.del_sistema
+                    ? '<span class="badge bg-success">Sí — key de Configuración IA</span>'
+                    : '<span class="badge bg-danger">No — debería salir del pool</span>') + '</td>';
+                h += '<td class="text-end">' + num(s.llamadas) + '</td>';
+                h += '<td class="text-end"><b>' + num(s.tokens) + '</b></td>';
+                h += '<td class="text-end">$' + (s.usd || 0).toFixed(4) + '</td>';
+                h += '<td><small>' + esc(s.ultimo_uso || '—') + '</small></td></tr>';
+            });
+            if (!(d.servicios || []).length)
+                h += '<tr><td colspan="6" class="text-muted">Sin datos.</td></tr>';
+            h += '</tbody></table></div>';
+
+            document.getElementById('sinCredContenido').innerHTML = h;
+            document.getElementById('sinCredCargando').style.display = 'none';
+            document.getElementById('sinCredContenido').style.display = 'block';
+        }
+
+        btn.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSinCredencial')).show();
+            if (cargado) return;
+            fetch('?action=sin_credencial&desde={{ desde|date:"Y-m-d" }}&hasta={{ hasta|date:"Y-m-d" }}',
+                  {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+                .then(function (r) { return r.json(); })
+                .then(function (d) { cargado = true; render(d); })
+                .catch(function (e) {
+                    document.getElementById('sinCredCargando').innerHTML =
+                        '<span class="text-danger">No se pudo cargar: ' + e + '</span>';
+                });
+        });
+    })();
+    </script>
+
+    <script>
+    (function () {
+        var cargado = false;
+
+        function badge(clase, texto) {
+            return '<span class="badge ' + clase + '">' + texto + '</span>';
+        }
+
+        function render(d) {
+            var h = '';
+
+            h += '<div class="alert alert-warning py-2">';
+            h += '<b>La fila «sin credencial del pool asignada» no es gasto perdido.</b> ';
+            h += 'Son los servicios del <b>sistema</b> (lector de PDFs, construcción de RAG y ';
+            h += 'aprendizaje por feedback), que usan la key de <b>Configuración IA</b> — no la del pool.';
+            h += '</div>';
+
+            var s = d.sistema || {};
+            h += '<h6 class="mt-3"><i class="fas fa-cogs me-1"></i>Key del sistema (Configuración IA)</h6>';
+            h += '<p class="mb-1">' + badge('bg-dark', s.proveedor) + ' ' + badge('bg-secondary', s.modelo) + ' ';
+            h += (s.tiene_key ? badge('bg-success', 'Key ' + (s.api_key || '✓')) : badge('bg-danger', 'Sin API Key')) + '</p>';
+            h += '<p class="text-muted mb-3"><small>La usan: ' + (s.servicios || []).join(' · ') + '</small></p>';
+
+            h += '<h6 class="mt-3"><i class="fas fa-sitemap me-1"></i>Entornos y la credencial de sus chats</h6>';
+            h += '<div class="table-responsive"><table class="table table-sm table-hover mb-3"><thead><tr>';
+            h += '<th>Entorno</th><th class="text-center">IA</th><th>Credencial</th><th>Proveedor / modelo</th><th>Key</th>';
+            h += '</tr></thead><tbody>';
+            (d.entornos || []).forEach(function (e) {
+                h += '<tr' + (e.activo ? '' : ' class="text-muted"') + '>';
+                h += '<td><b>' + e.nombre + '</b></td>';
+                h += '<td class="text-center">' + (e.activo ? badge('bg-success', 'ON') : badge('bg-secondary', 'OFF')) + '</td>';
+                h += '<td>' + e.credencial + ' ' + (e.del_pool ? badge('bg-primary', 'pool') : badge('bg-warning text-dark', 'propia')) + '</td>';
+                h += '<td>' + badge('bg-dark', e.proveedor) + ' ' + badge('bg-secondary', e.modelo) + '</td>';
+                h += '<td><small>' + (e.api_key || '—') + '</small></td>';
+                h += '</tr>';
+            });
+            if (!(d.entornos || []).length) h += '<tr><td colspan="5" class="text-muted">Ningún entorno configurado.</td></tr>';
+            h += '</tbody></table></div>';
+
+            h += '<h6 class="mt-3"><i class="fas fa-key me-1"></i>Pool de credenciales y qué entornos las usan</h6>';
+            h += '<div class="table-responsive"><table class="table table-sm table-hover mb-0"><thead><tr>';
+            h += '<th>Credencial</th><th>Proveedor / modelo</th><th class="text-center">Estado</th><th>Usada por</th><th>Key</th>';
+            h += '</tr></thead><tbody>';
+            (d.pool || []).forEach(function (c) {
+                h += '<tr>';
+                h += '<td><b>' + c.nombre + '</b></td>';
+                h += '<td>' + badge('bg-dark', c.proveedor) + ' ' + badge('bg-secondary', c.modelo) + '</td>';
+                h += '<td class="text-center">' + (c.activa ? badge('bg-success', 'Activa') : badge('bg-secondary', 'Inactiva')) + '</td>';
+                h += '<td>' + (c.usada_por.length ? c.usada_por.join(', ') : '<span class="text-muted">— ningún entorno</span>') + '</td>';
+                h += '<td><small>' + (c.api_key || '—') + '</small></td>';
+                h += '</tr>';
+            });
+            if (!(d.pool || []).length) h += '<tr><td colspan="5" class="text-muted">No hay credenciales en el pool.</td></tr>';
+            h += '</tbody></table></div>';
+
+            document.getElementById('detalleKeysContenido').innerHTML = h;
+            document.getElementById('detalleKeysCargando').style.display = 'none';
+            document.getElementById('detalleKeysContenido').style.display = 'block';
+        }
+
+        function abrir(ev) {
+            if (ev) ev.preventDefault();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalleKeys')).show();
+            if (cargado) return;
+            fetch('?action=detalle_keys', {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+                .then(function (r) { return r.json(); })
+                .then(function (d) { cargado = true; render(d); })
+                .catch(function (e) {
+                    document.getElementById('detalleKeysCargando').innerHTML =
+                        '<span class="text-danger">No se pudo cargar: ' + e + '</span>';
+                });
+        }
+
+        var b1 = document.getElementById('btnDetalleKeys');
+        var b2 = document.getElementById('btnDetalleKeys2');
+        if (b1) b1.addEventListener('click', abrir);
+        if (b2) b2.addEventListener('click', abrir);
+    })();
+    </script>
+
+    <script>
+    (function () {
+        var btn = document.getElementById('btnOptimizar');
+        if (!btn) return;
+        var cont = document.getElementById('optimizarResultado');
+        var inicial = document.getElementById('optimizarInicial');
+
+        var SEV = {
+            alta:  {clase: 'danger',    icono: 'fa-circle-exclamation', texto: 'Alta'},
+            media: {clase: 'warning',   icono: 'fa-triangle-exclamation', texto: 'Media'},
+            info:  {clase: 'secondary', icono: 'fa-circle-info', texto: 'Info'}
+        };
+
+        function esc(t) {
+            var d = document.createElement('div');
+            d.textContent = (t == null ? '' : t);
+            return d.innerHTML;
+        }
+
+        function render(data) {
+            var r = data.resumen || {};
+            var hs = data.hallazgos || [];
+            var h = '';
+
+            h += '<div class="alert alert-light border mb-3">';
+            h += '<b>' + (r.total_hallazgos || 0) + '</b> hallazgo(s): ';
+            h += '<span class="badge bg-danger">' + (r.altas || 0) + ' altas</span> ';
+            h += '<span class="badge bg-warning text-dark">' + (r.medias || 0) + ' medias</span> ';
+            h += '<span class="badge bg-secondary">' + (r.infos || 0) + ' info</span>';
+            h += '<span class="float-end">Gasto del período: <b>$' + esc(r.gasto_periodo_usd) + '</b>';
+            if (r.ahorro_estimado_usd && parseFloat(r.ahorro_estimado_usd) > 0)
+                h += ' · Ahorro estimado: <b class="text-success">$' + esc(r.ahorro_estimado_usd) + '</b>';
+            h += '</span></div>';
+
+            if (!hs.length) {
+                h += '<div class="alert alert-success mb-0"><i class="fas fa-check-circle me-1"></i>' +
+                     'Sin hallazgos en el período. El consumo se ve saludable.</div>';
+                cont.innerHTML = h;
+                return;
+            }
+
+            hs.forEach(function (x) {
+                var s = SEV[x.severidad] || SEV.info;
+                h += '<div class="card mb-2 border-' + s.clase + '">';
+                h += '<div class="card-body py-2">';
+                h += '<div class="d-flex justify-content-between align-items-start">';
+                h += '<h6 class="mb-1"><i class="fas ' + s.icono + ' text-' + s.clase + ' me-1"></i>' + esc(x.titulo) + '</h6>';
+                h += '<span class="badge badge-' + s.clase + '">' + s.texto + '</span>';
+                h += '</div>';
+                h += '<p class="mb-1 small">' + esc(x.detalle) + '</p>';
+                if (x.dato) h += '<div class="small text-muted mb-1"><i class="fas fa-chart-simple me-1"></i>' + esc(x.dato) + '</div>';
+                if (x.recomendacion) h += '<div class="small"><i class="fas fa-lightbulb text-warning me-1"></i><b>Qué hacer:</b> ' + esc(x.recomendacion) + '</div>';
+                if (x.ahorro_usd && parseFloat(x.ahorro_usd) > 0)
+                    h += '<div class="small text-success mt-1"><i class="fas fa-piggy-bank me-1"></i>Ahorro estimado del período: <b>$' + esc(x.ahorro_usd) + '</b></div>';
+                h += '</div></div>';
+            });
+
+            cont.innerHTML = h;
+        }
+
+        btn.addEventListener('click', function () {
+            if (inicial) inicial.style.display = 'none';
+            cont.style.display = 'block';
+            cont.innerHTML = '<div class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin"></i> Analizando el consumo…</div>';
+            var url = '?action=optimizar&desde=' + encodeURIComponent(btn.dataset.desde || '') +
+                      '&hasta=' + encodeURIComponent(btn.dataset.hasta || '');
+            fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+                .then(function (r) { return r.json(); })
+                .then(render)
+                .catch(function (e) {
+                    cont.innerHTML = '<div class="text-danger">No se pudo analizar: ' + e + '</div>';
+                });
+        });
+    })();
+    </script>
+
+    <script>
+    (function () {
+        var btn = document.getElementById('btnBanco');
+        if (!btn) return;
+        var cont = document.getElementById('bancoResultado');
+        var sel = document.getElementById('bancoConv');
+
+        function esc(t) {
+            var d = document.createElement('div');
+            d.textContent = (t == null ? '' : t);
+            return d.innerHTML;
+        }
+        function flag(ok, siTxt, noTxt) {
+            return ok
+                ? '<span class="badge bg-success">' + siTxt + '</span>'
+                : '<span class="badge bg-danger">' + noTxt + '</span>';
+        }
+
+        function render(d) {
+            if (d.error) {
+                cont.innerHTML = '<div class="alert alert-danger mb-0">' + esc(d.mensaje) + '</div>';
+                return;
+            }
+            var h = '';
+            h += '<div class="alert alert-light border mb-3">';
+            h += '<b>' + esc(d.entorno) + '</b> · <span class="badge bg-dark">' + esc(d.modelo) + '</span> · ';
+            h += 'Aprobadas <b>' + d.aprobadas + '/' + d.juzgadas + '</b>';
+            if (d.score_promedio != null) h += ' · Score promedio <b>' + d.score_promedio + '/10</b>';
+            h += '<span class="float-end">' + (d.tokens_total || 0).toLocaleString() +
+                 ' tokens · <b>$' + esc(d.costo_usd) + '</b> <small class="text-muted">(costo de la prueba)</small></span>';
+            h += '</div>';
+
+            (d.filas || []).forEach(function (f) {
+                var clase = f.estado === 'ok' ? 'success' : (f.estado === 'error' ? 'danger' : 'warning');
+                h += '<div class="card mb-2 border-' + clase + '"><div class="card-body py-2">';
+                h += '<div class="d-flex justify-content-between align-items-start">';
+                h += '<b class="small">' + esc(f.pregunta) + '</b>';
+                if (f.score != null) h += '<span class="badge badge-' + clase + '">' + f.score + '/10</span>';
+                else h += '<span class="badge badge-' + clase + '">' + (f.estado === 'error' ? 'error' : '—') + '</span>';
+                h += '</div>';
+                if (!f.error) {
+                    h += '<div class="small my-1">' +
+                         flag(f.uso_datos, 'usó datos', 'sin datos') + ' ' +
+                         flag(!f.invento, 'no inventó', 'INVENTÓ') + ' ' +
+                         flag(f.cumple_reglas, 'reglas ok', 'rompió reglas') + '</div>';
+                }
+                if (f.comentario) h += '<div class="small text-muted"><i class="fas fa-gavel me-1"></i>' + esc(f.comentario) + '</div>';
+                if (f.respuesta) h += '<details class="small mt-1"><summary class="text-primary" style="cursor:pointer;">Ver respuesta</summary>' +
+                                      '<div class="mt-1" style="white-space:pre-wrap;">' + esc(f.respuesta) + '</div></details>';
+                h += '</div></div>';
+            });
+            cont.innerHTML = h;
+        }
+
+        btn.addEventListener('click', function () {
+            var opt = sel.options[sel.selectedIndex];
+            if (!opt || !opt.value) {
+                cont.innerHTML = '<div class="alert alert-warning mb-0">Elige una cotización para probar.</div>';
+                return;
+            }
+            btn.disabled = true;
+            cont.innerHTML = '<div class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin"></i> ' +
+                             'Corriendo el banco (motor real + juez)… esto puede tardar unos segundos.</div>';
+            var fd = new FormData();
+            fd.append('action', 'banco_pruebas');
+            fd.append('conversacion_id', opt.value);
+            fd.append('preguntas', document.getElementById('bancoPreguntas').value || '');
+            fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            fetch('', {method: 'POST', body: fd, headers: {'X-Requested-With': 'XMLHttpRequest'}})
+                .then(function (r) { return r.json(); })
+                .then(render)
+                .catch(function (e) {
+                    cont.innerHTML = '<div class="alert alert-danger mb-0">Error: ' + e + '</div>';
+                })
+                .finally(function () { btn.disabled = false; });
+        });
+    })();
+    </script>
+
+{% endblock %}

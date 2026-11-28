@@ -1,0 +1,95 @@
+{% load presentacion_am %}
+<div class="row ficha-cliente-datos">
+    <div class="col-md-6">
+        <dl>
+            <dt>Nombre</dt>
+            <dd>{{ cliente.nombre_completo|default:"Sin nombre" }}</dd>
+            <dt>{{ cliente.get_tipo_documento_display }}</dt>
+            <dd>{{ cliente.documento }}</dd>
+            <dt>Correo</dt>
+            <dd>{{ cliente.email|default:"—" }}</dd>
+            <dt>Teléfono</dt>
+            <dd>{{ cliente.telefono|default:"—" }}</dd>
+        </dl>
+    </div>
+    <div class="col-md-6">
+        <dl>
+            <dt>Nacimiento</dt>
+            <dd>{% if cliente.fecha_nacimiento %}{{ cliente.fecha_nacimiento|date:"d/m/Y" }}{% else %}—{% endif %}</dd>
+            <dt>Sexo</dt>
+            <dd>{{ cliente.get_sexo_display|default:"—" }}</dd>
+            <dt>Ubicación</dt>
+            <dd>
+                {% if cliente.ciudad %}{{ cliente.ciudad.nombre }}{% else %}—{% endif %}
+                {% if cliente.direccion %}<br><span class="fw-normal text-muted">{{ cliente.direccion }}{% if cliente.sector %} · {{ cliente.sector }}{% endif %}</span>{% endif %}
+            </dd>
+            <dt>Entró por</dt>
+            <dd>{% if cliente.tenant_origen %}{{ cliente.tenant_origen.nombre }}{% else %}Sin registrar{% endif %}
+                <span class="fw-normal text-muted">· {{ cliente.fecha_registro|date:"d/m/Y" }}</span></dd>
+        </dl>
+    </div>
+</div>
+
+<h6 class="mt-2 mb-2">Cotizaciones</h6>
+<div class="table-responsive">
+    <table class="table table-sm table-striped mb-3">
+        <thead class="table-light">
+            <tr>
+                <th>Número</th>
+                <th>Fecha</th>
+                <th>Estado</th>
+                <th>Plan elegido</th>
+                <th class="text-end">Mensual</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for c in cotizaciones %}
+            <tr>
+                <td><code>{{ c.numero_cotizacion|default:c.pk }}</code></td>
+                <td>{{ c.fecha_registro|date:"d/m/Y" }}</td>
+                <td>{{ c.get_estado_display }}</td>
+                <td>
+                    {% if c.plan_comun %}
+                        {{ c.plan_comun.aseguradora.nombre }} · {{ c.plan_comun.plan.nombre }}{% if c.plan_comun.plan_dental %} · Dental: {{ c.plan_comun.plan_dental.nombre }}{% endif %}
+                    {% elif c.mezclado %}
+                        Planes distintos por persona
+                    {% else %}
+                        <span class="text-muted">Sin elegir</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">{% if c.mensual is not None %}{{ c.mensual|dinero }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Todavía no cotizó.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h6 class="mb-2">Emisiones</h6>
+<div class="table-responsive">
+    <table class="table table-sm table-striped mb-0">
+        <thead class="table-light">
+            <tr>
+                <th>Fecha</th>
+                <th>Aseguradora</th>
+                <th>Plan</th>
+                <th>Estado</th>
+                <th>Póliza</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for e in emisiones %}
+            <tr>
+                <td>{{ e.fecha_registro|date:"d/m/Y" }}</td>
+                <td>{{ e.aseguradora.nombre }}</td>
+                <td>{{ e.plan.nombre|default:"—" }}</td>
+                <td>{{ e.get_estado_display }}</td>
+                <td>{{ e.policy_number|default:"—" }}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Sin emisiones.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

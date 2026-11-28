@@ -1,0 +1,12 @@
+Detector de voz (VAD) del asistente de voz, solo en computador.
+Se carga desde chatbot-voz.js al empezar la llamada; en teléfonos no se usa.
+
+Origen (npm, copiados tal cual):
+- @ricky0123/vad-web 0.0.31 (licencia ISC): vad.bundle.min.js (dist/bundle.min.js),
+  vad.worklet.bundle.min.js, silero_vad_legacy.onnx (modelo Silero VAD, MIT).
+- onnxruntime-web 1.22.0 (licencia MIT): ort.wasm.min.js, ort-wasm-simd-threaded.wasm,
+  ort-wasm-simd-threaded.js (es dist/ort-wasm-simd-threaded.mjs renombrado a .js
+  porque nginx no sirve .mjs como JavaScript).
+
+Para actualizar: npm pack de las dos librerías, copiar los mismos archivos y subir
+la versión (?v=) de chatbot-voz.js.

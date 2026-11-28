@@ -1,0 +1,167 @@
+.vb-pre,
+.prueba-bloque {
+    margin: 0;
+    padding: .85rem 1rem;
+    max-height: 22rem;
+    overflow: auto;
+    background: #0F172A;
+    color: #E2E8F0;
+    border: 1px solid #1E293B;
+    border-radius: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .78rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    tab-size: 2;
+}
+
+.vb-pre::-webkit-scrollbar,
+.prueba-bloque::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.vb-pre::-webkit-scrollbar-thumb,
+.prueba-bloque::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 6px;
+}
+
+.vb-pre::-webkit-scrollbar-track,
+.prueba-bloque::-webkit-scrollbar-track {
+    background: #1E293B;
+    border-radius: 6px;
+}
+
+.prueba-titulo {
+    margin: 1rem 0 .45rem;
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: #64748B;
+}
+
+.prueba-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: .6rem;
+    margin-bottom: .25rem;
+}
+
+.prueba-meta > div {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    padding: .6rem .75rem;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    min-width: 0;
+}
+
+.prueba-meta span {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: #94A3B8;
+}
+
+.prueba-meta code {
+    font-size: .78rem;
+    color: #0F172A;
+    background: transparent;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+
+/* ── Tarjetas de resumen ────────────────────────────────────────────────────
+   Mismo lenguaje visual que las de Cotizaciones AM (`am-counter`), que vivian
+   sueltas en un <style> dentro de su plantilla. Aca viven en el CSS para que
+   las dos pantallas se vean igual sin duplicar reglas. */
+.am-counters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.am-counter {
+    flex: 1 1 180px;
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .04);
+}
+
+.am-counter .lbl {
+    font-size: 10.5px;
+    color: #64748B;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.am-counter .val {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-top: 2px;
+}
+
+.am-counter.is-primary { border-left: 4px solid #2563EB; }
+.am-counter.is-primary .val { color: #1B3A6B; }
+.am-counter.is-success { border-left: 4px solid #10B981; }
+.am-counter.is-success .val { color: #065F46; }
+.am-counter.is-info    { border-left: 4px solid #0EA5E9; }
+.am-counter.is-info .val { color: #0369A1; }
+.am-counter.is-warning { border-left: 4px solid #F59E0B; }
+.am-counter.is-warning .val { color: #92400E; }
+.am-counter.is-danger  { border-left: 4px solid #EF4444; }
+.am-counter.is-danger .val { color: #991B1B; }
+
+/* ── Tarjeta de credenciales de la consola de API ───────────────────────────
+   `vb-cred-item` y `vb-url` se usaban en trazabilidad.html sin estar definidas
+   en ningun CSS, asi que la clave, su valor y la lista de endpoints salian como
+   un chorizo de texto corrido, sin jerarquia ni corte de linea. */
+.vb-cred-item {
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+    padding: .45rem .6rem;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    font-size: .82rem;
+    min-width: 0;
+}
+
+.vb-cred-item > b {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.vb-cred-item .origen {
+    margin-left: auto;
+    flex: none;
+    font-size: .66rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.vb-url {
+    display: inline-block;
+    max-width: 100%;
+    padding: .1rem .4rem;
+    margin: .1rem 0;
+    background: #F1F5F9;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .72rem;
+    color: #334155;
+    overflow-wrap: anywhere;
+}

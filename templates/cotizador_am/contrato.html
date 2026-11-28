@@ -1,0 +1,438 @@
+{% load presentacion_am %}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Contrato de asistencia médica · {{ numero_poliza }}</title>
+<style>
+    @page {
+        size: A4;
+        margin: 26mm 20mm 24mm 20mm;
+        @top-left { content: "{{ aseguradora.nombre|addslashes }}"; font-size: 7.5pt; color: #5b6b82; font-weight: bold; }
+        @top-right { content: "Póliza Nº {{ numero_poliza|addslashes }} · {{ plan.nombre|addslashes }}"; font-size: 7.5pt; color: #5b6b82; }
+        @bottom-left { content: "Iniciales: __________"; font-size: 7.5pt; color: #5b6b82; }
+        @bottom-center { content: "{% if es_demo %}Documento de prueba · {% endif %}Cód. {{ codigo_verificacion }}"; font-size: 7pt; color: {% if es_demo %}#b42318{% else %}#8a94a6{% endif %}; }
+        @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 7.5pt; color: #5b6b82; }
+    }
+    @page :first {
+        margin: 0;
+        @top-left { content: none; } @top-right { content: none; }
+        @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; }
+    }
+
+    body { font-family: "Times New Roman", "Liberation Serif", Georgia, serif; font-size: 10pt; color: #1b2433; line-height: 1.5; }
+    p { margin: 0 0 2.6mm; text-align: justify; hyphens: auto; }
+    .salto { page-break-before: always; }
+    .evita-corte { page-break-inside: avoid; }
+    .sans { font-family: "Helvetica", "Arial", "Liberation Sans", sans-serif; }
+
+    /* ── Portada ── */
+    .portada { height: 296mm; position: relative; background: {{ c.portada }}; color: #fff; }
+    .portada .banda { position: absolute; left: 0; right: 0; bottom: 0; height: 62mm; background: #f3f6fa; }
+    .portada .contenido { position: absolute; top: 34mm; left: 22mm; right: 22mm; }
+    .portada .logo { height: 18mm; margin-bottom: 14mm; background: #fff; padding: 3mm 5mm; border-radius: 2mm; }
+    .portada .marca { font-size: 13pt; letter-spacing: 3pt; text-transform: uppercase; color: rgba(255,255,255,.72); margin-bottom: 14mm; }
+    .portada h1 { font-size: 27pt; line-height: 1.15; margin: 0 0 4mm; font-weight: normal; }
+    .portada .sub { font-size: 12pt; color: rgba(255,255,255,.85); margin-bottom: 16mm; }
+    .portada table.datos { width: 100%; border-collapse: collapse; color: #fff; }
+    .portada table.datos td { padding: 2.6mm 0; border-bottom: 0.5pt solid rgba(255,255,255,.25); font-size: 10.5pt; }
+    .portada table.datos td.k { color: rgba(255,255,255,.72); width: 38%; }
+    .portada .pie { position: absolute; left: 22mm; right: 22mm; bottom: 16mm; color: #1b2433; font-size: 8.5pt; }
+    .portada .pie b { color: {{ c.oscuro }}; }
+    .portada .demo { margin-top: 10mm; border: 1pt solid #ff9b8f; color: #ffd2cc; padding: 3mm 4mm; font-size: 9pt; }
+
+    /* ── Títulos ── */
+    .parte { font-family: "Helvetica", "Arial", sans-serif; text-align: center; margin: 0 0 8mm; }
+    .parte .num { font-size: 9pt; letter-spacing: 3pt; color: #5b6b82; text-transform: uppercase; }
+    .parte h1 { font-size: 16pt; margin: 1mm 0 0; color: {{ c.oscuro }}; text-transform: uppercase; letter-spacing: 1pt; }
+    .parte .linea { width: 30mm; height: 1.2pt; background: {{ c.oscuro }}; margin: 3mm auto 0; }
+    h2 { font-family: "Helvetica", "Arial", sans-serif; font-size: 10.5pt; color: {{ c.oscuro }}; margin: 6mm 0 2.5mm;
+         text-transform: uppercase; letter-spacing: .4pt; page-break-after: avoid; }
+    h3.clausula { font-family: "Helvetica", "Arial", sans-serif; font-size: 9.5pt; color: {{ c.oscuro }}; margin: 5mm 0 2mm;
+                  text-transform: uppercase; page-break-after: avoid; }
+    h3.clausula span { color: #5b6b82; font-weight: normal; }
+
+    /* ── Tablas ── */
+    table.t { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9.3pt; }
+    table.t td, table.t th { padding: 1.8mm 2.4mm; border: 0.5pt solid {{ c.linea }}; text-align: left; vertical-align: top; }
+    table.t th { background: {{ c.suave }}; font-family: "Helvetica", "Arial", sans-serif; font-size: 8pt;
+                 text-transform: uppercase; letter-spacing: .3pt; color: {{ c.oscuro }}; }
+    table.t td.k { background: {{ c.muy_suave }}; width: 36%; color: #3d4b60; }
+    table.t td.v { font-weight: bold; }
+    table.t .num { text-align: right; white-space: nowrap; }
+    table.t tr.total td { background: {{ c.suave }}; font-weight: bold; }
+    .na { color: #8a94a6; }
+    .letras { font-size: 8.5pt; color: #3d4b60; font-style: italic; }
+
+    ol.lit { margin: 0 0 2.6mm 6mm; padding: 0; list-style-type: lower-alpha; }
+    ol.lit li, ul.vi li { margin-bottom: 1.4mm; text-align: justify; }
+    ul.vi { margin: 0 0 2.6mm 6mm; padding: 0; }
+    dl.def { margin: 0 0 2mm; }
+    dl.def dt { font-weight: bold; display: inline; }
+    dl.def dd { display: inline; margin: 0; }
+    dl.def div { margin-bottom: 1.6mm; text-align: justify; }
+
+    .recuadro { border: 0.8pt solid {{ c.oscuro }}; padding: 3mm 4mm; margin: 3mm 0; background: {{ c.muy_suave }}; }
+    .aviso { border-left: 2.5pt solid #c2410c; background: #fff7ed; padding: 2.6mm 4mm; margin: 3mm 0; font-size: 9.3pt; }
+
+    /* ── Firmas ── */
+    table.firmas { width: 100%; border-collapse: collapse; margin-top: 22mm; page-break-inside: avoid; }
+    table.firmas td { width: 33%; padding: 0 4mm; text-align: center; vertical-align: top; font-size: 8.8pt; }
+    table.firmas .raya { border-top: 0.8pt solid #1b2433; padding-top: 2mm; }
+    .electronica { margin-top: 8mm; font-size: 8.5pt; color: #3d4b60; border-top: 0.5pt solid {{ c.linea }}; padding-top: 3mm; }
+
+    .check { font-family: "DejaVu Sans", sans-serif; }
+    .logo-parte { height: 11mm; margin-bottom: 4mm; }
+
+</style>
+</head>
+<body>
+
+{# ══════════════════════════════ PORTADA ══════════════════════════════ #}
+<div class="portada sans">
+    <div class="contenido">
+        {% if logo_aseguradora %}<img class="logo" src="{{ logo_aseguradora }}" alt="{{ aseguradora.nombre }}">
+        {% else %}<div class="marca">{{ aseguradora.nombre }}</div>{% endif %}
+        <h1>Contrato de seguro<br>de asistencia médica</h1>
+        <div class="sub">Condiciones particulares y condiciones generales</div>
+        <table class="datos">
+            <tr><td class="k">Póliza Nº</td><td><b>{{ numero_poliza }}</b></td></tr>
+            <tr><td class="k">Plan</td><td>{{ plan.nombre }}{% if plan_dental %} · {{ plan_dental.nombre }}{% endif %}</td></tr>
+            <tr><td class="k">Contratante</td><td>{{ cliente.nombres }} {{ cliente.apellidos }}</td></tr>
+            <tr><td class="k">Identificación</td><td>{{ cliente.documento }}</td></tr>
+            <tr><td class="k">Vigencia</td><td>{{ inicio|date:"d/m/Y" }} al {{ fin|date:"d/m/Y" }}</td></tr>
+            <tr><td class="k">Personas aseguradas</td><td>{{ personas|length }}</td></tr>
+            <tr><td class="k">Prima mensual</td><td>{{ total_mensual|dinero }}</td></tr>
+        </table>
+        {% if es_demo %}
+        <div class="demo"><b>DOCUMENTO DE PRUEBA.</b> Generado con condiciones de ejemplo para demostrar el sistema.
+            El contrato con validez legal lo emite la aseguradora.</div>
+        {% endif %}
+    </div>
+    <div class="banda"></div>
+    <div class="pie">
+        <b>Intermediario:</b> {{ empresa.nombre }}{% if asesor_info %} · Asesor: {{ asesor_info.nombre }}{% endif %}<br>
+        <b>Cotización de origen:</b> {{ cotizacion.numero_cotizacion }} · <b>Fecha de emisión del documento:</b> {{ hoy|date:"d/m/Y" }}<br>
+        <b>Código de verificación:</b> {{ codigo_verificacion }}
+    </div>
+</div>
+
+{# ══════════════════════ PARTE I · CONDICIONES PARTICULARES ══════════════════════ #}
+<div class="salto"></div>
+<div class="parte">{% if logo_aseguradora %}<img class="logo-parte" src="{{ logo_aseguradora }}" alt="{{ aseguradora.nombre }}"><br>{% endif %}<div class="num">Parte I</div><h1>Condiciones particulares</h1><div class="linea"></div></div>
+
+<p>Las presentes condiciones particulares identifican a las partes, a las personas aseguradas, el plan contratado
+y la prima. Forman un solo cuerpo con las condiciones generales (Parte II) y los anexos. En caso de discrepancia,
+prevalecen las condiciones particulares sobre las generales.</p>
+
+<h2>1. Datos de la póliza</h2>
+<table class="t">
+    <tr><td class="k">Número de póliza</td><td class="v">{{ numero_poliza }}</td></tr>
+    <tr><td class="k">Ramo</td><td class="v">Asistencia médica</td></tr>
+    <tr><td class="k">Cotización de origen</td><td class="v">{{ cotizacion.numero_cotizacion }}</td></tr>
+    <tr><td class="k">Inicio de vigencia</td><td class="v">{{ inicio|date:"d/m/Y" }}, a las 00:00</td></tr>
+    <tr><td class="k">Fin de vigencia</td><td class="v">{{ fin|date:"d/m/Y" }}, a las 24:00 ({{ cond.vigencia_meses }} meses)</td></tr>
+    <tr><td class="k">Renovación</td><td class="v">{{ renovacion_fecha|date:"d/m/Y" }} · {{ cond.renovacion }}</td></tr>
+    <tr><td class="k">Ámbito de cobertura</td><td class="v">{{ cond.ambito|capfirst }}</td></tr>
+    <tr><td class="k">Tipo de póliza</td><td class="v">{% if es_grupo %}Familiar ({{ personas|length }} personas){% else %}Individual{% endif %}</td></tr>
+</table>
+
+<h2>2. Partes</h2>
+<table class="t">
+    <tr><th colspan="2">La aseguradora</th></tr>
+    <tr><td class="k">Razón social</td><td class="v">{{ aseguradora.nombre }}</td></tr>
+    <tr><th colspan="2">El contratante</th></tr>
+    <tr><td class="k">Nombres y apellidos</td><td class="v">{{ cliente.nombres }} {{ cliente.apellidos }}</td></tr>
+    <tr><td class="k">Identificación</td><td class="v">{{ cliente.documento }}</td></tr>
+    <tr><td class="k">Correo electrónico</td><td class="v">{{ emision.contratante_email|default:cliente.email|default:"—" }}</td></tr>
+    <tr><td class="k">Teléfono</td><td class="v">{{ cliente.telefono|default:"—" }}</td></tr>
+    <tr><th colspan="2">El intermediario (bróker)</th></tr>
+    <tr><td class="k">Razón social</td><td class="v">{{ empresa.nombre }}</td></tr>
+    {% if asesor_info %}<tr><td class="k">Asesor asignado</td><td class="v">{{ asesor_info.nombre }}{% if asesor_info.email %} · {{ asesor_info.email }}{% endif %}{% if asesor_info.telefono %} · {{ asesor_info.telefono }}{% endif %}</td></tr>{% endif %}
+</table>
+
+<h2>3. Personas aseguradas</h2>
+<table class="t">
+    <tr><th style="width:6%">Nº</th><th>Asegurado</th><th style="width:12%">Edad</th><th style="width:14%">Sexo</th><th class="num" style="width:18%">Prima mensual</th></tr>
+    {% for a in personas %}
+    <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ a.etiqueta }}{% if a.nombre_real %} · {{ a.nombre_real }}{% endif %}</td>
+        <td>{{ a.edad_calculada }} años</td>
+        <td>{{ a.get_sexo_display }}</td>
+        <td class="num">{% if a.prima_producto is not None %}{{ a.prima_producto|dinero }}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+    <tr class="total"><td colspan="4">Prima mensual total</td><td class="num">{{ total_mensual|dinero }}</td></tr>
+</table>
+
+<h2>4. Plan contratado</h2>
+<table class="t">
+    <tr><td class="k">Plan</td><td class="v">{{ plan.nombre }}</td></tr>
+    {% if plan_dental %}<tr><td class="k">Plan dental</td><td class="v">{{ plan_dental.nombre }}</td></tr>{% endif %}
+    {% for d in datos_plan %}<tr><td class="k">{{ d.etiqueta }}</td><td class="v">{{ d.valor }}</td></tr>{% endfor %}
+</table>
+<p>El detalle de las coberturas, límites y porcentajes de reembolso consta en el <b>Anexo A</b>.</p>
+
+<h2>5. Prima</h2>
+<table class="t">
+    <tr><td class="k">Prima mensual</td><td class="v">{{ total_mensual|dinero }}<br><span class="letras">{{ total_mensual_letras }}</span></td></tr>
+    <tr><td class="k">Prima anual referencial</td><td class="v">{{ total_anual|dinero }}<br><span class="letras">{{ total_anual_letras }}</span></td></tr>
+    {% for k, v in pago %}<tr><td class="k">{{ k }}</td><td class="v">{{ v }}</td></tr>{% endfor %}
+    <tr><td class="k">Período de gracia</td><td class="v">{{ cond.periodo_gracia_dias }} días por cuota</td></tr>
+</table>
+
+<h2>6. Resumen de plazos</h2>
+<table class="t">
+    <tr><th>Concepto</th><th>Plazo</th></tr>
+    <tr><td>Carencia general</td><td>{{ cond.carencia_general_dias }} días desde el inicio de vigencia</td></tr>
+    <tr><td>Carencia de maternidad</td><td>{{ cond.carencia_maternidad_dias }} días</td></tr>
+    <tr><td>Carencia de preexistencias declaradas</td><td>{{ cond.carencia_preexistencias_dias }} días</td></tr>
+    <tr><td>Emergencias por accidente</td><td>Sin carencia</td></tr>
+    <tr><td>Cambio a un plan superior</td><td>Desde el {{ cambio_desde|date:"d/m/Y" }} ({{ cond.permanencia_cambio_meses }} meses de permanencia) o en la renovación</td></tr>
+    <tr><td>Cambio a un plan inferior</td><td>Solo en la renovación ({{ renovacion_fecha|date:"d/m/Y" }})</td></tr>
+    <tr><td>Presentación de reclamos de reembolso</td><td>{{ cond.plazo_presentar_reclamo_dias }} días desde la atención</td></tr>
+    <tr><td>Pago de reembolsos aprobados</td><td>{{ cond.plazo_pago_reembolso_dias }} días desde la entrega completa de documentos</td></tr>
+    <tr><td>Aviso de terminación por el contratante</td><td>{{ cond.aviso_cancelacion_dias }} días de anticipación</td></tr>
+</table>
+
+{# ══════════════════════ PARTE II · CONDICIONES GENERALES ══════════════════════ #}
+<div class="salto"></div>
+<div class="parte">{% if logo_aseguradora %}<img class="logo-parte" src="{{ logo_aseguradora }}" alt="{{ aseguradora.nombre }}"><br>{% endif %}<div class="num">Parte II</div><h1>Condiciones generales</h1><div class="linea"></div></div>
+
+<h3 class="clausula">Cláusula primera <span>· Comparecientes</span></h3>
+<p>Comparecen a la celebración del presente contrato, por una parte, <b>{{ aseguradora.nombre }}</b>, a quien en
+adelante se denominará «la aseguradora»; y, por otra, <b>{{ cliente.nombres }} {{ cliente.apellidos }}</b>, con
+identificación Nº {{ cliente.documento }}, por sus propios derechos y en representación de las personas aseguradas
+detalladas en las condiciones particulares, a quien en adelante se denominará «el contratante». Interviene
+<b>{{ empresa.nombre }}</b> en calidad de intermediario («el bróker»). Las partes, libre y voluntariamente,
+convienen en celebrar el presente contrato de seguro de asistencia médica al tenor de las siguientes cláusulas.</p>
+
+<h3 class="clausula">Cláusula segunda <span>· Definiciones</span></h3>
+<p>Para efectos de este contrato, los siguientes términos tendrán el significado que se indica:</p>
+<dl class="def">
+    <div><dt>Asegurado:</dt> <dd>cada persona cubierta por el contrato, sea el titular o un dependiente, detallada en las condiciones particulares.</dd></div>
+    <div><dt>Titular:</dt> <dd>asegurado principal, de quien dependen los demás asegurados.</dd></div>
+    <div><dt>Dependiente:</dt> <dd>cónyuge o conviviente legalmente reconocido, hijos solteros hasta los {{ cond.edad_maxima_hijos }} años y demás familiares aceptados por la aseguradora.</dd></div>
+    <div><dt>Contratante:</dt> <dd>persona que celebra el contrato y se obliga al pago de la prima.</dd></div>
+    <div><dt>Prima:</dt> <dd>valor que el contratante paga a la aseguradora como contraprestación por la cobertura.</dd></div>
+    <div><dt>Carencia:</dt> <dd>período contado desde el inicio de vigencia durante el cual una cobertura aún no puede utilizarse.</dd></div>
+    <div><dt>Preexistencia:</dt> <dd>enfermedad, lesión o condición diagnosticada o conocida por el asegurado antes del inicio de vigencia.</dd></div>
+    <div><dt>Deducible:</dt> <dd>monto de los gastos cubiertos que asume el asegurado antes de que la aseguradora comience a pagar.</dd></div>
+    <div><dt>Coaseguro:</dt> <dd>porcentaje de los gastos cubiertos que, superado el deducible, asume el asegurado.</dd></div>
+    <div><dt>Red de prestadores:</dt> <dd>médicos, clínicas, hospitales, laboratorios y farmacias con convenio vigente con la aseguradora.</dd></div>
+    <div><dt>Crédito hospitalario:</dt> <dd>atención en la red en la que la aseguradora paga directamente al prestador.</dd></div>
+    <div><dt>Reembolso:</dt> <dd>devolución al asegurado de los gastos cubiertos que pagó por su cuenta.</dd></div>
+    <div><dt>Emergencia:</dt> <dd>condición médica de aparición súbita que pone en riesgo la vida o la integridad del asegurado y requiere atención inmediata.</dd></div>
+    <div><dt>Período de gracia:</dt> <dd>plazo posterior al vencimiento de una cuota durante el cual la cobertura se mantiene aunque la cuota no se haya pagado.</dd></div>
+</dl>
+
+<h3 class="clausula">Cláusula tercera <span>· Objeto</span></h3>
+<p>La aseguradora se obliga a cubrir los gastos médicos en que incurran los asegurados por enfermedad, accidente
+o maternidad, dentro de los límites, porcentajes y condiciones del plan contratado, a cambio del pago oportuno de
+la prima por parte del contratante. El presente contrato se celebra con base en la cotización
+Nº {{ cotizacion.numero_cotizacion }} y en las declaraciones del contratante.</p>
+
+<h3 class="clausula">Cláusula cuarta <span>· Coberturas</span></h3>
+<p>Las coberturas, sus límites, deducibles y porcentajes de reembolso son los detallados en el <b>Anexo A</b>, que
+forma parte integrante de este contrato. Los montos se aplican por asegurado y por año de vigencia, salvo que el
+anexo indique otra cosa. Las coberturas que el anexo señale como «no aplica» no forman parte del plan.</p>
+
+<h3 class="clausula">Cláusula quinta <span>· Vigencia y renovación</span></h3>
+<p>El contrato rige desde las 00:00 del <b>{{ inicio|date:"d/m/Y" }}</b> hasta las 24:00 del
+<b>{{ fin|date:"d/m/Y" }}</b>. La renovación es {{ cond.renovacion }}. En cada renovación la prima podrá ajustarse
+según la edad alcanzada por los asegurados y la tarifa vigente de la aseguradora, lo que se comunicará al
+contratante con al menos treinta (30) días de anticipación. Las carencias ya cumplidas no se reinician con la renovación.</p>
+
+<h3 class="clausula">Cláusula sexta <span>· Prima y forma de pago</span></h3>
+<p>El contratante pagará una prima mensual de <b>{{ total_mensual|dinero }}</b> ({{ total_mensual_letras }}), por la
+forma y medio de pago señalados en las condiciones particulares. El pago se realizará a través del enlace o canal
+que la aseguradora habilite; el comprobante emitido por la aseguradora acredita el pago. El bróker no recauda
+ni administra valores de la prima.</p>
+
+<h3 class="clausula">Cláusula séptima <span>· Período de gracia y suspensión</span></h3>
+<p>Cada cuota tiene un período de gracia de <b>{{ cond.periodo_gracia_dias }} días</b> desde su vencimiento, durante
+el cual la cobertura se mantiene. Vencido ese plazo sin pago, la cobertura se suspende y no se reconocerán los
+gastos ocurridos durante la suspensión. La cobertura se rehabilita desde el día siguiente al pago de los valores
+adeudados. Si la mora supera los sesenta (60) días, la aseguradora podrá dar por terminado el contrato conforme a
+la cláusula décima sexta.</p>
+
+<h3 class="clausula">Cláusula octava <span>· Períodos de carencia</span></h3>
+<p>Las coberturas se podrán utilizar una vez cumplidos los siguientes períodos, contados desde el inicio de
+vigencia de cada asegurado:</p>
+<ol class="lit">
+    <li>Coberturas generales: {{ cond.carencia_general_dias }} días.</li>
+    <li>Maternidad (parto normal, cesárea y complicaciones del embarazo): {{ cond.carencia_maternidad_dias }} días.</li>
+    <li>Preexistencias declaradas y aceptadas: {{ cond.carencia_preexistencias_dias }} días.</li>
+    <li>Emergencias por accidente: sin carencia, desde el primer día de vigencia.</li>
+</ol>
+<p>Los dependientes que se incluyan después del inicio de vigencia cumplirán sus propias carencias desde la fecha
+de su inclusión.</p>
+
+<h3 class="clausula">Cláusula novena <span>· Declaraciones y preexistencias</span></h3>
+<p>El contratante declara que la información entregada sobre los asegurados, incluidas sus enfermedades
+preexistentes, es verdadera y completa. Las preexistencias declaradas y aceptadas quedarán cubiertas una vez
+cumplida su carencia. Las preexistencias no declaradas no estarán cubiertas, y la declaración falsa o la omisión
+dolosa facultarán a la aseguradora a terminar el contrato y a negar los reclamos relacionados, conforme a la ley.</p>
+
+<h3 class="clausula">Cláusula décima <span>· Exclusiones</span></h3>
+<p>No están cubiertos por este contrato:</p>
+<ol class="lit">{% for e in cond.exclusiones %}<li>{{ e }}</li>{% endfor %}</ol>
+
+<h3 class="clausula">Cláusula décima primera <span>· Procedimiento de atención</span></h3>
+<ol class="lit">
+    <li><b>En la red de prestadores:</b> el asegurado presenta su documento de identidad; el prestador verifica la
+        cobertura con la aseguradora y esta paga directamente lo cubierto. El asegurado paga solo el deducible y el
+        coaseguro que correspondan.</li>
+    <li><b>Fuera de la red:</b> el asegurado paga la atención y solicita el reembolso según la cláusula décima segunda.</li>
+    <li><b>Emergencias:</b> el asegurado puede acudir al centro médico más cercano. Deberá notificar a la aseguradora
+        o al bróker dentro de las cuarenta y ocho (48) horas siguientes, salvo imposibilidad justificada.</li>
+    <li><b>Hospitalizaciones y cirugías programadas:</b> requieren autorización previa de la aseguradora.</li>
+</ol>
+
+<h3 class="clausula">Cláusula décima segunda <span>· Reclamos y reembolsos</span></h3>
+<p>Los reclamos de reembolso se presentarán dentro de los <b>{{ cond.plazo_presentar_reclamo_dias }} días</b>
+siguientes a la atención, acompañados de: formulario de reclamo, facturas electrónicas a nombre del asegurado o del
+contratante, recetas, informes médicos, resultados de exámenes y demás documentos que la aseguradora requiera. La
+aseguradora pagará los reembolsos aprobados dentro de los <b>{{ cond.plazo_pago_reembolso_dias }} días</b> siguientes a la
+entrega completa de la documentación, mediante transferencia a la cuenta registrada por el contratante. Si niega
+total o parcialmente un reclamo, lo comunicará por escrito indicando sus fundamentos. El bróker acompaña al
+asegurado en el trámite.</p>
+
+<h3 class="clausula">Cláusula décima tercera <span>· Inclusión y exclusión de asegurados</span></h3>
+<p>El contratante podrá solicitar la inclusión de nuevos dependientes, sujeta a la aceptación de la aseguradora,
+al pago de la prima correspondiente y al cumplimiento de sus propias carencias. Los recién nacidos podrán incluirse
+desde su nacimiento si la solicitud se presenta dentro de los treinta (30) días siguientes. Un dependiente dejará
+de estar asegurado cuando pierda la condición que lo hacía elegible, en cuyo caso podrá contratar un plan individual.</p>
+
+<h3 class="clausula">Cláusula décima cuarta <span>· Cambio de plan</span></h3>
+<div class="recuadro">
+    <p><b>A un plan con mayor cobertura:</b> podrá solicitarse desde el <b>{{ cambio_desde|date:"d/m/Y" }}</b>, luego de
+    {{ cond.permanencia_cambio_meses }} meses de permanencia, o en la renovación del {{ renovacion_fecha|date:"d/m/Y" }}.
+    Las coberturas que aumenten tendrán nuevos períodos de carencia desde la fecha del cambio.</p>
+    <p><b>A un plan con menor cobertura:</b> solo en la renovación ({{ renovacion_fecha|date:"d/m/Y" }}).</p>
+    <p style="margin:0">El cambio se solicita a través del bróker, rige desde el primer día del mes siguiente a su
+    aprobación, ajusta la prima al nuevo plan y solo procede entre planes de la misma aseguradora.</p>
+</div>
+
+<h3 class="clausula">Cláusula décima quinta <span>· Obligaciones de las partes</span></h3>
+<p><b>Del contratante:</b></p>
+<ol class="lit">
+    <li>Pagar la prima en los plazos convenidos.</li>
+    <li>Declarar con verdad el estado de salud de los asegurados y sus preexistencias.</li>
+    <li>Comunicar los cambios de domicilio, correo electrónico, teléfono y cuenta bancaria.</li>
+    <li>Presentar los reclamos con documentación verídica y dentro de los plazos.</li>
+</ol>
+<p><b>De la aseguradora:</b></p>
+<ol class="lit">
+    <li>Otorgar las coberturas contratadas y pagar los reclamos procedentes en los plazos establecidos.</li>
+    <li>Mantener disponible y actualizada su red de prestadores.</li>
+    <li>Entregar el comprobante de cada pago y responder por escrito a las solicitudes y reclamos.</li>
+    <li>Comunicar con anticipación cualquier ajuste de prima en la renovación.</li>
+</ol>
+<p><b>Del bróker:</b></p>
+<ol class="lit">
+    <li>Asesorar al contratante de forma objetiva sobre los planes disponibles.</li>
+    <li>Acompañar al asegurado en la emisión, los cambios de plan y los reclamos.</li>
+    <li>Proteger la confidencialidad de la información del contratante y de los asegurados.</li>
+</ol>
+
+<h3 class="clausula">Cláusula décima sexta <span>· Terminación</span></h3>
+<p>El contratante podrá dar por terminado el contrato en cualquier momento, notificándolo con
+<b>{{ cond.aviso_cancelacion_dias }} días</b> de anticipación; la aseguradora devolverá la prima no devengada, si la hubiere.
+La aseguradora solo podrá terminarlo por: (a) falta de pago, una vez vencido el período de gracia y la mora
+señalada en la cláusula séptima; o (b) falsedad u omisión dolosa en las declaraciones del contratante. La
+terminación no afecta los reclamos por atenciones ocurridas mientras el contrato estuvo vigente.</p>
+
+<h3 class="clausula">Cláusula décima séptima <span>· Protección de datos personales</span></h3>
+<p>Los datos del contratante y de los asegurados, incluidos los datos de salud, se tratarán únicamente para
+cotizar, emitir, administrar y ejecutar este contrato, conforme a la Ley Orgánica de Protección de Datos Personales.
+Los titulares podrán ejercer sus derechos de acceso, rectificación, actualización, eliminación y oposición a
+través del bróker o de la aseguradora. La autorización expresa consta en el <b>Anexo B</b>.</p>
+
+<h3 class="clausula">Cláusula décima octava <span>· Notificaciones</span></h3>
+<p>Las comunicaciones entre las partes se realizarán por escrito a las direcciones de correo electrónico registradas
+en este contrato, y se entenderán recibidas en la fecha de su envío. El contratante podrá actualizar sus datos de
+contacto a través del bróker.</p>
+
+<h3 class="clausula">Cláusula décima novena <span>· Solución de controversias</span></h3>
+<p>Las controversias derivadas de este contrato se procurarán resolver primero de forma directa entre las partes.
+De no llegarse a un acuerdo, podrán someterse a mediación conforme a la Ley de Arbitraje y Mediación o, a elección
+del contratante, a los jueces competentes del domicilio del contratante. El contratante podrá además presentar
+quejas ante el organismo de control competente.</p>
+
+<h3 class="clausula">Cláusula vigésima <span>· Normativa aplicable</span></h3>
+<p>Este contrato se rige por las leyes de la República del Ecuador, en especial por la normativa que regula a las
+compañías de seguros que ofertan cobertura de asistencia médica, la Ley Orgánica de Defensa del Consumidor, la
+Ley Orgánica de Protección de Datos Personales y la Ley de Comercio Electrónico, Firmas Electrónicas y Mensajes de Datos.</p>
+
+<h3 class="clausula">Cláusula vigésima primera <span>· Aceptación y firma electrónica</span></h3>
+<p>{% if emitida %}El contratante aceptó el presente contrato, sus períodos de carencia y sus condiciones de forma
+electrónica al emitir la póliza el <b>{{ emision.fecha_registro|date:"d/m/Y" }}</b> a las
+<b>{{ emision.fecha_registro|time:"H:i" }}</b>, mediante el enlace personal enviado a su correo electrónico. Esta
+aceptación tiene la misma validez que la firma manuscrita, conforme a la Ley de Comercio Electrónico, Firmas
+Electrónicas y Mensajes de Datos.{% else %}Este documento se entrega antes de la emisión para que el contratante lo
+lea. Al marcar la aceptación de los términos y de los períodos de carencia en el formulario de emisión, el
+contratante declara haberlo leído, comprendido y aceptado en su totalidad.{% endif %}</p>
+<p>En constancia de lo cual, las partes suscriben el presente contrato.</p>
+
+<table class="firmas">
+    <tr>
+        <td><div class="raya"><b>{{ cliente.nombres }} {{ cliente.apellidos }}</b><br>El contratante<br>C.I. {{ cliente.documento }}</div></td>
+        <td><div class="raya"><b>{{ aseguradora.nombre }}</b><br>La aseguradora<br>Representante legal</div></td>
+        <td><div class="raya"><b>{{ empresa.nombre }}</b><br>El bróker<br>{% if asesor_info %}{{ asesor_info.nombre }}{% else %}Intermediario{% endif %}</div></td>
+    </tr>
+</table>
+<div class="electronica">
+    {% if emitida %}Aceptado electrónicamente el {{ emision.fecha_registro|date:"d/m/Y" }} a las {{ emision.fecha_registro|time:"H:i" }}.{% else %}Pendiente de aceptación electrónica.{% endif %}
+    Código de verificación del documento: <b>{{ codigo_verificacion }}</b>.
+</div>
+
+{# ══════════════════════════════ ANEXO A ══════════════════════════════ #}
+<div class="salto"></div>
+<div class="parte">{% if logo_aseguradora %}<img class="logo-parte" src="{{ logo_aseguradora }}" alt="{{ aseguradora.nombre }}"><br>{% endif %}<div class="num">Anexo A</div><h1>Tabla de coberturas</h1><div class="linea"></div></div>
+<p>Plan <b>{{ plan.nombre }}</b>{% if plan_dental %} con plan dental <b>{{ plan_dental.nombre }}</b>{% endif %}, de
+{{ aseguradora.nombre }}. Los valores aplican por asegurado y por año de vigencia, salvo indicación distinta.</p>
+{% for g in coberturas %}
+<div class="evita-corte">
+    <table class="t">
+        <tr><th colspan="2">{{ g.titulo }}</th></tr>
+        {% for it in g.items %}
+        <tr><td>{{ it.nombre }}</td><td class="num {% if it.no_aplica %}na{% endif %}" style="width:34%">{{ it.valor|default:"—" }}</td></tr>
+        {% endfor %}
+    </table>
+</div>
+{% empty %}
+<p>El detalle de coberturas del plan se entrega con las condiciones particulares de la aseguradora.</p>
+{% endfor %}
+
+{# ══════════════════════════════ ANEXO B ══════════════════════════════ #}
+<div class="salto"></div>
+<div class="parte">{% if logo_aseguradora %}<img class="logo-parte" src="{{ logo_aseguradora }}" alt="{{ aseguradora.nombre }}"><br>{% endif %}<div class="num">Anexo B</div><h1>Declaraciones y autorizaciones del contratante</h1><div class="linea"></div></div>
+<p>Yo, <b>{{ cliente.nombres }} {{ cliente.apellidos }}</b>, con identificación Nº {{ cliente.documento }}, declaro y
+autorizo lo siguiente:</p>
+<table class="t">
+    <tr><th style="width:8%">{% if emitida %}<span class="check">✔</span>{% else %}☐{% endif %}</th><th>Declaración</th></tr>
+    <tr><td class="check">{% if emitida %}✔{% else %}☐{% endif %}</td><td>He leído y comprendido las condiciones particulares, las condiciones generales y la tabla de coberturas de este contrato.</td></tr>
+    <tr><td class="check">{% if emitida %}✔{% else %}☐{% endif %}</td><td>Acepto los períodos de carencia: {{ cond.carencia_general_dias }} días generales, {{ cond.carencia_maternidad_dias }} días de maternidad y {{ cond.carencia_preexistencias_dias }} días de preexistencias declaradas.</td></tr>
+    <tr><td class="check">{% if emitida %}✔{% else %}☐{% endif %}</td><td>La información que entregué sobre mí y sobre las personas aseguradas, incluidas sus preexistencias, es verdadera y completa.</td></tr>
+    <tr><td class="check">{% if emitida %}✔{% else %}☐{% endif %}</td><td>Conozco las exclusiones del contrato (cláusula décima) y las condiciones para cambiar de plan (cláusula décima cuarta).</td></tr>
+    <tr><td class="check">{% if emitida %}✔{% else %}☐{% endif %}</td><td>Autorizo el tratamiento de mis datos personales y de los asegurados, incluidos los datos de salud, para los fines de este contrato, conforme a la Ley Orgánica de Protección de Datos Personales.</td></tr>
+    <tr><td class="check">{% if emitida %}✔{% else %}☐{% endif %}</td><td>Acepto recibir las comunicaciones del contrato en el correo electrónico {{ emision.contratante_email|default:cliente.email|default:"registrado" }}.</td></tr>
+</table>
+
+{% if es_demo %}
+<div class="aviso"><b>Documento de prueba.</b> Las condiciones de este contrato son de ejemplo y se generaron para
+demostrar el sistema. El contrato con validez legal lo emite la aseguradora con sus condiciones generales y
+particulares aprobadas por el organismo de control.</div>
+{% endif %}
+
+<table class="firmas" style="margin-top:16mm">
+    <tr>
+        <td></td>
+        <td><div class="raya"><b>{{ cliente.nombres }} {{ cliente.apellidos }}</b><br>El contratante<br>C.I. {{ cliente.documento }}</div></td>
+        <td></td>
+    </tr>
+</table>
+
+</body>
+</html>

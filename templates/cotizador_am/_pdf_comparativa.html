@@ -1,0 +1,26 @@
+{% load presentacion_am %}<table class="compara">
+    <thead>
+        <tr>
+            <th style="width:27%;">Plan</th>
+            <th>Suma asegurada</th>
+            <th>Deducible anual por persona</th>
+            <th>Modalidad</th>
+            <th>Red</th>
+            <th>Maternidad</th>
+            <th style="width:20%;">Hospitalización</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for f in filas %}
+            <tr>
+                <td class="opc">{{ f.aseguradora.nombre }} · {{ f.plan.nombre }}<span class="sub">Dental: {{ f.plan_dental.nombre }}</span></td>
+                <td>{{ f.ficha.suma_asegurada|dinero0 }}</td>
+                <td>{{ f.ficha.deducible|deducible }}</td>
+                <td>{{ f.ficha.modalidad }}</td>
+                <td>{{ f.ficha.red }}</td>
+                <td>{{ f.ficha.maternidad }}</td>
+                <td>{{ f.ficha.hospitalizacion }}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

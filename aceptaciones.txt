@@ -1,0 +1,74 @@
+﻿
+  templates\cotizador_am\emitir_cliente.html:328:
+  templates\cotizador_am\emitir_cliente.html:329:        <div class="am-card emitir-sec">
+> templates\cotizador_am\emitir_cliente.html:330:            <div class="step-header"><h3><span class="step-num">{% if 
+dependientes %}6{% else %}5{% endif %}</span> Aceptaciones</h3></div>
+  templates\cotizador_am\emitir_cliente.html:331:            <div class="step-body">
+  templates\cotizador_am\emitir_cliente.html:332:                <div class="accept-box">
+  templates\cotizador_am\emitir_cliente.html:333:                    <div class="switch-row">
+  templates\cotizador_am\emitir_cliente.html:334:                        <input class="js-switch" type="checkbox" 
+name="accept_terms" id="acceptTerms">
+  templates\cotizador_am\emitir_cliente.html:335:                        <label class="js-switch-label" 
+for="acceptTerms">Acepto los términos y condiciones</label>
+  templates\cotizador_am\emitir_cliente.html:336:                    </div>
+  templates\cotizador_am\emitir_cliente.html:337:                    <div class="switch-row">
+  templates\cotizador_am\emitir_cliente.html:338:                        <input class="js-switch" type="checkbox" 
+name="accept_lack" id="acceptLack">
+  templates\cotizador_am\emitir_cliente.html:339:                        <label class="js-switch-label" 
+for="acceptLack">Acepto los períodos de carencia</label>
+  templates\cotizador_am\emitir_cliente.html:340:                    </div>
+  templates\cotizador_am\emitir_cliente.html:341:                </div>
+  templates\cotizador_am\emitir_cliente.html:342:            </div>
+  templates\cotizador_am\emitir_cliente.html:343:        </div>
+  templates\cotizador_am\emitir_cliente.html:344:
+  templates\cotizador_am\emitir_cliente.html:345:        <div class="emitir-bar">
+  templates\cotizador_am\emitir_cliente.html:346:            <span class="total-mini">{% if presentacion.total_completo 
+%}Total mensual{% if presentacion.es_grupo %} · {{ presentacion.cantidad }} personas{% endif %}{% else %}Prima mensual{% 
+endif %}: <b>{{ presentacion.total_mensual|dinero }}</b></span>
+  templates\cotizador_am\emitir_cliente.html:347:            <a href="javascript:history.back()" class="btn 
+btn-secondary"><i class="fas fa-arrow-left"></i> Volver</a>
+  templates\cotizador_am\emitir_cliente.html:348:            <button type="submit" class="btn btn-am-success btn-lg" 
+id="btnEmitir"><i class="fas fa-paper-plane"></i> Emitir con {{ cp.aseguradora.nombre }}</button>
+  templates\cotizador_am\emitir_cliente.html:349:        </div>
+  templates\cotizador_am\emitir_cliente.html:350:    </form>
+  templates\cotizador_am\emitir_cliente.html:351:
+  templates\cotizador_am\emitir_cliente.html:352:{% endif %}
+  templates\cotizador_am\emitir_cliente.html:353:</div>
+  templates\cotizador_am\emitir_cliente.html:354:</div>
+  templates\cotizador_am\emitir_cliente.html:355:
+  templates\cotizador_am\emitir_cliente.html:581:
+  templates\cotizador_am\emitir_cliente.html:582:        if (!$('#acceptTerms').is(':checked') || 
+!$('#acceptLack').is(':checked')) {
+> templates\cotizador_am\emitir_cliente.html:583:            swalWarning('Aceptaciones requeridas', 'Debe aceptar los 
+términos y los períodos de carencia para emitir.');
+  templates\cotizador_am\emitir_cliente.html:584:            return;
+  templates\cotizador_am\emitir_cliente.html:585:        }
+  templates\cotizador_am\emitir_cliente.html:586:        var faltan = validarEmision();
+  templates\cotizador_am\emitir_cliente.html:587:        if (faltan.length) {
+  templates\cotizador_am\emitir_cliente.html:588:            var lista = faltan.slice(0, 10).map(function (x) { return 
+'• ' + x; }).join('<br>');
+  templates\cotizador_am\emitir_cliente.html:589:            if (faltan.length > 10) lista += '<br>… y ' + 
+(faltan.length - 10) + ' más';
+  templates\cotizador_am\emitir_cliente.html:590:            swalWarning('Faltan campos por completar', lista);
+  templates\cotizador_am\emitir_cliente.html:591:            var $first = $('.is-invalid').first();
+  templates\cotizador_am\emitir_cliente.html:592:            if ($first.length) $first[0].scrollIntoView({behavior: 
+'smooth', block: 'center'});
+  templates\cotizador_am\emitir_cliente.html:593:            return;
+  templates\cotizador_am\emitir_cliente.html:594:        }
+  templates\cotizador_am\emitir_cliente.html:595:
+  templates\cotizador_am\emitir_cliente.html:596:        var $btn = $('#btnEmitir'), htmlBtn = $btn.html();
+  templates\cotizador_am\emitir_cliente.html:597:        var fd = new FormData(this);
+  templates\cotizador_am\emitir_cliente.html:598:        // DEBUG: mostrar en consola exactamente lo que se envía a la 
+aseguradora.
+  templates\cotizador_am\emitir_cliente.html:599:        var _dbg = {};
+  templates\cotizador_am\emitir_cliente.html:600:        fd.forEach(function (v, k) {
+  templates\cotizador_am\emitir_cliente.html:601:            if (v instanceof File) v = '[archivo] ' + v.name;
+  templates\cotizador_am\emitir_cliente.html:602:            if (_dbg[k] === undefined) _dbg[k] = v;
+  templates\cotizador_am\emitir_cliente.html:603:            else if (Array.isArray(_dbg[k])) _dbg[k].push(v);
+  templates\cotizador_am\emitir_cliente.html:604:            else _dbg[k] = [_dbg[k], v];
+  templates\cotizador_am\emitir_cliente.html:605:        });
+  templates\cotizador_am\emitir_cliente.html:606:        console.log('[Emisión Vida Buena] Enviando payload →', _dbg);
+  templates\cotizador_am\emitir_cliente.html:607:
+  templates\cotizador_am\emitir_cliente.html:608:        bloquearConFrases('Emitiendo su póliza…',
+
+

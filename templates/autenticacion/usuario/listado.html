@@ -1,0 +1,481 @@
+{% extends 'base.html' %}
+{% load templatefunctions %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/autenticacion/listado_cards.css?v={{ version_css }}">
+{% endblock %}
+
+{% block content %}
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Búsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0"
+                                   placeholder="Buscar..." name="criterio" value="{{ criterio }}">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Documento</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0">
+                                <i class="fa fa-id-card text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0"
+                                   placeholder="Número de documento" name="documento"
+                                   value="{{ documento|default:'' }}">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Ordenar Por</label>
+                        <div class="input-group">
+                            <select class="form-control select2" name="orderby" id="orderby">
+                                <option value="">TODOS</option>
+                                <option value="1" {% if orderby == '1' %} selected {% endif %}>APELLIDO ASCENDENTE</option>
+                                <option value="2" {% if orderby == '2' %} selected {% endif %}>APELLIDO DESCENDENTE</option>
+                                <option value="3" {% if orderby == '3' %} selected {% endif %}>F.CREACIÓN ASCENDENTE
+                                </option>
+                                <option value="4" {% if orderby == '4' %} selected {% endif %}>F.CREACIÓN DESCENDENTE
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <label class="form-label">Aulas compartidas</label>
+                        <select class="form-select" name="aula">
+                            <option value="">Todos</option>
+                            <option value="compartida" {% if aula_filtro == 'compartida' %}selected{% endif %}>Comparten aula con otra cuenta{% if total_comparten_aula %} ({{ total_comparten_aula }}){% endif %}</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Acciones</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-1"></i>
+                            </button>
+                            {% if url_vars %}
+                                <a href="{{ request.path }}" class="btn btn-secondary">
+                                    <i class="fas fa-times"></i>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row align-items-center mb-3">
+        <div class="col-md-12 mb-2 mb-md-0">
+            <a href="?action=carga_masiva" class="btn btn-primary me-2">
+                <i class="fas fa-file-excel me-2"></i> Carga masiva
+            </a>
+            <a href="?action=add&pk=0&{{ dict_url_vars }}" class="btn btn-success">
+                <i class="fas fa-plus-circle me-2"></i> Nuevo Registro
+            </a>
+        </div>
+    </div>
+
+    <div class="usuarios-grid">
+                {% for l in listado %}
+                    <div class="usuario-card">
+                        <div class="usuario-card-head">
+                            <div class="usuario-card-foto">
+                                <a href="{{ l.get_foto_gris }}" data-fancybox="image" data-width="2048"
+                                   data-height="1365" title="{{ l.username }}">
+                                    <img src="{{ l.get_foto_gris }}" alt="">
+                                </a>
+                            </div>
+                            <div class="usuario-card-titulo">
+                                <p class="usuario-card-nombre">{{ l.datos }}</p>
+                                <div class="usuario-card-username"><i class="fa fa-tag"></i> {{ l.username }} · Cod. {{ l.id }}</div>
+                                <div class="usuario-card-badges">
+                                    <i class="{{ l.usuario_activo|safe }}"></i>
+                                    {% if not l.groups.all %}
+                                        <span class="badge bg-light text-danger border" title="Sin grupo no ve ninguna pantalla"><i class="fa fa-info-circle"></i> Sin grupos</span>
+                                    {% endif %}
+                                    {% with t=tenants|get_item:l.pk %}
+                                        {% if t %}
+                                            <a href="http://{{ t.subdominio }}.{{ DOMINIO_GENERAL }}" target="_blank" rel="noopener"
+                                               class="badge rounded-pill bg-primary text-decoration-none"
+                                               title="Entorno del asesor">
+                                                <i class="fa fa-link"></i> {{ t.subdominio }}.{{ DOMINIO_GENERAL }}
+                                            </a>
+                                        {% else %}
+                                            <span class="badge rounded-pill bg-light text-muted border">
+                                                <i class="fa fa-triangle-exclamation"></i> Sin entorno
+                                            </span>
+                                        {% endif %}
+                                    {% endwith %}
+                                </div>
+                            </div>
+                            <div class="usuario-card-menu">
+                                <div class="dropdown">
+                                    <button class="btn btn-icon" type="button" id="dropdownMenuButton-{{ l.pk }}"
+                                            data-bs-toggle="dropdown" aria-expanded="false"
+                                            style="background: none; border: none;">
+                                        <i class="fas fa-ellipsis-v"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton-{{ l.pk }}">
+                                        <li>
+                                            <a class="dropdown-item" href="?pk={{ l.pk }}&action=change&{{ dict_url_vars }}">
+                                                <i class="fas fa-edit me-2 text-primary"></i> Editar
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item" href="javascript:void(0);"
+                                               onclick="verModalPostAjax('changegroup', '{{ l.pk }}', 'fas fa-user-tag')">
+                                                <i class="fas fa-user-tag me-2 text-primary"></i> Roles
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item" href="javascript:void(0);"
+                                               onclick="verModalPostAjax('estado_cuenta', '{{ l.pk }}', 'fas fa-toggle-on')">
+                                                <i class="fas fa-toggle-on me-2 text-success"></i> Estado de la cuenta
+                                            </a>
+                                        </li>
+                                        {% with t=tenants|get_item:l.pk %}
+                                            {% if t %}
+                                                <li>
+                                                    <a class="dropdown-item" href="javascript:void(0);"
+                                                       onclick="verModalPostAjax('ver_empresa', '{{ l.pk }}', 'fas fa-building')">
+                                                        <i class="fas fa-building me-2 text-info"></i> Ver su entorno
+                                                    </a>
+                                                </li>
+                                                <li>
+                                                    <a class="dropdown-item" href="javascript:void(0);"
+                                                       onclick="accionTenant({{ l.pk }}, '{{ l.get_full_name|default:l.username|escapejs }}', 'reparar_tenant', '{{ t.subdominio|default:l.username|lower }}')">
+                                                        <i class="fas fa-screwdriver-wrench me-2 text-warning"></i> Reparar entorno
+                                                    </a>
+                                                </li>
+                                            {% else %}
+                                                <li>
+                                                    <a class="dropdown-item" href="javascript:void(0);"
+                                                       onclick="accionTenant({{ l.pk }}, '{{ l.get_full_name|default:l.username|escapejs }}', 'generar_tenant', '{{ l.username|lower }}')">
+                                                        <i class="fas fa-plus-circle me-2 text-success"></i> Generar entorno
+                                                    </a>
+                                                </li>
+                                            {% endif %}
+                                        {% endwith %}
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <a class="dropdown-item" href="javascript:void(0);"
+                                               onclick="cambiarcontrasena({{ l.pk }},'{{ l }}', '{{ dict_url_vars }}')">
+                                                <i class="fas fa-key me-2 text-warning"></i> Cambiar Contraseña
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item" href="javascript:void(0);"
+                                               onclick="verModalPostAjax('change_username','{{ l.pk }}', 'fa-user-tag')">
+                                               <i class="fa-solid fa-user-tag me-2 text-primary"></i> Cambiar Username
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        {% if l.is_active %}
+                                            <li>
+                                                <a class="dropdown-item" href="javascript:void(0);"
+                                                   onclick="eliminarajax('{{ l.pk }}', '{{ l }}', 'delete', 'Seguro que desea desactivar el acceso por completo a: {{ l }}')">
+                                                    <i class="fas fa-trash me-2 text-danger"></i> Desactivar usuario
+                                                </a>
+                                            </li>
+                                        {% else %}
+                                            <li>
+                                                <a class="dropdown-item" href="javascript:void(0);"
+                                                   onclick="activarusu({{ l.pk }}, '{{ l }}', 'activate', '{{ dict_url_vars }}')">
+                                                    <i class="fas fa-check-circle me-2 text-success"></i> Activar {{ modulo }}
+                                                </a>
+                                            </li>
+                                        {% endif %}
+                                        {% if request.user.is_superuser %}
+                                            <li>
+                                                <a class="dropdown-item" href="/seguridad/cambiar-sesion/?pk={{ l.pk }}&path=/">
+                                                    <i class="fas fa-sign-in-alt me-2 text-secondary"></i> Ver como {{ l.get_full_name }}
+                                                </a>
+                                            </li>
+                                        {% endif %}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="usuario-card-contacto">
+                            <div>{{ l.documento }}</div>
+                            {% if l.fecha_nacimiento %}
+                                <div><i class="fa fa-birthday-cake text-danger me-1"></i> {{ l.fecha_nacimiento|date:'d/M/Y'|safe }}</div>
+                            {% endif %}
+                            {% if l.telefono_formateado %}
+                                <a href="javascript:void(0)" onclick="contactarwhatsapp('{{ l.telefono_formateado }}', '{{ l.get_full_name }}')">
+                                    <i class="fa fa-phone text-success me-1"></i> {{ l.telefono_formateado }}
+                                </a>
+                            {% endif %}
+                            {% if l.email %}
+                                <a href="mailto:{{ l.email }}"><i class="fa fa-envelope text-primary me-1"></i> {{ l.email }}</a>
+                            {% endif %}
+                            {% if l.emailinst %}
+                                <a href="mailto:{{ l.emailinst }}"><i class="fa fa-envelope text-primary me-1"></i> {{ l.emailinst }}</a>
+                            {% endif %}
+                            {% if l.celular %}
+                                <a href="javascript:void(0)" onclick="contactWS('{{ l.celular }}', '{{ l.datos }}')">
+                                    <i class="fa-brands fa-whatsapp"></i> +593 {{ l.celular }}
+                                </a>
+                            {% endif %}
+                            {% if l.celularinst %}
+                                <a href="javascript:void(0)" onclick="contactWS('{{ l.celularinst }}', '{{ l.datos }}')">
+                                    <i class="fa-brands fa-whatsapp"></i> +593 {{ l.celularinst }}
+                                </a>
+                            {% endif %}
+                            {% if l.ciudad %}
+                                <div><i class="fa fa-map-marked text-info me-1"></i>
+                                    <small>{{ l.ciudad.nombre }}, {{ l.ciudad.provincia.nombre }}, {{ l.ciudad.provincia.pais.nombre }}</small>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="usuario-card-perfiles">
+                            {% for g in l.groups.all %}
+                                <span class="badge bg-primary-subtle text-primary border">{{ g.name }}</span>
+                            {% empty %}
+                                <span class="text-muted">Sin grupos asignados</span>
+                            {% endfor %}
+                        </div>
+
+                        <div class="usuario-card-footer">
+                            <div class="usuario-card-grupos">
+                                {{ l.groups_str|default:'Sin grupos' }}
+                            </div>
+                            <div>{{ l.fecha_registro|date:'d/M/Y H:i'|safe }}</div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="text-muted">No se encontraron usuarios.</div>
+                {% endfor %}
+    </div>
+    {% include "paginacion.html" %}
+
+    <!-- Modal para cambiar contraseña -->
+    <div class="modal fade" id="modalChangePassword" tabindex="-1" aria-labelledby="modalChangePasswordLabel"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form autocomplete="off" id="frmEliminar" method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" id="id_dict_url_vars" name="dict_url_vars" value="">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalChangePasswordLabel">
+                            <i class="fa fa-key me-2"></i>Nueva Contraseña
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="pk" id="pk">
+                        <input type="hidden" name="action" id="action">
+                        <label class="form-label">Nueva Clave:</label>
+                        <div class="input-group">
+                            <input type="password" name="password" class="form-control password" required>
+                            <button type="button" class="btn btn-secondary togglePassword">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="alert alert-info mt-3">
+                            <i class="fa fa-info-circle me-1"></i> Recuerde que la contraseña registrada servirá como clave
+                            actual para la plataforma.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-danger" data-bs-dismiss="modal">
+                            <i class="fa fa-window-close me-1"></i> Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fa fa-save me-1"></i> Cambiar Clave
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para activar usuario -->
+    <div class="modal fade" id="modalActivar" tabindex="-1" aria-labelledby="modalActivarLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="frmActivar" method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" id="id_dict_url_vars" name="dict_url_vars" value="">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalActivarLabel">¿Seguro desea activar este registro?</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info mb-0">
+                            <h5><i class="fa fa-info-circle me-1"></i> Atención!</h5>
+                            <p>Estas a punto de activar este registro '<b id="elimNombre"></b>'</p>
+                            <input type="hidden" name="id" id="id">
+                            <input type="hidden" name="action" id="action">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-danger" data-bs-dismiss="modal">
+                            <i class="fa fa-window-close me-1"></i> Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fa fa-save me-1"></i> Activar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+<!-- Modal para detalles -->
+    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-labelledby="modalDetalleLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <form method="post" enctype="multipart/form-data" action="{{ ruta }}" class="form">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalNombre"></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body detalleProd">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=1"></script>
+    <script>
+        // Inicializar elementos de Bootstrap 5
+        document.addEventListener('DOMContentLoaded', function() {
+            // Inicializar tooltips si existen
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+            var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl)
+            });
+
+            // Inicializar toggle de contraseña
+            $(".togglePassword").click(function (e) {
+                e.preventDefault();
+                var type = $(this).parent().parent().find(".password").attr("type");
+                if (type == "password") {
+                    $(this).find("i").removeClass("fa-eye").addClass("fa-eye-slash");
+                    $(this).parent().parent().find(".password").attr("type", "text");
+                } else if (type == "text") {
+                    $(this).find("i").removeClass("fa-eye-slash").addClass("fa-eye");
+                    $(this).parent().parent().find(".password").attr("type", "password");
+                }
+            });
+        });
+
+        // Función para mostrar modal de detalles
+        function formModal(id, text, action) {
+            pantallaespera();
+            $.ajax({
+                type: "GET",
+                url: `{{ request.path }}`,
+                data: {
+                    'action': action,
+                    'id': id,
+                },
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result === true) {
+                        $('#modalNombre').html(text);
+                        $('.detalleProd').html(data.data);
+
+                        // Usar Bootstrap 5 modal
+                        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle'));
+                        modal.show();
+                    } else {
+                        mensajeWarning(data.message);
+                    }
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning("Error de conexión.");
+                },
+                dataType: "json"
+            });
+        }
+
+        // Genera o repara el tenant del asesor. La preparacion corre en segundo
+        // plano en el servidor, asi que la respuesta vuelve enseguida.
+        function accionTenant(pk, nombre, accion, subdominio) {
+            var esGenerar = accion === 'generar_tenant';
+            var dominio = (subdominio || '') + '.{{ DOMINIO_GENERAL }}';
+            Swal.fire({
+                title: esGenerar ? '¿Generar el entorno de ' + nombre + '?'
+                                 : '¿Reparar el entorno de ' + nombre + '?',
+                html: esGenerar
+                    ? 'Su portal quedará en:<br><b>' + dominio + '</b>' +
+                      '<div class="small text-muted mt-2">Se le habilitan las aseguradoras del catálogo.</div>'
+                    : 'Se vuelven a habilitar las aseguradoras de <b>' + dominio + '</b> y se le avisa.',
+                type: 'question',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: esGenerar ? 'Sí, generar' : 'Sí, reparar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (result) {
+                if (!result.value) return;
+                pantallaespera();
+                $.ajax({
+                    type: 'POST',
+                    url: '{{ request.path }}',
+                    data: {
+                        csrfmiddlewaretoken: '{{ csrf_token }}',
+                        action: accion,
+                        id: pk
+                    },
+                    dataType: 'json'
+                }).done(function (data) {
+                    setTimeout($.unblockUI, 1);
+                    var res = Array.isArray(data) ? data[0] : data;
+                    if (res && res.error === false) {
+                        location.reload();
+                    } else {
+                        mensajeWarning((res && res.message) || 'No se pudo completar la acción.');
+                    }
+                }).fail(function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning('Error en el servidor');
+                });
+            });
+        }
+
+        // Función para activar usuario
+        function activarusu(pk, nombre, accion, dict_url_vars = "") {
+            $('#frmActivar #id').val(pk);
+            $('#frmActivar #elimNombre').html(nombre);
+            $('#frmActivar #action').val(accion);
+            $('#frmActivar #id_dict_url_vars').val(dict_url_vars);
+
+            // Usar Bootstrap 5 modal
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalActivar'));
+            modal.show();
+        }
+
+        // Función para cambiar contraseña
+        function cambiarcontrasena(pk, nombre, dict_url_vars = "") {
+            const modalChangePassword = $('#modalChangePassword');
+            modalChangePassword.find(".modal-title").html(`<i class="fa fa-key me-2"></i>Nueva Contraseña para ${nombre}`);
+            modalChangePassword.find("input[name=password]").val('');
+            modalChangePassword.find("input[name=pk]").val(pk.toString());
+            modalChangePassword.find("input[name=action]").val('change_password');
+            modalChangePassword.find('#id_dict_url_vars').val(dict_url_vars);
+
+            // Usar Bootstrap 5 modal
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalChangePassword'));
+            modal.show();
+        }
+    </script>
+{% endblock %}

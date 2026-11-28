@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/panel.css?v={{ version_css }}">
+{% endblock %}
+
+{% block content %}
+    {% if PERFIL_EXISTE %}
+
+        {% if not vista_plataforma and nombre_entorno %}
+            <h1 class="panel-entorno mb-3">{{ nombre_entorno }}</h1>
+        {% endif %}
+
+        <div class="row g-3 mb-3">
+            <div class="col-6 {% if vista_plataforma %}col-xl-3{% else %}col-xl-4{% endif %}">
+                {% if url_cotizaciones in urls_permitidas %}<a href="{{ url_cotizaciones }}" class="panel-kpi">{% else %}<div class="panel-kpi">{% endif %}
+                    <div class="rotulo">Cotizaciones del mes</div>
+                    <div class="cifra">{{ kpis.cotizaciones_mes }}</div>
+                    <div class="pie">{{ kpis.cotizaciones_hoy }} hoy</div>
+                {% if url_cotizaciones in urls_permitidas %}</a>{% else %}</div>{% endif %}
+            </div>
+            <div class="col-6 {% if vista_plataforma %}col-xl-3{% else %}col-xl-4{% endif %}">
+                {% if url_emisiones in urls_permitidas %}<a href="{{ url_emisiones }}" class="panel-kpi">{% else %}<div class="panel-kpi">{% endif %}
+                    <div class="rotulo">Emitidas del mes</div>
+                    <div class="cifra">{{ kpis.emitidas_mes }}</div>
+                    <div class="pie">
+                        {% if kpis.emisiones_error %}
+                            <span class="text-danger">{{ kpis.emisiones_error }} en error</span>
+                        {% else %}
+                            {{ kpis.emitidas_total }} en total
+                        {% endif %}
+                    </div>
+                {% if url_emisiones in urls_permitidas %}</a>{% else %}</div>{% endif %}
+            </div>
+            {% if vista_plataforma %}
+                <div class="col-6 col-xl-3">
+                    <a href="/seguridad/tenants/" class="panel-kpi">
+                        <div class="rotulo">Brókers activos</div>
+                        <div class="cifra">{{ kpis.brokers_activos }}</div>
+                        <div class="pie">cada uno con su portal</div>
+                    </a>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <a href="/ia/admin/consumo/" class="panel-kpi">
+                        <div class="rotulo">Gasto de IA del mes</div>
+                        <div class="cifra">${{ kpis.gasto_ia_mes|floatformat:2 }}</div>
+                        <div class="pie">tokens de todos los brókers</div>
+                    </a>
+                </div>
+            {% else %}
+                <div class="col-12 col-xl-4">
+                    {% if url_clientes in urls_permitidas %}<a href="{{ url_clientes }}" class="panel-kpi">{% else %}<div class="panel-kpi">{% endif %}
+                        <div class="rotulo">Clientes registrados</div>
+                        <div class="cifra">{{ kpis.clientes_total }}</div>
+                        <div class="pie">{{ kpis.clientes_mes }} nuevo{{ kpis.clientes_mes|pluralize }} este mes</div>
+                    {% if url_clientes in urls_permitidas %}</a>{% else %}</div>{% endif %}
+                </div>
+            {% endif %}
+        </div>
+
+        {% if pendientes %}
+            <div class="panel-alertas mb-4">
+                {% for p in pendientes %}
+                    <a href="{{ p.url }}" class="panel-alerta tono-{{ p.tono }}">
+                        <i class="fas fa-circle-exclamation"></i>
+                        <span>{{ p.texto }}</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="panel-buscador mb-3">
+            <span class="input-group-text border-end-0 bg-white">
+                <i class="fa fa-search text-muted"></i>
+            </span>
+            <input type="search" id="buscarModulo" class="form-control border-start-0"
+                   placeholder="Buscar un módulo por nombre..." value="{{ buscar }}"
+                   autocomplete="off">
+        </div>
+
+        <div class="mb-4" id="bloqueFavoritos">
+            <h2 class="panel-grupo-titulo">
+                <i class="fas fa-star me-2"></i>Favoritos
+            </h2>
+            {% if favoritos %}
+                <div class="row g-3">
+                    {% for modulo in favoritos %}
+                        <div class="col-6 col-md-4 col-xl-3 panel-item" data-nombre="{{ modulo.nombre|lower }}">
+                            <div class="panel-modulo h-100">
+                                <a href="{{ modulo.url }}" class="panel-acceso">
+                                    <span class="panel-acceso-ico ico-{{ modulo.pk|stringformat:"s"|slice:"-1:" }}">
+                                        <i class="{{ modulo.icono|default:'fas fa-circle-dot' }}"></i>
+                                    </span>
+                                    <span class="panel-acceso-nombre">{{ modulo.nombre }}</span>
+                                </a>
+                                <button type="button" class="panel-fijar esta-fijado" title="Quitar de favoritos"
+                                        onclick="fijarModulo({{ modulo.pk }}, this)">
+                                    <i class="fas fa-star"></i>
+                                </button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="panel-vacio">
+                    Todavía no marcaste ninguno. Tocá la <i class="fas fa-star"></i> de cualquier
+                    módulo de abajo y sube acá, listo para la próxima vez. Podés marcar hasta
+                    {{ maximo_favoritos }}.
+                </div>
+            {% endif %}
+        </div>
+
+        {% for grupo in grupos_panel %}
+            <div class="mb-4 panel-grupo">
+                <h2 class="panel-grupo-titulo">
+                    {% if grupo.icono %}<i class="{{ grupo.icono }} me-2"></i>{% endif %}{{ grupo.nombre }}
+                </h2>
+                <div class="row g-3">
+                    {% for modulo in grupo.modulos %}
+                        <div class="col-6 col-md-4 col-xl-3 panel-item" data-nombre="{{ modulo.nombre|lower }}">
+                            <div class="panel-modulo h-100">
+                                <a href="{{ modulo.url }}" class="panel-acceso">
+                                    <span class="panel-acceso-ico ico-{{ modulo.pk|stringformat:"s"|slice:"-1:" }}">
+                                        <i class="{{ modulo.icono|default:'fas fa-circle-dot' }}"></i>
+                                    </span>
+                                    <span class="panel-acceso-nombre">{{ modulo.nombre }}</span>
+                                </a>
+                                <button type="button" class="panel-fijar" title="Agregar a favoritos"
+                                        onclick="fijarModulo({{ modulo.pk }}, this)">
+                                    <i class="fas fa-star"></i>
+                                </button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% empty %}
+            {% if not favoritos %}
+                <div class="alert alert-info">Tu rol todavía no tiene módulos asignados.</div>
+            {% endif %}
+        {% endfor %}
+
+        <div id="sinResultados" class="panel-vacio d-none">
+            Ningún módulo coincide con lo que escribiste.
+        </div>
+
+    {% else %}
+        <div class="alert alert-warning">Tu usuario no tiene ningún grupo asignado: pedile a un administrador que te agregue a uno.</div>
+    {% endif %}
+{% endblock %}
+
+{% block jscript %}
+    <script>
+        function fijarModulo(pk, boton) {
+            boton.disabled = true;
+            $.post('{{ request.path }}', {
+                csrfmiddlewaretoken: '{{ csrf_token }}',
+                action: 'favorito',
+                id: pk
+            }, function (data) {
+                boton.disabled = false;
+                var r = data[0] || {};
+                if (r.error) {
+                    mensajeWarning(r.message || 'No se pudo guardar.');
+                    return;
+                }
+                location.reload();
+            }, 'json').fail(function () {
+                boton.disabled = false;
+                mensajeWarning('Error en el servidor');
+            });
+        }
+
+        function filtrarModulos() {
+            var termino = (document.getElementById('buscarModulo').value || '')
+                .trim().toLowerCase();
+            var visibles = 0;
+            document.querySelectorAll('.panel-item').forEach(function (item) {
+                var coincide = !termino || (item.dataset.nombre || '').indexOf(termino) !== -1;
+                item.classList.toggle('d-none', !coincide);
+                if (coincide) visibles++;
+            });
+            document.querySelectorAll('.panel-grupo').forEach(function (grupo) {
+                var quedan = grupo.querySelectorAll('.panel-item:not(.d-none)').length;
+                grupo.classList.toggle('d-none', quedan === 0);
+            });
+            var favoritos = document.getElementById('bloqueFavoritos');
+            if (favoritos) {
+                var quedanFav = favoritos.querySelectorAll('.panel-item:not(.d-none)').length;
+                favoritos.classList.toggle('d-none', termino !== '' && quedanFav === 0);
+            }
+            document.getElementById('sinResultados').classList.toggle('d-none', visibles !== 0);
+        }
+
+        (function () {
+            var caja = document.getElementById('buscarModulo');
+            if (!caja) return;
+            caja.addEventListener('input', filtrarModulos);
+            if (caja.value) filtrarModulos();
+            caja.focus();
+        })();
+    </script>
+{% endblock %}

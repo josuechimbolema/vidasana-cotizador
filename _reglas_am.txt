@@ -1,0 +1,109 @@
+/* ─── HERO ─────────────────────────────── */
+        .hero-am {
+            background:
+                radial-gradient(circle at 90% 20%, rgba(6,182,212,.25) 0, transparent 50%),
+                radial-gradient(circle at 10% 80%, rgba(15,76,129,.35) 0, transparent 50%),
+                linear-gradient(135deg, var(--primary) 0%, var(--primary-lt) 100%);
+            color: #fff; padding: 2.75rem 0 4.25rem;
+            position: relative; overflow: hidden;}
+.hero-am::before {
+            /* Patrón sutil de líneas para textura institucional */
+            content: ''; position: absolute; inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+            background-size: 32px 32px;
+            opacity: .6;
+            pointer-events: none;}
+.hero-am::after {
+            content: ''; position: absolute; bottom: -1px; left: 0; right: 0;
+            height: 50px; background: linear-gradient(180deg,#F8FAFC 0%,var(--primary-xlt) 100%);
+            clip-path: polygon(0 100%, 100% 100%, 100% 0);}
+.hero-am .container { position: relative; z-index: 2;}
+.hero-eyebrow {
+            display: inline-flex; align-items: center; gap: .5rem;
+            background: rgba(255,255,255,.12);
+            border: 1px solid rgba(255,255,255,.22);
+            padding: .4rem 1rem;
+            border-radius: 999px; font-size: .78rem; font-weight: 600;
+            letter-spacing: .06em; text-transform: uppercase;
+            margin-bottom: .9rem;
+            backdrop-filter: blur(10px);}
+.hero-eyebrow i { color: var(--accent-lt);}
+.hero-am h1 {
+            color: #fff;
+            font-size: clamp(1.7rem, 3.2vw, 2.6rem);
+            font-weight: 800; margin: 0 0 .5rem;
+            letter-spacing: -.02em;}
+.hero-am h1 .accent { color: var(--accent-lt);}
+.hero-am p { font-size: 1.05rem; opacity: .92; margin: 0; max-width: 620px;}
+.hero-trust-row {
+            display: flex; gap: 1.25rem; flex-wrap: wrap;
+            margin-top: 1.5rem;}
+.hero-trust-pill {
+            display: inline-flex; align-items: center; gap: .55rem;
+            background: rgba(255,255,255,.10);
+            border: 1px solid rgba(255,255,255,.18);
+            padding: .55rem .95rem;
+            border-radius: 12px;
+            font-size: .82rem; font-weight: 500;}
+.hero-trust-pill i { color: var(--accent-lt); font-size: .95rem;}
+/* ─── LAYOUT ─────────────────────────── */
+        .container-am {
+            max-width: 1300px; margin: -2.5rem auto 2rem;
+            padding: 0 1rem; position: relative; z-index: 3;}
+/* ─── CARDS ──────────────────────────── */
+        .am-card {
+            background: var(--surface);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border);
+            overflow: hidden;}
+.step-header {
+            background: linear-gradient(90deg, #fff 0%, #F8FAFC 100%);
+            padding: 1.25rem 1.75rem;
+            border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 1rem; flex-wrap: wrap;}
+.step-header h3 { font-size: 1.1rem; margin: 0; display: flex; align-items: center;}
+.step-num {
+            display: inline-block; background: var(--primary-xlt); color: var(--primary-lt);
+            width: 30px; height: 30px; border-radius: 50%;
+            text-align: center; line-height: 30px; font-weight: 800;
+            margin-right: .6rem; font-size: .9rem;}
+.step-body { padding: 1.5rem 1.75rem;}
+.form-control, .form-select {
+            border-radius: 10px !important;
+            border: 1.5px solid var(--border) !important;
+            padding: .6rem .85rem !important;
+            font-size: .9rem !important;
+            font-family: 'DM Sans', sans-serif !important;
+            color: var(--text) !important;
+            background: #fff !important;
+            transition: var(--transition) !important;
+            height: auto !important;}
+.form-control:focus, .form-select:focus {
+            border-color: var(--primary-lt) !important;
+            box-shadow: 0 0 0 3px rgba(37,99,235,.15) !important;
+            outline: none !important;}
+.form-control[readonly] { background: #F8FAFC !important;}
+/* ─── BUTTONS ────────────────────────── */
+        .btn {
+            border-radius: 11px !important; font-weight: 600 !important;
+            font-size: .9rem !important; padding: .65rem 1.3rem !important;
+            transition: var(--transition) !important;
+            display: inline-flex !important; align-items: center !important;
+            gap: .5rem !important; font-family: 'DM Sans', sans-serif !important;
+            border: 0 !important;}
+.btn-am-primary {
+            background: linear-gradient(135deg, var(--primary-lt) 0%, var(--accent-dk) 100%) !important;
+            color: #fff !important;
+            box-shadow: 0 4px 14px rgba(15, 76, 129, .25) !important;}
+.btn-am-primary:hover {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent-dk) 100%) !important;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 22px rgba(15, 76, 129, .35) !important;}
+.btn-am-outline { background: #fff !important; color: var(--primary) !important; border: 1.5px solid var(--border) !important;}
+.btn-am-outline:hover { border-color: var(--primary-lt) !important; color: var(--primary-lt) !important; box-shadow: 0 4px 14px rgba(15, 76, 129, .12) !important;}
+.btn:disabled, .btn.disabled { opacity: .5 !important; cursor: not-allowed !important; transform: none !important; box-shadow: none !important;}
+.alert-info { background: var(--primary-xlt); color: var(--primary);}

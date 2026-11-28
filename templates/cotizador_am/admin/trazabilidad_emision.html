@@ -1,0 +1,42 @@
+{% load static %}
+<div class="row mb-2">
+    <div class="col-md-6">
+        <p class="mb-1"><b>Emisión:</b> #{{ em.pk }}
+            {% if em.estado == 'CREADA' %}<span class="badge bg-success">{{ em.get_estado_display }}</span>
+            {% elif em.estado == 'ERROR' %}<span class="badge bg-danger">{{ em.get_estado_display }}</span>
+            {% else %}<span class="badge bg-secondary">{{ em.get_estado_display }}</span>{% endif %}</p>
+        <p class="mb-1"><b>Aseguradora:</b> {{ em.aseguradora }}</p>
+        <p class="mb-1"><b>Plan:</b> {{ em.plan|default:'—' }} (API id {{ em.plan_id_vidabuena|default:'—' }})</p>
+        <p class="mb-1"><b>Contratante:</b> {{ em.contratante_nombre }} · {{ em.contratante_identificacion }}</p>
+        <p class="mb-1"><b>Contacto:</b> {{ em.contratante_email }} · {{ em.contratante_telefono }}</p>
+    </div>
+    <div class="col-md-6">
+        <p class="mb-1"><b>issuance_id:</b> {{ em.issuance_id|default:'—' }}</p>
+        <p class="mb-1"><b>quote_id:</b> {{ em.quote_id|default:'—' }}</p>
+        <p class="mb-1"><b>policy_id:</b> {{ em.policy_id|default:'—' }}</p>
+        <p class="mb-1"><b>Nº Póliza:</b> <b>{{ em.policy_number|default:'—' }}</b></p>
+        <p class="mb-1"><b>status API:</b> {{ em.status_api|default:'—' }}</p>
+        <p class="mb-1"><b>Link de pago:</b> {% if em.payment_link %}<a href="{{ em.payment_link }}" target="_blank">{{ em.payment_link }}</a>{% else %}<span class="text-muted">(pendiente Vida Buena)</span>{% endif %}</p>
+    </div>
+</div>
+{% if em.con_error %}<div class="alert alert-danger py-2">{{ em.mensaje_error }}</div>{% endif %}
+
+<h6 class="mt-2 mb-1">Payload enviado</h6>
+<pre class="vb-pre">{{ em.request_payload|default:'(vacío)' }}</pre>
+
+<h6 class="mt-3 mb-1">Respuesta cruda</h6>
+<pre class="vb-pre">{{ em.respuesta_cruda|default:'(vacío)' }}</pre>
+
+<h6 class="mt-3 mb-1">Llamadas ({{ trazas|length }})</h6>
+<table class="table table-sm">
+    <thead><tr><th>Fecha</th><th>Acción</th><th class="text-center">Estado</th></tr></thead>
+    <tbody>
+    {% for t in trazas %}
+        <tr>
+            <td class="text-nowrap"><small>{{ t.fecha_registro|date:"d/m/Y" }} {{ t.fecha_registro|time:"H:i" }}</small></td>
+            <td>{{ t.accion|truncatechars:70 }}</td>
+            <td class="text-center">{% if t.con_error %}<span class="badge bg-danger">Error</span>{% else %}<span class="badge bg-success">OK</span>{% endif %}</td>
+        </tr>
+    {% empty %}<tr><td colspan="3" class="text-muted text-center">Sin llamadas.</td></tr>{% endfor %}
+    </tbody>
+</table>

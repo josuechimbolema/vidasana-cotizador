@@ -1,0 +1,32 @@
+{% load presentacion_am %}
+<header class="cat-contexto">
+    <ol class="cat-migas" aria-label="Ubicación">
+        <li><a href="?recurso=aseguradoras">Catálogo</a></li>
+        <li><a href="?recurso=planes&pk_padre={{ padre.aseguradora.pk }}">{{ padre.aseguradora.nombre }} {{ padre.aseguradora.vigencia_anio }}</a></li>
+        <li>{{ padre.nombre }}</li>
+    </ol>
+    <div class="cat-encabezado">
+        <div class="min-w-0">
+            <h2 class="cat-titulo">{{ padre.nombre }}</h2>
+            <p class="cat-sub cat-num">
+                {{ padre.monto_cobertura|dinero0 }} de suma asegurada · {{ padre.deducible_anual|deducible }} · red {{ padre.get_modalidad_display|lower }}{% if padre.nivel_referencia %} {{ padre.nivel_referencia }}{% endif %} · {{ padre.get_tipo_cobertura_display|lower }}
+            </p>
+        </div>
+        {% if hermanos|length > 1 %}
+            <form method="get" class="cat-cambiar">
+                <input type="hidden" name="recurso" value="{{ recurso }}">
+                <label class="form-label" for="cat-plan">Ver otro plan</label>
+                <select class="form-select" id="cat-plan" name="pk_padre" data-navegar>
+                    {% for h in hermanos %}
+                        <option value="{{ h.pk }}" {% if h.pk == padre.pk %}selected{% endif %}>{{ h.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        {% endif %}
+    </div>
+    <nav class="cat-pestanas" aria-label="Secciones del plan">
+        <a href="?recurso=coberturas&pk_padre={{ padre.pk }}" {% if recurso == 'coberturas' %}aria-current="page"{% endif %}><i class="fa fa-list-check" aria-hidden="true"></i>Coberturas</a>
+        <a href="?recurso=tarifas&pk_padre={{ padre.pk }}" {% if recurso == 'tarifas' %}aria-current="page"{% endif %}><i class="fa fa-table" aria-hidden="true"></i>Tarifas</a>
+        <a href="?recurso=planes&pk_padre={{ padre.aseguradora.pk }}"><i class="fa fa-shield-heart" aria-hidden="true"></i>Todos los planes</a>
+    </nav>
+</header>

@@ -1,0 +1,74 @@
+{% extends 'public/landing/baselanding.html' %}
+
+{% block content %}
+<section class="lnd-page-head">
+    <div class="lnd-wrap">
+        <p class="lnd-eyebrow">Legal</p>
+        <h1>Términos y condiciones</h1>
+        <p>Condiciones de uso del portal de cotización y emisión de {{ nombreempresa|default:confi.nombre_empresa|default:"VidaSana" }}, y tratamiento de los datos personales que se cargan en él.</p>
+    </div>
+</section>
+
+<section class="lnd-seccion">
+    <div class="lnd-wrap">
+        <div class="lnd-prose">
+            <h2>1. Objeto y alcance</h2>
+            <p>{{ nombreempresa|default:confi.nombre_empresa|default:"VidaSana" }} pone a disposición de las
+            empresas bróker un portal para cotizar planes de asistencia médica, emitir en línea y hacer
+            seguimiento de la cartera. Estos términos aplican al sitio público y al panel de administración
+            con el que operan la empresa y sus asesores.</p>
+            <p>El acceso al panel es exclusivo para usuarios habilitados: no existe registro público. Las
+            cuentas las crea el administrador de cada empresa bróker.</p>
+
+            <h2>2. Uso del servicio</h2>
+            <ul>
+                <li>Cada usuario es responsable de su cuenta y de mantener su contraseña en reserva. Las
+                credenciales son personales e intransferibles.</li>
+                <li>El usuario carga datos de terceros —titulares y su grupo familiar— únicamente con el fin
+                de cotizar y emitir, y declara contar con el consentimiento de esas personas.</li>
+                <li>La empresa bróker responde por el uso que sus asesores hagan del portal.</li>
+            </ul>
+
+            <h2>3. Cotizaciones y emisión</h2>
+            <p>Las cotizaciones se calculan con las tarifas y coberturas vigentes que cada aseguradora
+            mantiene cargadas en el sistema. Una cotización es una referencia comercial: no constituye
+            aceptación del riesgo ni obliga a la aseguradora hasta que la póliza es efectivamente emitida y
+            pagada según sus propias condiciones.</p>
+            <p>Las condiciones particulares de cobertura, carencias, preexistencias y exclusiones son las que
+            establece cada aseguradora en su contrato. Ante cualquier diferencia, prevalece el documento
+            emitido por la aseguradora.</p>
+
+            <h2>4. Disponibilidad</h2>
+            <p>El servicio se presta en línea y puede tener interrupciones por mantenimiento o por causas
+            ajenas a la plataforma, incluida la indisponibilidad de los sistemas de las aseguradoras
+            integradas. Se procura avisar con antelación las ventanas de mantenimiento programado.</p>
+
+            <h2>5. Prohibiciones</h2>
+            <ul>
+                <li>Compartir credenciales o permitir el acceso de personas no habilitadas.</li>
+                <li>Extraer masivamente información del portal por medios automatizados.</li>
+                <li>Usar los datos de los clientes para fines distintos de la cotización, emisión y gestión
+                de la póliza.</li>
+                <li>Alterar, descompilar o intentar vulnerar los controles de acceso del sistema.</li>
+            </ul>
+
+            <h2>6. Datos personales</h2>
+            <p>El tratamiento de datos personales se rige por la Ley Orgánica de Protección de Datos
+            Personales del Ecuador. La empresa bróker actúa como responsable del tratamiento de los datos de
+            sus clientes; {{ nombreempresa|default:confi.nombre_empresa|default:"VidaSana" }} actúa como
+            encargado y los trata únicamente por instrucción de aquella y para prestar el servicio.</p>
+            <p>Los datos de cada empresa bróker se guardan separados de los de las demás: un asesor solo
+            accede a la información de la empresa en la que opera. Los datos en tránsito viajan cifrados
+            (HTTPS/TLS) y las credenciales de las aseguradoras se guardan del lado del servidor, nunca en el
+            navegador.</p>
+            <p>Los titulares pueden ejercer sus derechos de acceso, rectificación, eliminación, oposición y
+            portabilidad ante la empresa bróker con la que contrataron. Las solicitudes que lleguen a la
+            plataforma se derivan a esa empresa y se atienden en los plazos que fija la ley.</p>
+
+            <h2>7. Cambios y contacto</h2>
+            <p>Estos términos pueden actualizarse; la versión vigente es siempre la publicada en esta página.
+            Para consultas escribinos desde <a href="/acercade/">Acerca de</a>.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

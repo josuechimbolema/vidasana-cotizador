@@ -1,0 +1,396 @@
+.planes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 1.25rem;
+}
+.plan-card {
+    background: #fff;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    position: relative;
+    transition: var(--transition);
+    cursor: default;
+    overflow: hidden;
+}
+.plan-card:hover {
+    border-color: var(--primary-lt);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+}
+.plan-card.selected {
+    border-color: var(--success);
+    background: #F4F8FB;
+    box-shadow: 0 8px 24px rgba(16, 185, 129, .18);
+}
+.plan-card.selected::before {
+    content: '\f00c';
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    position: absolute;
+    top: .7rem; right: .8rem;
+    width: 28px; height: 28px;
+    background: var(--success);
+    color: #fff;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: .75rem;
+}
+.plan-banner {
+    margin: -1.25rem -1.25rem .85rem;
+    height: 130px;
+    background-size: cover;
+    background-position: center;
+    background-color: #EAF2F8;
+    position: relative;
+}
+.plan-banner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, .35) 100%);
+}
+.plan-banner-empty {
+    display: grid;
+    place-items: center;
+    color: #94A3B8;
+    font-size: 2rem;
+}
+.plan-banner-logo {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    max-height: 36px;
+    max-width: 110px;
+    background: rgba(255, 255, 255, .92);
+    padding: 4px 8px;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+    z-index: 2;
+}
+
+.plan-aseguradora {
+    font-size: .875rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--text-md);
+    font-weight: 700;
+}
+.plan-nombre {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin: .2rem 0 .35rem;
+}
+
+.plan-prima {
+    margin-top: .85rem;
+    background: var(--primary-xlt);
+    border-radius: 10px;
+    padding: .65rem .85rem;
+}
+.plan-prima .lbl {
+    font-size: .875rem;
+    color: var(--primary);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+.plan-prima .val {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--primary);
+    line-height: 1;
+}
+.plan-dental {
+    margin: .85rem 0 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+.plan-dental legend {
+    float: none;
+    width: auto;
+    font-size: .875rem;
+    font-weight: 700;
+    color: var(--text-md);
+    margin: 0 0 .4rem;
+    padding: 0;
+}
+.plan-dental-row {
+    display: flex;
+    gap: .4rem;
+    flex-wrap: wrap;
+}
+.plan-dental-row label { margin: 0; cursor: pointer; flex: 1; min-width: 130px; }
+.plan-dental-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.plan-dental-row .opt {
+    display: block;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: .55rem .65rem;
+    text-align: center;
+    font-size: .9375rem;
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--text-md);
+    transition: var(--transition);
+}
+.plan-dental-row .opt small {
+    display: block;
+    font-size: .875rem;
+    font-weight: 600;
+    margin-top: .15rem;
+}
+.plan-dental-row input:checked + .opt {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}
+
+.plan-coberturas {
+    margin-top: .85rem;
+    padding-top: .65rem;
+    border-top: 1px dashed var(--border);
+}
+.plan-coberturas .titulo {
+    font-size: .875rem;
+    color: var(--text-md);
+    font-weight: 700;
+    margin-bottom: .35rem;
+}
+.plan-coberturas ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-size: .9375rem;
+    color: var(--text-md);
+    line-height: 1.45;
+}
+.plan-coberturas li {
+    padding: 2px 0;
+    display: flex;
+    align-items: start;
+    gap: .35rem;
+}
+.plan-coberturas li strong { color: var(--primary); }
+.plan-coberturas li i {
+    color: var(--success);
+    font-size: .875rem;
+    margin-top: 4px;
+}
+.plan-coberturas .ver-detalle {
+    font-size: .9375rem;
+    font-weight: 600;
+    color: var(--primary);
+    background: none;
+    border: 0;
+    padding: .35rem 0;
+    cursor: pointer;
+    margin-top: .25rem;
+    display: inline-block;
+}
+.plan-coberturas .ver-detalle:hover { text-decoration: underline; }
+
+.banner-todos {
+    background: #FEF3C7;
+    border-radius: var(--radius-lg);
+    padding: .9rem 1.1rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: flex-start;
+    gap: .7rem;
+    border: 1px solid #FCD34D;
+}
+.banner-todos > i {
+    flex: 0 0 auto;
+    margin-top: .12rem;
+    font-size: 1.05rem;
+    color: #B45309;
+}
+.banner-todos .info { color: #92400E; flex: 1 1 auto; min-width: 0; line-height: 1.45; }
+.banner-todos .info strong { color: #78350F; }
+.banner-todos .info small { margin-top: .15rem; color: #A16207; }
+
+.resumen-bar {
+    position: sticky;
+    bottom: 1rem;
+    margin-top: 1rem;
+    background: #fff;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+    border: 1px solid var(--border);
+    z-index: 10;
+}
+.resumen-acciones { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.resumen-vals { display: flex; gap: 1.5rem; }
+.resumen-vals .item .lbl {
+    font-size: .875rem;
+    color: var(--text-md);
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.resumen-vals .item .val {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--primary);
+}
+
+.cliente-bar {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: var(--shadow-sm);
+    padding: .85rem 1.25rem;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    border: 1px solid var(--border);
+}
+.cliente-bar .item { font-size: .9375rem; }
+.cliente-bar .item .lbl {
+    font-size: .875rem;
+    color: var(--text-md);
+    font-weight: 700;
+    text-transform: uppercase;
+    display: block;
+}
+.cliente-bar .item .val { font-weight: 700; color: var(--text); }
+
+.plan-card-recomendado {
+    border: 2px solid var(--primary-lt) !important;
+    box-shadow: 0 6px 18px rgba(30, 66, 99, .22) !important;
+    position: relative;
+}
+.plan-badge-recomendado {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--primary);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .875rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    box-shadow: 0 2px 6px rgba(30, 66, 99, .35);
+    z-index: 5;
+}
+.plan-badge-recomendado i { margin-right: 4px; }
+
+.plan-tipo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: .875rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: 5px 11px;
+    border-radius: 999px;
+    margin: 12px 0 4px;
+    width: fit-content;
+}
+.plan-tipo-badge i { font-size: .875rem; }
+.plan-tipo-badge.plan-tipo-economico {
+    background: var(--primary-xlt); color: var(--primary); border: 1px solid #B9D2E6;
+}
+.plan-tipo-badge.plan-tipo-equilibrado {
+    background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA;
+}
+.plan-tipo-badge.plan-tipo-alta_proteccion {
+    background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA;
+}
+.plan-tipo-badge.plan-tipo-versatil {
+    background: #EEF2FF; color: #4338CA; border: 1px solid #C7D2FE;
+}
+
+.btn-seleccionar-plan {
+    width: 100%;
+    border: none;
+    cursor: pointer;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    border-radius: 12px;
+    margin-top: 14px;
+    background: var(--primary);
+    color: #fff;
+    box-shadow: var(--shadow-sm);
+    transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: inherit;
+}
+.btn-seleccionar-plan:hover {
+    background: var(--primary-lt);
+    box-shadow: var(--shadow);
+}
+.btn-seleccionar-plan:active { transform: translateY(0); }
+
+.btn-seleccionar-plan .bsp-selected { display: none; }
+.btn-seleccionar-plan .bsp-default  { display: inline-flex; align-items: center; gap: 8px; }
+
+.plan-card.selected .btn-seleccionar-plan {
+    background: var(--success);
+    box-shadow: var(--shadow-sm);
+}
+.plan-card.selected .btn-seleccionar-plan .bsp-default  { display: none; }
+.plan-card.selected .btn-seleccionar-plan .bsp-selected { display: inline-flex; align-items: center; gap: 8px; }
+
+.grupo-miembros-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin: 0 0 1.25rem;
+}
+.grupo-miembro-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    padding: .5rem .9rem;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 999px;
+    background: #F8FAFC;
+    color: #1E293B;
+    font-size: .88rem;
+}
+.grupo-miembro-pill i {
+    color: var(--primary);
+    font-size: 1rem;
+}
+.grupo-miembro-pill .pill-info {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+}
+.grupo-miembro-pill .pill-info small {
+    font-size: .875rem;
+    color: var(--text-md);
+}
+
+.detalle-cat {
+    font-size: .9375rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin: 1.1rem 0 .4rem;
+}
+.detalle-tabla { font-size: .9375rem; }
+.detalle-tabla td { padding: .45rem .5rem; vertical-align: top; }
+.detalle-tabla td:first-child { width: 60%; color: var(--text); }
+.detalle-tabla td:last-child { font-weight: 600; color: var(--primary); }
+.detalle-tabla td.no-aplica { font-weight: 400; color: var(--text-md); }
+
+.plan-coberturas li.no-cubre i { color: var(--text-sm); }
+.plan-coberturas li.no-cubre strong { color: var(--text-md); font-weight: 600; }

@@ -1,0 +1,680 @@
+{% extends 'public/landing/baselanding.html' %}
+{% load presentacion_am %}
+
+
+{% block nav %}{% include 'cotizador_am/publico/_nav_cotizador.html' %}{% endblock %}
+{% block whatsapp_fab %}{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylecotam/vidasana.css?v=1">
+    <link rel="stylesheet" href="/static/css/public/cotizador_am.css?v=4">
+    <link rel="stylesheet" href="/static/assets/plugins/switchery/switchery.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+    <link rel="stylesheet" href="/static/cotiam/emitir_cliente.css?v=10">
+    <link rel="stylesheet" href="/static/css/public/ficha_plan_am.css?v=1">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.blockUI/2.70/jquery.blockUI.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="/static/js/public/cotizador_am.js?v=2"></script>
+    <link rel="stylesheet" href="/static/css/public/glass_am.css?v=3">
+{% endblock %}
+
+{% block content %}
+
+<section class="hero-am">
+    <div class="container">
+        <div class="hero-eyebrow"><i class="fas fa-file-signature"></i> Emisión en línea</div>
+        <div class="hero-emitir-row">
+            <div class="hero-text">
+                <h1>Emita su plan <span class="accent">al instante</span></h1>
+                <p>{% if error %}No pudimos preparar la emisión.{% else %}Complete los datos requeridos y emitimos su póliza en línea.{% endif %}</p>
+            </div>
+            {% if cp and cp.aseguradora.logo %}
+                <div class="hero-aseg"><img src="{{ cp.aseguradora.logo.url }}" alt="{{ cp.aseguradora.nombre }}"></div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<div class="container-am">
+<div class="emitir-wrap">
+
+{% if error %}
+    <div class="alerta-error">
+        <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+        <h4 style="color:#991B1B;">{{ error }}</h4>
+        <a href="javascript:history.back()" class="btn btn-am-primary mt-3"><i class="fas fa-arrow-left"></i> Volver</a>
+    </div>
+{% else %}
+
+    {% if not credenciales_listas %}
+        <div class="emitir-legend" style="background:#FEF3C7;color:#92400E;">
+            <i class="fas fa-triangle-exclamation"></i>
+            La emisión en línea no está disponible por ahora. Puede completar el formulario; si falla, su asesor terminará la emisión.
+        </div>
+    {% endif %}
+
+    <section class="am-card emitir-sec emitir-producto" aria-labelledby="emitir-producto-titulo">
+        <div class="step-body">
+            <div class="emitir-resumen">
+                {% if cp.aseguradora.logo %}
+                    <img src="{{ cp.aseguradora.logo.url }}" alt="{{ cp.aseguradora.nombre }}" class="aseg-logo">
+                {% endif %}
+                <div class="info">
+                    <div class="aseg">Plan que va a emitir</div>
+                    <h2 class="plan" id="emitir-producto-titulo">{{ cp.aseguradora.nombre }} · {{ cp.plan.nombre }}</h2>
+                </div>
+                <div class="total-grupo">
+                    {% if presentacion.total_completo %}
+                        <span class="lbl">Total mensual{% if presentacion.es_grupo %} · {{ presentacion.cantidad }} personas{% endif %}</span>
+                    {% else %}
+                        <span class="lbl">Prima mensual · {{ miembro.etiqueta|default:"Asegurado" }}</span>
+                    {% endif %}
+                    <span class="val">{{ presentacion.total_mensual|dinero }}</span>
+                </div>
+            </div>
+            {% include 'cotizador_am/publico/_ficha_plan.html' with plan=presentacion.plan plan_dental=presentacion.plan_dental %}
+            {% if presentacion.es_grupo %}
+                <div class="ficha-titulo">Prima mensual por persona</div>
+                <ul class="personas-prima">
+                    {% for a in presentacion.personas %}
+                        <li>
+                            <span class="quien">
+                                <strong>{{ a.etiqueta }}</strong>
+                                <span>{% if a.nombre_real %}{{ a.nombre_real }} · {% endif %}{{ a.edad_calculada }} años · {{ a.get_sexo_display }}</span>
+                            </span>
+                            <span class="monto">{% if a.prima_producto is not None %}{{ a.prima_producto|dinero }}{% else %}—{% endif %}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            <p class="pd-note"><i class="fas fa-lock"></i> El plan y la cobertura dental son los que eligió; no se pueden cambiar aquí.</p>
+        </div>
+    </section>
+
+    <form id="formEmitir" enctype="multipart/form-data" autocomplete="off">
+        {% csrf_token %}
+        <input type="hidden" name="id" value="{{ token }}">
+        <input type="hidden" name="cp" value="{{ cp.pk }}">
+        <input type="hidden" name="plan_id" value="{{ plan_id_api }}">
+
+        <div class="emitir-legend">
+            <i class="fas fa-circle-info"></i>
+            Todos los campos son obligatorios para emitir. Solo mostramos lo estrictamente necesario.
+        </div>
+
+        <div class="am-card emitir-sec">
+            <div class="step-header"><h3><span class="step-num">1</span> Contratante</h3></div>
+            <div class="step-body">
+                <div class="row g-3">
+                    <div class="col-6 col-md-2">
+                        <label>Tipo ID</label>
+                        <select class="form-select" name="contractor_identification_type">
+                            <option value="C">Cédula</option><option value="R">RUC</option><option value="P">Pasaporte</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label>Identificación</label>
+                        <div class="input-ced">
+                            <input class="form-control" name="contractor_identification_number" value="{{ pre_c.identificacion }}">
+                            <button type="button" class="btn btn-am-primary btn-ced" data-scope="contractor" title="Consultar cédula"><i class="fas fa-search"></i></button>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label>Nombres</label>
+                        <input class="form-control" name="contractor_name" value="{{ pre_c.nombres }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label>Apellidos</label>
+                        <input class="form-control" name="contractor_lastname" value="{{ pre_c.apellidos }}">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label>Sexo</label>
+                        <select class="form-select" name="contractor_gender">
+                            <option value="M" {% if pre_c.gender == 'M' %}selected{% endif %}>Masculino</option>
+                            <option value="F" {% if pre_c.gender == 'F' %}selected{% endif %}>Femenino</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label>Estado civil</label>
+                        <select class="form-select" name="contractor_civil_status">
+                            <option value="S" {% if pre_c.civil == 'S' %}selected{% endif %}>Soltero/a</option>
+                            <option value="M" {% if pre_c.civil == 'M' %}selected{% endif %}>Casado/a</option>
+                            <option value="D" {% if pre_c.civil == 'D' %}selected{% endif %}>Divorciado/a</option>
+                            <option value="W" {% if pre_c.civil == 'W' %}selected{% endif %}>Viudo/a</option>
+                            <option value="FU" {% if pre_c.civil == 'FU' %}selected{% endif %}>Unión libre</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label>Nacimiento</label>
+                        <input type="date" class="form-control" name="contractor_birthdate" value="{{ pre_c.birthdate }}">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label>Teléfono</label>
+                        <input class="form-control" name="contractor_phone" value="{{ pre_c.telefono }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label>Email</label>
+                        <input type="email" class="form-control" name="contractor_email" value="{{ pre_c.email }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label>Dirección</label>
+                        <input class="form-control solo-texto-api" name="contractor_address" value="{{ pre_c.direccion }}">
+                        <small class="text-muted">Solo letras, números, espacios, puntos y guiones — la aseguradora
+                            rechaza comas, <b>#</b>, <b>/</b> y otros símbolos.</small>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label>Ciudad</label>
+                        <input class="form-control solo-texto-api" name="contractor_city" value="{{ pre_c.ciudad }}">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label>Sector</label>
+                        <input class="form-control solo-texto-api" name="contractor_sector" value="{{ pre_c.sector }}">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="am-card emitir-sec">
+            <div class="step-header"><h3><span class="step-num">2</span> Persona asegurada</h3></div>
+            <div class="step-body">
+                <div class="switch-row">
+                    <input class="js-switch" type="checkbox" name="insured_same_as_contractor" id="insuredSame" {% if asegurado_es_titular %}checked{% endif %}>
+                    <label class="js-switch-label" for="insuredSame">El asegurado es el mismo contratante
+                        <small>Desactívelo solo si la persona cubierta es otra.</small>
+                    </label>
+                </div>
+                <div id="insuredFields" class="row g-3 mt-1" style="display:none;">
+                    <div class="col-6 col-md-2">
+                        <label>Tipo ID</label>
+                        <select class="form-select" name="insured_identification_type"><option value="C">Cédula</option><option value="R">RUC</option><option value="P">Pasaporte</option></select>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label>Identificación</label>
+                        <div class="input-ced">
+                            <input class="form-control" name="insured_identification_number" value="{{ pre_i.identificacion }}">
+                            <button type="button" class="btn btn-am-primary btn-ced" data-scope="insured" title="Consultar cédula"><i class="fas fa-search"></i></button>
+                        </div>
+                    </div>
+                    <div class="col-md-3"><label>Nombres</label><input class="form-control" name="insured_name" value="{{ pre_i.nombres }}"></div>
+                    <div class="col-md-3"><label>Apellidos</label><input class="form-control" name="insured_lastname" value="{{ pre_i.apellidos }}"></div>
+                    <div class="col-6 col-md-3"><label>Sexo</label>
+                        <select class="form-select" name="insured_gender">
+                            <option value="M" {% if pre_i.gender == 'M' %}selected{% endif %}>Masculino</option>
+                            <option value="F" {% if pre_i.gender == 'F' %}selected{% endif %}>Femenino</option>
+                        </select></div>
+                    <div class="col-6 col-md-3"><label>Estado civil</label>
+                        <select class="form-select" name="insured_civil_status"><option value="S">Soltero/a</option><option value="M">Casado/a</option><option value="D">Divorciado/a</option><option value="W">Viudo/a</option><option value="FU">Unión libre</option></select></div>
+                    <div class="col-6 col-md-3"><label>Nacimiento</label><input type="date" class="form-control" name="insured_birthdate" value="{{ pre_i.birthdate }}"></div>
+                </div>
+
+                <div class="pre-block">
+                    <div class="pre-head">
+                        <span><i class="fas fa-notes-medical"></i> Preexistencias declaradas <em>(opcional)</em></span>
+                        <small>Solo si el asegurado tiene enfermedades previas. Puede dejarlo vacío.</small>
+                    </div>
+                    <div id="preList">
+                        <div class="row g-2 pre-row">
+                            <div class="col-md-4"><label>Enfermedad (CIE10)</label>
+                                <select class="form-select disease-select" name="insured_pre_disease[]"></select></div>
+                            <div class="col-6 col-md-3"><label>Fecha de diagnóstico <b class="text-danger">*</b></label>
+                                <input type="date" class="form-control pre-diagnostic" name="insured_pre_diagnostic[]"></div>
+                            <div class="col-6 col-md-3"><label>Fecha de registro</label>
+                                <input type="date" class="form-control pre-register" name="insured_pre_register[]"></div>
+                            <div class="col-md-2 pre-del-col d-flex align-items-end"><button type="button" class="btn btn-secondary btn-del-pre" title="Quitar preexistencia"><i class="fas fa-times"></i></button></div>
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mt-1">
+                        Si declara una enfermedad, la <b>fecha de diagnóstico</b> es obligatoria para la aseguradora.
+                        Si no indica la fecha de registro, se envía la de diagnóstico.
+                    </small>
+                    <button type="button" class="btn btn-am-primary btn-sm mt-1" id="addPre"><i class="fas fa-plus"></i> Agregar preexistencia</button>
+                </div>
+            </div>
+        </div>
+
+        {% if dependientes %}
+        <div class="am-card emitir-sec">
+            <div class="step-header"><h3><span class="step-num">3</span> Dependientes</h3></div>
+            <div class="step-body">
+                <p class="dep-hint">Las demás personas de su cotización van en la póliza como dependientes. Revise sus datos; puede <b>agregar</b> o <b>quitar</b> personas antes de emitir.</p>
+                <div id="depList">
+                    {% for d in dependientes %}
+                    <div class="dep-row">
+                        <div class="dep-head">
+                            <span class="dep-quien"><strong>{{ d.etiqueta }}</strong>{% if d.prima_producto is not None %} · Prima mensual {{ d.prima_producto|dinero }}{% endif %}</span>
+                            <button type="button" class="btn btn-secondary btn-del-dep" title="Quitar a esta persona" aria-label="Quitar a esta persona"><i class="fas fa-times"></i></button>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6 col-md-3"><label>Tipo de identificación</label>
+                                <select class="form-select" name="dep_idtype[]"><option value="C">Cédula</option><option value="P">Pasaporte</option></select></div>
+                            <div class="col-6 col-md-4"><label>Identificación</label>
+                                <div class="input-ced"><input class="form-control" name="dep_idnum[]" value="{{ d.cedula }}"><button type="button" class="btn btn-am-primary btn-ced" data-scope="dep" title="Consultar cédula" aria-label="Consultar cédula"><i class="fas fa-search"></i></button></div></div>
+                            <div class="col-md-5"><label>Parentesco</label>
+                                <select class="form-select" name="dep_relationship[]">
+                                    <option value="SP" {% if d.relationship_api == 'SP' %}selected{% endif %}>Cónyuge</option>
+                                    <option value="S" {% if d.relationship_api == 'S' %}selected{% endif %}>Hijo/a</option>
+                                    <option value="F" {% if d.relationship_api == 'F' %}selected{% endif %}>Padre/Madre</option>
+                                    <option value="T" {% if d.relationship_api == 'T' %}selected{% endif %}>Otro</option>
+                                </select></div>
+                            <div class="col-md-6"><label>Nombres</label><input class="form-control" name="dep_name[]" value="{{ d.nombres }}"></div>
+                            <div class="col-md-6"><label>Apellidos</label><input class="form-control" name="dep_lastname[]" value="{{ d.apellidos }}"></div>
+                            <div class="col-6 col-md-4"><label>Sexo</label>
+                                <select class="form-select" name="dep_gender[]"><option value="M" {% if d.sexo == 'M' %}selected{% endif %}>Masculino</option><option value="F" {% if d.sexo == 'F' %}selected{% endif %}>Femenino</option></select></div>
+                            <div class="col-6 col-md-4"><label>Estado civil</label>
+                                <select class="form-select" name="dep_civil[]"><option value="S">Soltero/a</option><option value="M">Casado/a</option><option value="D">Divorciado/a</option><option value="W">Viudo/a</option><option value="FU">Unión libre</option></select></div>
+                            <div class="col-md-4"><label>Fecha de nacimiento</label><input type="date" class="form-control" name="dep_birthdate[]" value="{{ d.fecha_nacimiento|date:'Y-m-d' }}"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="btn btn-am-primary btn-sm mt-2" id="addDep"><i class="fas fa-plus"></i> Agregar dependiente</button>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="am-card emitir-sec">
+            <div class="step-header"><h3><span class="step-num">{% if dependientes %}4{% else %}3{% endif %}</span> Forma de pago</h3></div>
+            <div class="step-body">
+                <input type="hidden" name="plan_dental_plan" value="{{ dental_code }}">
+                <input type="hidden" name="payment_identification_type" value="C">
+                <input type="hidden" name="payment_identification_number" value="{{ pre_c.identificacion }}">
+                <input type="hidden" name="payment_name" value="{{ pre_c.nombres }}">
+                <input type="hidden" name="payment_lastname" value="{{ pre_c.apellidos }}">
+                <input type="hidden" name="payment_email" value="{{ pre_c.email }}">
+                <input type="hidden" name="payment_phone" value="{{ pre_c.telefono }}">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="payType">Forma de pago</label>
+                        <select class="form-select" name="payment_type" id="payType">
+                            <option value="CREDIT_CARD" selected>Tarjeta de crédito</option>
+                        </select>
+                        <small class="pd-note">El pago lo hace el contratante.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="am-card emitir-sec">
+            <div class="step-header"><h3><span class="step-num">{% if dependientes %}5{% else %}4{% endif %}</span> Datos de reembolso</h3></div>
+            <div class="step-body">
+                <div class="switch-row">
+                    <input class="js-switch" type="checkbox" name="refund_same_as_contractor" id="refundSame" checked>
+                    <label class="js-switch-label" for="refundSame">El titular del reembolso es el contratante
+                        <small>Copiamos identificación, nombres, apellidos, email y teléfono del contratante.</small>
+                    </label>
+                </div>
+                <div id="refundFields" class="row g-3 mt-1" style="display:none;">
+                    <div class="col-6 col-md-2"><label>Tipo ID</label>
+                        <select class="form-select" name="refund_identification_type"><option value="C">Cédula</option><option value="R">RUC</option><option value="P">Pasaporte</option></select></div>
+                    <div class="col-6 col-md-4"><label>Identificación</label><input class="form-control" name="refund_identification_number" value="{{ pre_c.identificacion }}"></div>
+                    <div class="col-md-3"><label>Nombres</label><input class="form-control" name="refund_name" value="{{ pre_c.nombres }}"></div>
+                    <div class="col-md-3"><label>Apellidos</label><input class="form-control" name="refund_lastname" value="{{ pre_c.apellidos }}"></div>
+                    <div class="col-md-6"><label>Email</label><input type="email" class="form-control" name="refund_email" value="{{ pre_c.email }}"></div>
+                    <div class="col-md-6"><label>Teléfono</label><input class="form-control" name="refund_phone" value="{{ pre_c.telefono }}"></div>
+                </div>
+                <div class="row g-3 mt-1">
+                    <div class="col-md-5"><label>Entidad financiera</label>
+                        <select class="form-select" name="refund_bank_financial" id="refundBank" style="width:100%"></select></div>
+                    <div class="col-6 col-md-4"><label>Nº de cuenta</label>
+                        <input class="form-control" name="refund_account_card"></div>
+                    <div class="col-6 col-md-3"><label>Tipo de cuenta</label>
+                        <select class="form-select" name="refund_account_type"><option value="SAVINGS_ACCOUNT">Ahorros</option><option value="CURRENT_ACCOUNT">Corriente</option></select></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="am-card emitir-sec">
+            <div class="step-header"><h3><span class="step-num">{% if dependientes %}6{% else %}5{% endif %}</span> Aceptaciones</h3></div>
+            <div class="step-body">
+                <div class="pv-nota" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+                    <div>
+                        <i class="fas fa-file-contract"></i>
+                        <b>Antes de aceptar, lea su contrato:</b> coberturas, carencias, vigencia y cuándo puede cambiar de plan.
+                    </div>
+                    <a href="/cotizar/contrato/?id={{ token|urlencode }}&cp={{ cp.pk }}" target="_blank" rel="noopener" class="btn btn-am-primary">
+                        <i class="fas fa-file-pdf"></i> Leer mi contrato
+                    </a>
+                </div>
+                <div class="accept-box">
+                    <div class="switch-row">
+                        <input class="js-switch" type="checkbox" name="accept_terms" id="acceptTerms">
+                        <label class="js-switch-label" for="acceptTerms">He leído mi contrato y acepto los términos y condiciones</label>
+                    </div>
+                    <div class="switch-row">
+                        <input class="js-switch" type="checkbox" name="accept_lack" id="acceptLack">
+                        <label class="js-switch-label" for="acceptLack">Acepto los períodos de carencia</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="emitir-bar">
+            <span class="total-mini">{% if presentacion.total_completo %}Total mensual{% if presentacion.es_grupo %} · {{ presentacion.cantidad }} personas{% endif %}{% else %}Prima mensual{% endif %}: <b>{{ presentacion.total_mensual|dinero }}</b></span>
+            <a href="javascript:history.back()" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver</a>
+            <button type="submit" class="btn btn-am-success btn-lg" id="btnEmitir"><i class="fas fa-paper-plane"></i> Emitir con {{ cp.aseguradora.nombre }}</button>
+        </div>
+    </form>
+
+{% endif %}
+</div>
+</div>
+
+{% if ia_am_activa %}
+    {% include 'ia/_widget_chat_am.html' %}
+{% endif %}
+{% endblock %}
+
+{% block jscript %}
+{% if not error %}
+<script src="/static/assets/plugins/switchery/switchery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+(function () {
+    'use strict';
+    var RUTA = '{{ ruta }}';
+    var COLOR = ($('body').css('--primary') || '').trim() ||
+                getComputedStyle(document.body).getPropertyValue('--primary').trim() || '#10B981';
+
+    // ── Switchery en todos los checkbox ──
+    document.querySelectorAll('.js-switch').forEach(function (el) {
+        new Switchery(el, {size: 'small', color: COLOR, secondaryColor: '#CBD5E1'});
+    });
+
+    // ── Colapsables ──
+    $('#insuredSame').on('change', function () { $('#insuredFields').toggle(!this.checked); });
+    $('#refundSame').on('change', function () { $('#refundFields').toggle(!this.checked); if (this.checked) syncRefund(); });
+    // Estado inicial (Switchery no dispara change al crearse)
+    $('#insuredFields').toggle(!$('#insuredSame').is(':checked'));
+    $('#refundFields').toggle(!$('#refundSame').is(':checked'));
+
+    function syncRefund() {
+        $('input[name=refund_identification_number]').val($('input[name=contractor_identification_number]').val());
+        $('input[name=refund_name]').val($('input[name=contractor_name]').val());
+        $('input[name=refund_lastname]').val($('input[name=contractor_lastname]').val());
+        $('input[name=refund_email]').val($('input[name=contractor_email]').val());
+        $('input[name=refund_phone]').val($('input[name=contractor_phone]').val());
+    }
+    // El pagador = contratante: se copian sus datos a los campos ocultos payment_*.
+    function syncPayment() {
+        $('input[name=payment_identification_type]').val($('select[name=contractor_identification_type]').val() || 'C');
+        $('input[name=payment_identification_number]').val($('input[name=contractor_identification_number]').val());
+        $('input[name=payment_name]').val($('input[name=contractor_name]').val());
+        $('input[name=payment_lastname]').val($('input[name=contractor_lastname]').val());
+        $('input[name=payment_email]').val($('input[name=contractor_email]').val());
+        $('input[name=payment_phone]').val($('input[name=contractor_phone]').val());
+    }
+
+    // Validación: devuelve la lista de campos obligatorios vacíos (y los marca).
+    function validarEmision() {
+        var faltan = [];
+        $('.form-control, .form-select').removeClass('is-invalid');
+        function req($el, label) {
+            if (!$el.length) return;
+            if (!$.trim($el.val() || '')) { $el.addClass('is-invalid'); faltan.push(label); }
+        }
+        req($('[name=contractor_identification_number]'), 'Identificación del contratante');
+        req($('[name=contractor_name]'), 'Nombres del contratante');
+        req($('[name=contractor_lastname]'), 'Apellidos del contratante');
+        req($('[name=contractor_birthdate]'), 'Fecha de nacimiento del contratante');
+        req($('[name=contractor_email]'), 'Email del contratante');
+        req($('[name=contractor_phone]'), 'Teléfono del contratante');
+        req($('[name=contractor_address]'), 'Dirección');
+        req($('[name=contractor_city]'), 'Ciudad');
+        req($('[name=contractor_sector]'), 'Sector');
+        if (!$('#insuredSame').is(':checked')) {
+            req($('[name=insured_identification_number]'), 'Identificación del asegurado');
+            req($('[name=insured_name]'), 'Nombres del asegurado');
+            req($('[name=insured_lastname]'), 'Apellidos del asegurado');
+            req($('[name=insured_birthdate]'), 'Fecha de nacimiento del asegurado');
+        }
+        // Preexistencias: si se declara una enfermedad, la fecha de diagnóstico
+        // es obligatoria para la API (insured.preexistences.N.diagnostic_date).
+        $('#preList .pre-row').each(function (i) {
+            var $r = $(this);
+            if (!$.trim($r.find('.disease-select').val() || '')) return;
+            req($r.find('.pre-diagnostic'), 'Preexistencia ' + (i + 1) + ': fecha de diagnóstico');
+        });
+        req($('[name=refund_bank_financial]'), 'Entidad financiera (reembolso)');
+        req($('[name=refund_account_card]'), 'Nº de cuenta (reembolso)');
+        if (!$('#refundSame').is(':checked')) {
+            req($('[name=refund_identification_number]'), 'Identificación (reembolso)');
+            req($('[name=refund_name]'), 'Nombres (reembolso)');
+            req($('[name=refund_lastname]'), 'Apellidos (reembolso)');
+            req($('[name=refund_email]'), 'Email (reembolso)');
+            req($('[name=refund_phone]'), 'Teléfono (reembolso)');
+        }
+        $('#depList .dep-row').each(function (i) {
+            var $r = $(this), n = i + 1;
+            req($r.find('[name="dep_idnum[]"]'), 'Dependiente ' + n + ': identificación');
+            req($r.find('[name="dep_name[]"]'), 'Dependiente ' + n + ': nombres');
+            req($r.find('[name="dep_lastname[]"]'), 'Dependiente ' + n + ': apellidos');
+            req($r.find('[name="dep_birthdate[]"]'), 'Dependiente ' + n + ': nacimiento');
+        });
+        if (!$.trim($('input[name=plan_id]').val() || '')) {
+            faltan.push('El plan no está mapeado con la aseguradora');
+        }
+        return faltan;
+    }
+
+    // ── Select2: entidad financiera (reembolso + pago) — proxy ?action=banks ──
+    function initBanks($el) {
+        $el.select2({
+            width: '100%', placeholder: 'Buscar entidad financiera…', allowClear: true,
+            ajax: {
+                url: RUTA, dataType: 'json', delay: 300,
+                data: function (params) { return {action: 'banks', q: params.term || ''}; },
+                processResults: function (data) { return {results: data.results}; }
+            }
+        });
+    }
+    initBanks($('#refundBank'));
+
+    // ── Dirección / ciudad / sector: la API solo acepta letras, números,
+    // espacios, puntos y guiones. Los demás símbolos (comas, #, /, º) se
+    // reemplazan por espacio mientras se escribe, para no chocar con el 422.
+    function limpiarTextoApi(valor) {
+        return (valor || '')
+            .replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .\-]+/g, ' ')
+            .replace(/\s{2,}/g, ' ');
+    }
+    $(document).on('input blur', '.solo-texto-api', function () {
+        var limpio = limpiarTextoApi(this.value);
+        if (limpio === this.value) return;
+        var pos = this.selectionStart;
+        this.value = limpio;
+        try { this.setSelectionRange(pos, pos); } catch (e) { /* input sin cursor */ }
+    });
+    $('.solo-texto-api').each(function () { this.value = limpiarTextoApi(this.value); });
+
+    // ── Preexistencias (opcional): Select2 CIE10 + agregar/quitar filas ──
+    function initDisease($el) {
+        $el.select2({
+            width: '100%', placeholder: 'Buscar enfermedad (CIE10)…', allowClear: true,
+            ajax: {
+                url: RUTA, dataType: 'json', delay: 300,
+                data: function (params) { return {action: 'disease', q: params.term || ''}; },
+                processResults: function (data) { return {results: data.results}; }
+            }
+        });
+    }
+    initDisease($('.disease-select'));
+    var PRE_TPL =
+        '<div class="row g-2 pre-row">' +
+        '<div class="col-md-4"><label>Enfermedad (CIE10)</label>' +
+        '<select class="form-select disease-select" name="insured_pre_disease[]"></select></div>' +
+        '<div class="col-6 col-md-3"><label>Fecha de diagnóstico <b class="text-danger">*</b></label>' +
+        '<input type="date" class="form-control pre-diagnostic" name="insured_pre_diagnostic[]"></div>' +
+        '<div class="col-6 col-md-3"><label>Fecha de registro</label>' +
+        '<input type="date" class="form-control pre-register" name="insured_pre_register[]"></div>' +
+        '<div class="col-md-2 pre-del-col d-flex align-items-end">' +
+        '<button type="button" class="btn btn-secondary btn-del-pre" title="Quitar preexistencia">' +
+        '<i class="fas fa-times"></i></button></div>' +
+        '</div>';
+    $('#addPre').on('click', function () {
+        var $row = $(PRE_TPL);
+        $('#preList').append($row);
+        initDisease($row.find('.disease-select'));
+    });
+    $(document).on('click', '.btn-del-pre', function () {
+        if ($('#preList .pre-row').length > 1) { $(this).closest('.pre-row').remove(); }
+        else {
+            var $r = $(this).closest('.pre-row');
+            $r.find('input').val('');
+            $r.find('select').val(null).trigger('change');
+        }
+    });
+
+    // ── Dependientes: agregar / quitar filas ──
+    var DEP_TPL =
+        '<div class="dep-row">' +
+        '<div class="dep-head"><span class="dep-quien"><strong>Dependiente nuevo</strong></span>' +
+        '<button type="button" class="btn btn-secondary btn-del-dep" title="Quitar a esta persona" aria-label="Quitar a esta persona"><i class="fas fa-times"></i></button></div>' +
+        '<div class="row g-2">' +
+        '<div class="col-6 col-md-3"><label>Tipo de identificación</label><select class="form-select" name="dep_idtype[]"><option value="C">Cédula</option><option value="P">Pasaporte</option></select></div>' +
+        '<div class="col-6 col-md-4"><label>Identificación</label><div class="input-ced"><input class="form-control" name="dep_idnum[]"><button type="button" class="btn btn-am-primary btn-ced" data-scope="dep" title="Consultar cédula" aria-label="Consultar cédula"><i class="fas fa-search"></i></button></div></div>' +
+        '<div class="col-md-5"><label>Parentesco</label><select class="form-select" name="dep_relationship[]"><option value="SP">Cónyuge</option><option value="S">Hijo/a</option><option value="F">Padre/Madre</option><option value="T">Otro</option></select></div>' +
+        '<div class="col-md-6"><label>Nombres</label><input class="form-control" name="dep_name[]"></div>' +
+        '<div class="col-md-6"><label>Apellidos</label><input class="form-control" name="dep_lastname[]"></div>' +
+        '<div class="col-6 col-md-4"><label>Sexo</label><select class="form-select" name="dep_gender[]"><option value="M">Masculino</option><option value="F">Femenino</option></select></div>' +
+        '<div class="col-6 col-md-4"><label>Estado civil</label><select class="form-select" name="dep_civil[]"><option value="S">Soltero/a</option><option value="M">Casado/a</option><option value="D">Divorciado/a</option><option value="W">Viudo/a</option><option value="FU">Unión libre</option></select></div>' +
+        '<div class="col-md-4"><label>Fecha de nacimiento</label><input type="date" class="form-control" name="dep_birthdate[]"></div>' +
+        '</div></div>';
+    $('#addDep').on('click', function () { $('#depList').append(DEP_TPL); });
+    $(document).on('click', '.btn-del-dep', function () { $(this).closest('.dep-row').remove(); });
+
+    // ── Consultar cédula (registro civil) → autollena ──
+    $(document).on('click', '.btn-ced', function () {
+        var $btn = $(this), scope = $btn.data('scope');
+        var $ced, $name, $last, $gen, $birth, $civ;
+        if (scope === 'dep') {
+            var $row = $btn.closest('.dep-row');
+            $ced = $row.find('[name="dep_idnum[]"]'); $name = $row.find('[name="dep_name[]"]');
+            $last = $row.find('[name="dep_lastname[]"]'); $gen = $row.find('[name="dep_gender[]"]');
+            $birth = $row.find('[name="dep_birthdate[]"]'); $civ = $row.find('[name="dep_civil[]"]');
+        } else {
+            $ced = $('[name="' + scope + '_identification_number"]');
+            $name = $('[name="' + scope + '_name"]'); $last = $('[name="' + scope + '_lastname"]');
+            $gen = $('[name="' + scope + '_gender"]'); $birth = $('[name="' + scope + '_birthdate"]');
+            $civ = $('[name="' + scope + '_civil_status"]');
+        }
+        var ced = $.trim($ced.val());
+        if (!/^\d{10}$|^\d{13}$/.test(ced)) { swalWarning('Ingrese una cédula (10 dígitos) o un RUC (13 dígitos) válido.'); return; }
+        var html = $btn.html();
+        $.ajax({
+            type: 'GET', url: RUTA, data: {action: 'consulta_cedula', cedula: ced}, dataType: 'json',
+            beforeSend: function () { $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>'); },
+            success: function (d) {
+                if (d.ok) {
+                    if (d.name) $name.val(d.name);
+                    if (d.lastname) $last.val(d.lastname);
+                    if (d.gender) $gen.val(d.gender);
+                    if (d.birthdate) $birth.val(d.birthdate);
+                    if (d.civil && $civ.length) $civ.val(d.civil).trigger('change');
+                    swalToast('success', 'Datos encontrados');
+                } else { swalInfo(d.error || 'Sin resultados'); }
+            },
+            error: function () { swalError('Error de conexión'); },
+            complete: function () { $btn.prop('disabled', false).html(html); }
+        });
+    });
+
+    // ── Envío ──
+    $('#formEmitir').on('submit', function (e) {
+        e.preventDefault();
+        // El pagador y (si aplica) el reembolso se copian del contratante ANTES de validar.
+        if ($('#refundSame').is(':checked')) syncRefund();
+        syncPayment();
+
+        if (!$('#acceptTerms').is(':checked') || !$('#acceptLack').is(':checked')) {
+            swalWarning('Aceptaciones requeridas', 'Debe aceptar los términos y los períodos de carencia para emitir.');
+            return;
+        }
+        var faltan = validarEmision();
+        if (faltan.length) {
+            var lista = faltan.slice(0, 10).map(function (x) { return '• ' + x; }).join('<br>');
+            if (faltan.length > 10) lista += '<br>… y ' + (faltan.length - 10) + ' más';
+            swalWarning('Faltan campos por completar', lista);
+            var $first = $('.is-invalid').first();
+            if ($first.length) $first[0].scrollIntoView({behavior: 'smooth', block: 'center'});
+            return;
+        }
+
+        var $btn = $('#btnEmitir'), htmlBtn = $btn.html();
+        var fd = new FormData(this);
+        // DEBUG: mostrar en consola exactamente lo que se envía a la aseguradora.
+        var _dbg = {};
+        fd.forEach(function (v, k) {
+            if (v instanceof File) v = '[archivo] ' + v.name;
+            if (_dbg[k] === undefined) _dbg[k] = v;
+            else if (Array.isArray(_dbg[k])) _dbg[k].push(v);
+            else _dbg[k] = [_dbg[k], v];
+        });
+        console.log('[Emisión Vida Buena] Enviando payload →', _dbg);
+
+        bloquearConFrases('Emitiendo su póliza…',
+            ['Validando sus datos…', 'Conectando con la aseguradora…', 'Generando su póliza…'], 2200);
+        $.ajax({
+            type: 'POST', url: RUTA, data: fd, processData: false, contentType: false, dataType: 'json',
+            beforeSend: function () { $btn.prop('disabled', true); },
+            success: function (d) {
+                desbloquear();
+                console.log('[Emisión Vida Buena] Respuesta →', d);
+                if (d.ok) {
+                    Swal.fire({
+                        icon: 'success', title: '¡Póliza emitida!',
+                        html: 'Nº de póliza: <b>' + (d.policy_number || '—') + '</b>',
+                        confirmButtonColor: '#10B981', confirmButtonText: 'Ver detalle',
+                    }).then(function () { location.reload(); });
+                } else {
+                    swalError('No se pudo emitir', '<div class="err-api">' + textoAHtml(d.mensaje || d.error || 'Intente nuevamente.') + '</div>');
+                }
+            },
+            error: function (x) {
+                desbloquear();
+                console.log('[Emisión Vida Buena] Error →', x.responseJSON || x.responseText);
+                var m = 'Error de conexión'; try { m = x.responseJSON.error || x.responseJSON.mensaje || m; } catch (e2) {}
+                swalError('Error', '<div class="err-api">' + textoAHtml(m) + '</div>');
+            },
+            complete: function () { $btn.prop('disabled', false).html(htmlBtn); }
+        });
+    });
+})();
+</script>
+<script>
+/* Solo un cónyuge por grupo familiar (cotizar y emitir) */
+(function () {
+    function regla(selector, valorConyuge, valorAlterno) {
+        function alterno(sel) {
+            if (sel.querySelector('option[value="' + valorAlterno + '"]')) return valorAlterno;
+            var otra = Array.prototype.find.call(sel.options, function (o) { return o.value !== valorConyuge; });
+            return otra ? otra.value : '';
+        }
+        function aplicar() {
+            var selects = Array.prototype.slice.call(document.querySelectorAll(selector));
+            if (!selects.length) return;
+            var dueno = selects.find(function (s) { return s.value === valorConyuge; }) || null;
+            selects.forEach(function (s) {
+                if (s !== dueno && s.value === valorConyuge) s.value = alterno(s);
+                var opt = s.querySelector('option[value="' + valorConyuge + '"]');
+                if (!opt) return;
+                var bloquear = !!dueno && s !== dueno;
+                opt.disabled = bloquear;
+                var texto = bloquear ? 'Cónyuge (ya registrado)' : 'Cónyuge';
+                if (opt.textContent !== texto) opt.textContent = texto;
+            });
+        }
+        document.addEventListener('change', function (e) {
+            if (e.target.matches && e.target.matches(selector)) aplicar();
+        });
+        new MutationObserver(aplicar).observe(document.body, { childList: true, subtree: true });
+        aplicar();
+    }
+    regla('.dep-parentesco', 'CONYUGE', 'HIJO');                 // cotizar.html
+    regla('select[name="dep_relationship[]"]', 'SP', 'S');      // emitir_cliente.html
+})();
+</script>
+{% endif %}
+{% endblock %}

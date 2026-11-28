@@ -1,0 +1,71 @@
+/credenciales.json
+/.idea
+/.idea/**
+/private_key_enc.pem
+/public_key_enc.pem
+/api_google_key.json
+/media/
+/media/**
+!/media/foto_defaultd.png
+!/media/loadmail.gif
+!/media/no-image.webp
+/.vscode
+/.vscode/**
+/vapid.json
+/constantes_vapid.json
+/__pychache__/
+/__pychache__/**
+**/__pycache__/**
+#eliminar archivos de github pero conservar en local
+#git rm --cached archivo.ext
+#git rm --cached -r carpeta
+venv
+.venv/
+.venv/**
+/docs/
+/logs/
+/logs/**
+/backups/
+/backups/**
+/staticfiles/
+/seed_data/
+/seed_data/**
+
+#Obsidian (config local del vault .ai/docs)
+.obsidian/
+.ai/docs/.obsidian/
+
+# Backups de credenciales (contienen secretos ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â nunca versionar)
+credenciales.json.bak*
+
+# Archivos temporales de trabajo
+/_*.py
+/scratchpad/
+
+# Project exclude paths
+/static/assets/plugins/flot/dist/
+/static/landing/assets/vendor/@lottiefiles/lottie-player/dist/
+/static/landing/assets/vendor/aos/dist/
+/static/landing/assets/vendor/bootstrap/dist/
+/static/landing/assets/vendor/chartist/dist/
+/static/landing/assets/vendor/cleave.js/dist/
+/static/landing/assets/vendor/flatpickr/dist/
+/static/landing/assets/vendor/img-comparison-slider/dist/
+/static/landing/assets/vendor/jarallax/dist/
+/static/landing/assets/vendor/leaflet/dist/
+/static/landing/assets/vendor/nouislider/dist/
+/static/landing/assets/vendor/parallaxjs/dist/
+/static/landing/assets/vendor/shufflejs/dist/
+/static/landing/assets/vendor/simplebar/dist/
+/static/landing/assets/vendor/smooth-scroll/dist/
+/static/landing/assets/vendor/timezz/dist/
+# Tests: viven fuera del repo por decision del proyecto.
+/tests/
+/tests/**
+
+# Secretos adicionales (Docker y respaldos)
+.env
+.env.*
+credenciales*.json
+credenciales*.txt
+*.dump

@@ -1,0 +1,132 @@
+{% extends 'public/landing/baselanding.html' %}
+{% load presentacion_am %}
+
+{% block nav %}{% include 'cotizador_am/publico/_nav_cotizador.html' %}{% endblock %}
+{% block whatsapp_fab %}{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylecotam/vidasana.css?v=1">
+    <link rel="stylesheet" href="/static/css/public/cotizador_am.css?v=4">
+    <link rel="stylesheet" href="/static/cotiam/emitir_cliente.css?v=10">
+    <link rel="stylesheet" href="/static/css/public/glass_am.css?v=3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .mc-wrap { max-width: 640px; margin: 0 auto; }
+        .mc-campo { width:100%; font-size:22px; padding:14px 16px; border:2px solid #d6dee8; border-radius:12px;
+                    letter-spacing:.08em; text-align:center; }
+        .mc-campo:focus { outline:none; border-color:#e8912d; }
+        .mc-label { display:block; font-size:17px; font-weight:600; margin-bottom:10px; color:#1d3557; }
+        .mc-ayuda { font-size:15px; color:#4a5b70; line-height:1.55; margin:10px 0 0; }
+        .mc-btn { width:100%; margin-top:18px; padding:15px; font-size:17px; font-weight:700; border:0;
+                  border-radius:30px; background:#e8912d; color:#fff; cursor:pointer; }
+        .mc-btn.sec { background:#eef2f7; color:#1d3557; font-weight:600; }
+        .mc-ok { background:#e6f7ee; color:#137a43; border-radius:12px; padding:12px 14px; font-size:15px; }
+        .mc-err { background:#fdecec; color:#b42318; border-radius:12px; padding:12px 14px; font-size:15px; }
+        .mc-fila { border:1px solid #e3e9f1; border-radius:14px; padding:16px; margin-bottom:12px; background:#fff; }
+        .mc-fila .top { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+        .mc-fila .plan { font-size:18px; font-weight:700; color:#1d3557; }
+        .mc-fila .meta { font-size:14px; color:#6b7c93; }
+        .mc-fila .total { font-size:20px; font-weight:700; color:#1d3557; text-align:right; }
+        .mc-badge { display:inline-block; font-size:13px; font-weight:700; padding:4px 10px; border-radius:20px; }
+        .b-pagada { background:#e6f7ee; color:#137a43; } .b-pagar { background:#fff4d6; color:#8a6100; }
+        .b-cot { background:#eef4fb; color:#1e5a8c; }
+        .mc-acciones { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+        .mc-acciones a { flex:1 1 180px; text-align:center; padding:12px; border-radius:24px; font-weight:600;
+                         text-decoration:none; font-size:15px; }
+        .a-ver { background:#1d3557; color:#fff; } .a-pagar { background:#e8912d; color:#fff; }
+    </style>
+{% endblock %}
+
+{% block content %}
+<section class="hero-am">
+    <div class="container">
+        <div class="hero-eyebrow"><i class="fas fa-magnifying-glass"></i> ¿Perdió su cotización?</div>
+        <h1>Encuentre sus <span class="accent">cotizaciones</span></h1>
+        <p>Con su cédula y un código que le enviamos a su correo, puede ver sus cotizaciones y pólizas.</p>
+    </div>
+</section>
+
+<div class="container-am">
+<div class="emitir-wrap mc-wrap">
+
+{% if paso == 'listado' %}
+
+    <div class="am-card emitir-sec"><div class="step-body">
+        <div class="mc-ok"><i class="fas fa-circle-check"></i> Identidad verificada. Estas son sus cotizaciones.</div>
+    </div></div>
+
+    {% for f in filas %}
+        <div class="mc-fila">
+            <div class="top">
+                <div>
+                    <div class="plan">{% if f.plan %}{{ f.aseguradora.nombre }} · {{ f.plan.nombre }}{% else %}Planes distintos por persona{% endif %}</div>
+                    <div class="meta">Cotización {{ f.cotizacion.numero_cotizacion }} · {{ f.cotizacion.fecha_registro|date:"d/m/Y" }}</div>
+                    <div style="margin-top:6px">
+                        {% if f.pagada %}<span class="mc-badge b-pagada"><i class="fas fa-shield-heart"></i> Póliza activa · Nº {{ f.emision.policy_number }}</span>
+                        {% elif f.emision %}<span class="mc-badge b-pagar"><i class="fas fa-credit-card"></i> Emitida · falta el pago</span>
+                        {% else %}<span class="mc-badge b-cot"><i class="fas fa-file-lines"></i> Cotización</span>{% endif %}
+                    </div>
+                </div>
+                {% if f.total %}<div class="total">{{ f.total|dinero }}<div class="meta">al mes</div></div>{% endif %}
+            </div>
+            <div class="mc-acciones">
+                {% if f.enlace %}<a class="a-ver" href="{{ f.enlace }}"><i class="fas fa-eye"></i> Ver mi cotización</a>{% endif %}
+                {% if f.por_pagar %}<a class="a-pagar" href="{{ f.emision.payment_link }}" target="_blank" rel="noopener"><i class="fas fa-credit-card"></i> Pagar mi plan</a>{% endif %}
+            </div>
+        </div>
+    {% empty %}
+        <div class="am-card emitir-sec"><div class="step-body">
+            <p class="mc-ayuda" style="margin:0">No encontramos cotizaciones con esta cédula en este portal.</p>
+            <a href="/cotizar/" class="mc-btn" style="display:block;text-align:center;text-decoration:none">Hacer una cotización</a>
+        </div></div>
+    {% endfor %}
+
+    <p class="mc-ayuda" style="text-align:center"><i class="fas fa-robot"></i>
+        Si abre una cotización, ALMA puede explicarle su plan.</p>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="salir">
+        <button class="mc-btn sec" type="submit"><i class="fas fa-right-from-bracket"></i> Salir</button>
+    </form>
+
+{% elif paso == 'codigo' %}
+
+    <form method="post" class="am-card emitir-sec"><div class="step-body">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="verificar">
+        <input type="hidden" name="cedula" value="{{ cedula }}">
+        {% if mensaje %}<div class="mc-ok" style="margin-bottom:16px"><i class="fas fa-envelope"></i> {{ mensaje }}{% if correo %}<br><b>{{ correo }}</b>{% endif %}</div>{% endif %}
+        {% if error %}<div class="mc-err" style="margin-bottom:16px"><i class="fas fa-triangle-exclamation"></i> {{ error }}</div>{% endif %}
+        <label class="mc-label" for="codigo">Escriba el código de 6 dígitos</label>
+        <input id="codigo" name="codigo" class="mc-campo" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" pattern="[0-9]{6}" required autofocus placeholder="______">
+        <p class="mc-ayuda">El código vence en 10 minutos. Si no lo ve, revise la carpeta de correo no deseado.</p>
+        <button class="mc-btn" type="submit"><i class="fas fa-unlock"></i> Ver mis cotizaciones</button>
+    </div></form>
+    <form method="post" style="margin-top:6px">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="enviar">
+        <input type="hidden" name="cedula" value="{{ cedula }}">
+        <button class="mc-btn sec" type="submit"><i class="fas fa-rotate"></i> Enviarme otro código</button>
+    </form>
+
+{% else %}
+
+    <form method="post" class="am-card emitir-sec"><div class="step-body">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="enviar">
+        {% if error %}<div class="mc-err" style="margin-bottom:16px"><i class="fas fa-triangle-exclamation"></i> {{ error }}</div>{% endif %}
+        <label class="mc-label" for="cedula">Su número de cédula</label>
+        <input id="cedula" name="cedula" class="mc-campo" inputmode="numeric" maxlength="13" required autofocus
+               value="{{ cedula|default:'' }}" placeholder="0912345678">
+        <p class="mc-ayuda"><i class="fas fa-lock"></i> Por su seguridad, no mostramos nada solo con la cédula:
+            le enviaremos un código al correo que registró cuando cotizó.</p>
+        <button class="mc-btn" type="submit"><i class="fas fa-paper-plane"></i> Enviarme el código</button>
+    </div></form>
+    <p class="mc-ayuda" style="text-align:center">¿Ya no usa ese correo? Comuníquese con su asesor.</p>
+
+{% endif %}
+
+</div>
+</div>
+{% endblock %}

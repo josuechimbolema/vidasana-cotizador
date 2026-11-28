@@ -1,0 +1,57 @@
+<div class="row g-3">
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="pk" value="{{ pk|default:0 }}">
+
+    {% if estado %}
+        <div class="col-12">
+            <div class="fw-semibold small text-uppercase text-muted mb-2">Estado actual en {{ estado.host|default:empresa_nombre }}</div>
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <div class="border border-start border-4 rounded p-3 h-100 {% if estado.ia == 'on' %}border-success bg-success-subtle{% elif estado.ia == 'warn' %}border-warning bg-warning-subtle{% else %}border-secondary bg-light{% endif %}">
+                        <div class="fw-semibold">
+                            <i class="fas fa-robot me-1" aria-hidden="true"></i>{{ estado.ia_texto }}
+                        </div>
+                        <div class="small text-body-secondary">{{ estado.ia_detalle }}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="border border-start border-4 rounded p-3 h-100 {% if estado.voz == 'on' %}border-success bg-success-subtle{% elif estado.voz == 'warn' %}border-warning bg-warning-subtle{% else %}border-secondary bg-light{% endif %}">
+                        <div class="fw-semibold">
+                            <i class="fas fa-microphone-lines me-1" aria-hidden="true"></i>{{ estado.voz_texto }}
+                        </div>
+                        <div class="small text-body-secondary">{{ estado.voz_detalle }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="small text-muted mt-2">El estado se actualiza al guardar.</div>
+        </div>
+    {% endif %}
+
+    <div class="col-12"><h6 class="mb-0 mt-1">Bróker</h6></div>
+    {% include 'ia/configuracion/_campo.html' with field=form.empresa col='12' %}
+
+    <div class="col-12"><h6 class="mb-0 mt-2">En el cotizador</h6></div>
+    {% include 'ia/configuracion/_campo.html' with field=form.activo col='6' %}
+    {% include 'ia/configuracion/_campo.html' with field=form.voz_habilitada col='6' %}
+
+    <div class="col-12"><h6 class="mb-0 mt-2">Cómo se presenta</h6></div>
+    {% include 'ia/configuracion/_campo.html' with field=form.nombre_bot col='6' %}
+
+    <div class="col-12"><h6 class="mb-0 mt-2">Límites de gasto</h6></div>
+    {% include 'ia/configuracion/_campo.html' with field=form.max_output_tokens col='4' %}
+    {% include 'ia/configuracion/_campo.html' with field=form.limite_diario_tokens col='4' %}
+    {% include 'ia/configuracion/_campo.html' with field=form.limite_mensual_usd col='4' %}
+
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+</div>
+
+<div class="border-top my-3"></div>
+
+<div class="d-flex justify-content-end">
+    <button type="button" class="btn btn-danger btn-sm me-1" data-bs-dismiss="modal">
+        <i class="fa fa-window-close me-1"></i>Cancelar
+    </button>
+    <button type="submit" id="submit" class="btn btn-success btn-sm">
+        <i class="fa fa-save me-1"></i>Guardar
+    </button>
+</div>

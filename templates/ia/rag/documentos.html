@@ -1,0 +1,109 @@
+<div class="table-responsive mb-3">
+    <table class="table table-hover table-striped align-middle">
+        <thead class="table-light">
+        <tr>
+            <th>Tipo</th>
+            <th>Descripción</th>
+            <th>Contenido</th>
+            <th class="text-center">Acción</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for d in documentos %}
+            <tr>
+                <td>{{ d.get_tipo_display }}</td>
+                <td>{{ d.descripcion|default:'—' }}</td>
+                <td>
+                    {% if d.archivo %}
+                        <a href="{{ d.archivo.url }}" target="_blank"><i class="fas fa-download me-1"></i>{{ d.archivo.name|slice:'-40:' }}</a>
+                    {% else %}
+                        {{ d.texto|truncatechars:80 }}
+                    {% endif %}
+                </td>
+                <td class="text-center">
+                    <a class="btn btn-sm btn-danger" title="Eliminar documento"
+                       onclick="eliminarDocumento({{ d.pk }})" href="javascript:void(0);">
+                        <i class="fas fa-trash"></i></a>
+                </td>
+            </tr>
+        {% empty %}
+            <tr>
+                <td colspan="4" class="text-center text-muted">Sin documentos. Agregue condiciones generales,
+                    coberturas, tarifarios o preguntas frecuentes de la aseguradora de asistencia médica.</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<hr>
+{% comment %}Cargar conocimiento a mano, en el mismo formato que el aprendizaje por 👍
+(«Pregunta: … / Respuesta: …»), para que el indice trate igual lo aprendido y lo
+ensenado. Es la forma mas directa de corregir algo que el asistente contesta mal.
+{% endcomment %}
+<h6><b>Agregar una pregunta y su respuesta</b></h6>
+<p class="text-muted mb-2" style="font-size:.8rem;">
+    <i class="fas fa-lightbulb me-1"></i>
+    Lo más directo para enseñarle algo puntual: escribí la pregunta tal como la haría un
+    cliente y la respuesta que querés que dé.
+</p>
+<form id="formQaRag" method="post" action="{{ ruta }}" class="mb-4">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_qa">
+    <input type="hidden" name="rag_id" value="{{ rag.pk }}">
+    <div class="row g-2">
+        <div class="col-md-5">
+            <label class="form-label">Pregunta del cliente</label>
+            <input type="text" name="qa_pregunta" class="form-control"
+                   placeholder="¿Cubre maternidad?" required>
+        </div>
+        <div class="col-md-7">
+            <label class="form-label">Respuesta que debe dar</label>
+            <textarea name="qa_respuesta" class="form-control" rows="2"
+                      placeholder="Sí, con 10 meses de carencia…" required></textarea>
+        </div>
+        <div class="col-md-9">
+            <label class="form-label">Detalle <small class="text-muted">(opcional)</small></label>
+            <input type="text" name="qa_descripcion" class="form-control"
+                   placeholder="De dónde sale este dato, desde cuándo aplica…">
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">
+                <i class="fa fa-plus me-1"></i>Agregar
+            </button>
+        </div>
+    </div>
+</form>
+
+<hr>
+<h6><b>Agregar documentos</b></h6>
+<p class="text-muted mb-2" style="font-size:.8rem;">
+    <i class="fas fa-info-circle me-1"></i>
+    Puede seleccionar <b>varios PDFs a la vez</b> (condiciones generales, cláusulas,
+    tarifarios de salud…). El texto se extrae con <b>Tika</b> y complementa el catálogo
+    de planes/coberturas/dental/reglas que se embebe automáticamente al construir el RAG.
+</p>
+<form id="formDocumentoRag" method="post" enctype="multipart/form-data" action="{{ ruta }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_documento">
+    <input type="hidden" name="rag_id" value="{{ rag.pk }}">
+    <div class="row">
+        {% for field in form %}
+            <div class="col-lg-{{ field.field.widget.attrs.col }}">
+                <div class="mb-3">
+                    <label class="form-label" for="id_{{ field.name }}">{{ field.label }}</label><br>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <small class="form-text text-muted">{{ field.help_text }}</small>
+                    {% endif %}
+                    <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    <div class="text-end">
+        <button type="submit" class="btn btn-success"><i class="fa fa-save"></i> Agregar documento</button>
+    </div>
+</form>
+
+{{ form.media|safe }}

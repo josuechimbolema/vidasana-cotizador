@@ -1,0 +1,155 @@
+<form class="vsl-panel" id="vslConfig" autocomplete="off">
+    <div class="vsl-panel-cabecera">
+        <h6 class="vsl-panel-titulo">{{ lab.titulo }}</h6>
+        <span class="vsl-chip {% if conf.modo == 'gratis' or conf.credencial_id %}vsl-chip-ok{% else %}vsl-chip-mal{% endif %}">{{ conf.get_modo_display }}</span>
+    </div>
+    <p class="vsl-ayuda">{{ lab.ayuda }} Lo que guardas va al borrador y se aplica a los clientes recién al <b>Publicar</b>. La llamada de prueba usa estos valores aunque todavía no los guardes.</p>
+
+    <label class="vsl-switch">
+        <input type="checkbox" id="cfgActivo" name="activo_cotizador" {% if conf.activo_cotizador %}checked{% endif %}>
+        <span>Mostrar el botón <b>Hablar</b> {{ lab.donde_hablar }}</span>
+    </label>
+
+    <h6 class="vsl-seccion">1 · Apariencia</h6>
+    <span class="vsl-label">Imagen del asistente</span>
+    <div class="vsl-estilos" id="vslEstilos" role="radiogroup" aria-label="Imagen del asistente"></div>
+    <select id="cfgEstilo" name="estilo_avatar" class="form-control form-control-sm" hidden>
+        {% for a in estilos_avatar %}
+            <option value="{{ a.valor }}" data-version="{{ a.version }}" data-nota="{{ a.nota }}" {% if a.valor == conf.estilo_avatar %}selected{% endif %}>{{ a.nombre }}</option>
+        {% endfor %}
+    </select>
+    <label class="vsl-label" for="cfgRotulo">Rótulo de la ventana en vivo</label>
+    <input type="text" id="cfgRotulo" name="rotulo_en_vivo" maxlength="40" class="form-control form-control-sm"
+           value="{{ conf.rotulo_en_vivo }}" placeholder="{{ lab.rotulo_ejemplo }}">
+
+    <h6 class="vsl-seccion">2 · Quién responde y con qué voz</h6>
+    <label class="vsl-label" for="cfgModo">Modo de voz</label>
+    <select id="cfgModo" name="modo" class="form-control form-control-sm">
+        {% for valor, texto in conf.MODO_CHOICES %}
+            <option value="{{ valor }}" {% if valor == conf.modo %}selected{% endif %}>{{ texto }}</option>
+        {% endfor %}
+    </select>
+    <div class="vsl-explica" id="vslModoAyuda" aria-live="polite"></div>
+
+    <div class="vsl-solo-ia">
+        <label class="vsl-label" for="cfgCredencial">Credencial de IA de voz</label>
+        <select id="cfgCredencial" name="credencial" class="form-control form-control-sm">
+            <option value="">— Elegir —</option>
+            {% for c in credenciales_voz %}
+                <option value="{{ c.pk }}" data-live="{{ c.es_live|yesno:'1,0' }}" data-gemini="{{ c.es_gemini|yesno:'1,0' }}" data-nombre="{{ c.nombre }}" data-modelo="{{ c.modelo }}" {% if c.pk == conf.credencial_id %}selected{% endif %}{% if c.es_live and lab.sin_live %} disabled{% endif %}>{{ c.nombre }} · {{ c.modelo }}{% if c.es_live and lab.sin_live %} (Live: no disponible para este agente){% endif %}</option>
+            {% endfor %}
+        </select>
+        {% if not credenciales_voz %}<p class="vsl-ayuda vsl-alerta">No hay credenciales de "Asistente de voz". Créala en API Keys.</p>{% endif %}
+    </div>
+    <p class="vsl-ayuda vsl-chatbot-info">
+        {% if credencial_chatbot %}
+            Cerebro (llave global del chatbot): <b>{{ credencial_chatbot }}</b>.
+        {% else %}
+            <span class="vsl-alerta">No hay llave global del chatbot activa y completa: la prueba no podrá responder.</span>
+            Elígela en <a href="/ia/admin/configuracion-sistema/">Administración IA → IA del sistema</a>.
+        {% endif %}
+        Las llaves se administran en <a href="/ia/admin/credenciales/">API Keys</a>.
+    </p>
+
+    <div class="vsl-solo-servidor">
+        <label class="vsl-label" for="cfgVozServidor">Voz del servidor</label>
+        <div class="vsl-fila">
+            <select id="cfgVozServidor" name="voz_servidor" class="form-control form-control-sm" data-guardada="{{ conf.voz_servidor }}">
+                <option value="">Cargando voces…</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm vsl-escuchar" id="btnEscucharServidor" title="Escuchar esta voz">
+                <i class="fas fa-play"></i>
+            </button>
+        </div>
+        <p class="vsl-ayuda">Las voces salen del propio servidor (su URL está en <a href="/ia/admin/configuracion-sistema/">IA del sistema</a>). Todos los clientes oyen la misma voz. Costo de voz: $0 por frase.</p>
+    </div>
+
+    <div class="vsl-solo-gratis">
+        <label class="vsl-label" for="cfgVozNavegador">Voz gratis (la del navegador)</label>
+        <div class="vsl-fila">
+            <select id="cfgVozNavegador" name="voz_navegador" class="form-control form-control-sm" data-guardada="{{ conf.voz_navegador }}">
+                <option value="">La mejor en español del equipo del cliente</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm vsl-escuchar" id="btnEscucharNavegador" title="Escuchar esta voz">
+                <i class="fas fa-play"></i>
+            </button>
+        </div>
+        <p class="vsl-ayuda">Son las voces instaladas en este equipo. Cada cliente oye las del suyo: si no tiene la elegida, suena la mejor en español que tenga. Costo de voz: $0.</p>
+    </div>
+
+    <div class="vsl-solo-ia">
+    <label class="vsl-label" for="cfgVoz">Voz de IA</label>
+    <div class="vsl-fila">
+        <select id="cfgVoz" name="voz" class="form-control form-control-sm">
+            {% for nombre, estilo in voces %}
+                <option value="{{ nombre }}" {% if nombre == conf.voz %}selected{% endif %}>{{ nombre }} · {{ estilo }}</option>
+            {% endfor %}
+        </select>
+        <button type="button" class="btn btn-primary btn-sm vsl-escuchar" id="btnEscucharVoz" title="Escuchar esta voz">
+            <i class="fas fa-play"></i>
+        </button>
+    </div>
+    </div>
+    <div class="vsl-estado-muestra" id="estadoMuestra"></div>
+
+    <h6 class="vsl-seccion">3 · Cómo escucha al cliente</h6>
+    <label class="vsl-label" for="cfgSilencio">Silencio para cerrar el turno <b data-valor="cfgSilencio"></b></label>
+    <input type="range" id="cfgSilencio" name="silencio_ms" min="300" max="2500" step="50" value="{{ conf.silencio_ms }}" data-unidad=" ms">
+
+    <div class="vsl-solo-live">
+    <p class="vsl-ayuda vsl-nota-live">Ajustes de Gemini Live (solo con una credencial Live).</p>
+    <label class="vsl-label" for="cfgPrefijo">Relleno antes de la voz <b data-valor="cfgPrefijo"></b></label>
+    <input type="range" id="cfgPrefijo" name="prefijo_ms" min="0" max="600" step="20" value="{{ conf.prefijo_ms }}" data-unidad=" ms">
+
+    <label class="vsl-label" for="cfgSensInicio">Inicio de la voz</label>
+    <select id="cfgSensInicio" name="sens_inicio" class="form-control form-control-sm">
+        {% for valor, texto in conf.SENS_INICIO_CHOICES %}
+            <option value="{{ valor }}" {% if valor == conf.sens_inicio %}selected{% endif %}>{{ texto }}</option>
+        {% endfor %}
+    </select>
+
+    <label class="vsl-label" for="cfgSensFin">Fin de la voz</label>
+    <select id="cfgSensFin" name="sens_fin" class="form-control form-control-sm">
+        {% for valor, texto in conf.SENS_FIN_CHOICES %}
+            <option value="{{ valor }}" {% if valor == conf.sens_fin %}selected{% endif %}>{{ texto }}</option>
+        {% endfor %}
+    </select>
+
+    <label class="vsl-label" for="cfgUmbral">Filtro de ruido del micrófono <b data-valor="cfgUmbral"></b></label>
+    <input type="range" id="cfgUmbral" name="umbral_mic" min="0.005" max="0.08" step="0.001" value="{{ conf.umbral_mic|stringformat:"s" }}" data-decimales="3">
+    <div class="vsl-medidor" title="Nivel de tu micrófono durante la llamada"><div id="vslMedidor"></div><span id="vslMedidorUmbral"></span></div>
+    <p class="vsl-ayuda">Por debajo de la línea roja se envía silencio: el ruido de fondo no interrumpe. Mientras el asistente habla, hace falta 2,5 veces más voz para cortarlo.</p>
+    </div>
+
+    <label class="vsl-switch vsl-solo-live">
+        <input type="checkbox" id="cfgCorte" name="corte_local" {% if conf.corte_local %}checked{% endif %}>
+        <span>Cortar la voz del asistente apenas el cliente habla</span>
+    </label>
+
+    <label class="vsl-label" for="cfgInactividad">Colgar si nadie habla durante (minutos)</label>
+    <input type="number" id="cfgInactividad" name="inactividad_min" min="1" max="30" value="{{ conf.inactividad_min }}" class="form-control form-control-sm">
+
+    <label class="vsl-label" for="cfgTranscripcion">Escucha en Opera, Brave y Firefox</label>
+    <select id="cfgTranscripcion" name="transcripcion" class="form-control form-control-sm" aria-describedby="cfgTranscripcionAyuda">
+        {% for valor, texto in conf.TRANSCRIPCION_CHOICES %}
+            <option value="{{ valor }}" {% if valor == conf.transcripcion %}selected{% endif %}{% if valor == 'propio' and not motor_datos.whisper_disponible %} disabled{% endif %}>{{ texto }}{% if valor == 'propio' and not motor_datos.whisper_disponible %} — falta la URL{% endif %}</option>
+        {% endfor %}
+    </select>
+    <p class="vsl-ayuda" id="cfgTranscripcionAyuda">Chrome, Edge y Safari transcriben solos y gratis. Para los demás navegadores elige gratis (Whisper) o con IA (más preciso, se cobra por frase).</p>
+
+    <label class="vsl-label" for="cfgIdiomaEscucha">Idioma de la escucha en Chrome, Edge y Safari</label>
+    <select id="cfgIdiomaEscucha" name="idioma_escucha" class="form-control form-control-sm" aria-describedby="cfgIdiomaEscuchaAyuda">
+        {% for valor, texto in conf.IDIOMA_ESCUCHA_CHOICES %}
+            <option value="{{ valor }}" {% if valor == conf.idioma_escucha %}selected{% endif %}>{{ texto }}</option>
+        {% endfor %}
+    </select>
+    <p class="vsl-ayuda" id="cfgIdiomaEscuchaAyuda">El acento que espera el reconocimiento del navegador. Prueba es-419 contra es-EC con las mismas frases y quédate con el que menos se equivoque.</p>
+    <p class="vsl-ayuda">Sin límite de llamadas ni de duración. Solo aplican los topes de consumo de IA del entorno.</p>
+
+    <button type="submit" class="btn btn-success btn-block" id="btnGuardarConfig">
+        <i class="fas fa-save"></i> Guardar en el borrador
+    </button>
+    <div class="vsl-guardado" id="estadoGuardado">
+        {% if conf_actualizada %}Última actualización: {{ conf_actualizada|date:"d/m/Y H:i" }}{% endif %}
+    </div>
+</form>

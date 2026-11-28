@@ -1,0 +1,246 @@
+/* Panel administrativo (seguridad/index_adm.html). Panel plano, paleta VidaSana:
+   marino #1E4263, acero #4488AD. El naranja queda para el sitio publico. */
+
+.panel-kpi {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: .85rem 1rem;
+    height: 100%;
+    display: block;
+    text-decoration: none;
+    transition: box-shadow .15s, transform .15s;
+}
+
+a.panel-kpi:hover {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .09);
+    transform: translateY(-2px);
+}
+
+a.panel-kpi:focus-visible {
+    outline: 2px solid #1E4263;
+    outline-offset: 2px;
+}
+
+.panel-entorno {
+    font-size: 20px;
+    font-weight: 600;
+    color: #1E4263;
+}
+
+.panel-kpi .rotulo {
+    font-size: 12px;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+}
+
+.panel-kpi .cifra {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1E4263;
+    line-height: 1.15;
+}
+
+.panel-kpi .pie {
+    font-size: 12px;
+    color: #64748B;
+}
+
+.panel-bloque {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 1rem;
+    height: 100%;
+}
+
+.panel-bloque > h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #64748B;
+    margin-bottom: .75rem;
+}
+
+.panel-acceso {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: .7rem .85rem;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    text-decoration: none;
+    transition: box-shadow .15s, transform .15s, border-color .15s;
+}
+
+.panel-acceso:hover {
+    border-color: #4488AD;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .09);
+    transform: translateY(-2px);
+}
+
+.panel-acceso-ico {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #E3ECF4;
+    color: #1E4263;
+    font-size: 16px;
+}
+
+
+.panel-acceso-nombre {
+    color: #1E293B;
+    font-size: 14px;
+    line-height: 1.25;
+}
+
+.panel-modulo {
+    position: relative;
+}
+
+.panel-fijar {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    border: 0;
+    background: transparent;
+    color: #CBD5E1;
+    font-size: 13px;
+    line-height: 1;
+    padding: 3px;
+    cursor: pointer;
+}
+
+.panel-fijar:hover {
+    color: #B45309;
+}
+
+.panel-fijar.esta-fijado {
+    color: #B45309;
+}
+
+.panel-vacio {
+    border: 1px dashed #CBD5E1;
+    border-radius: 12px;
+    padding: 1.25rem;
+    color: #64748B;
+    font-size: 13px;
+}
+
+.panel-pendiente {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .5rem .25rem;
+    border-bottom: 1px solid #F1F5F9;
+    text-decoration: none;
+    color: #1E293B;
+    font-size: 13px;
+}
+
+.panel-pendiente:last-child {
+    border-bottom: 0;
+}
+
+.panel-pendiente:hover {
+    color: #1E4263;
+}
+
+.panel-grupo-titulo {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #64748B;
+    margin-bottom: .75rem;
+}
+
+.panel-tabla-mini td,
+.panel-tabla-mini th {
+    font-size: 13px;
+    padding: .35rem .4rem;
+}
+
+.panel-alertas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.panel-alerta {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: .55rem .85rem;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: box-shadow .15s, transform .15s, filter .15s;
+}
+
+.panel-alerta:hover { filter: brightness(.97); }
+
+.panel-alerta:hover {
+    color: #1E4263;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .09);
+    transform: translateY(-2px);
+}
+
+.panel-alerta i:first-child { font-size: 13px; }
+
+.panel-alerta i:last-child { font-size: 11px; color: #94A3B8; }
+
+.panel-alerta.tono-danger {
+    background: #FDECEE; border-color: #F5C2C7; color: #8C1D28;
+}
+
+.panel-alerta.tono-warning {
+    background: #FDF3E6; border-color: #F3D6AE; color: #8A4F0C;
+}
+
+.panel-alerta.tono-primary {
+    background: #E8F1F7; border-color: #BBD6E6; color: #1E4263;
+}
+
+.panel-alerta.tono-secondary {
+    background: #F1F5F9; border-color: #DDE5EC; color: #475569;
+}
+
+.panel-buscador {
+    display: flex;
+    max-width: 420px;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.panel-buscador .input-group-text,
+.panel-buscador .form-control {
+    border: 0;
+    box-shadow: none;
+}
+
+/* Tono del icono por modulo: el ultimo digito de su pk, estable entre cargas. */
+.panel-acceso-ico.ico-0 { background: #E8F1F7; color: #1E4263; }
+.panel-acceso-ico.ico-1 { background: #E6F4EC; color: #1B6B45; }
+.panel-acceso-ico.ico-2 { background: #FDF3E6; color: #9A5A12; }
+.panel-acceso-ico.ico-3 { background: #EFEAF7; color: #5B3E93; }
+.panel-acceso-ico.ico-4 { background: #E4F3F5; color: #12656F; }
+.panel-acceso-ico.ico-5 { background: #FDECEE; color: #8C1D28; }
+.panel-acceso-ico.ico-6 { background: #F0F4E8; color: #4F6B15; }
+.panel-acceso-ico.ico-7 { background: #FCEDF4; color: #8E2260; }
+.panel-acceso-ico.ico-8 { background: #EAEFF7; color: #2A4A8B; }
+.panel-acceso-ico.ico-9 { background: #F5F0E4; color: #7A5A15; }
+
+.panel-acceso:hover .panel-acceso-ico { filter: brightness(.93); }

@@ -1,0 +1,278 @@
+{% load presentacion_am %}
+<div id="emd-root-{{ emision.pk }}" class="emd">
+
+<div class="emd-head{% if emision.con_error %} es-error{% elif emision.estado == 'CREADA' %} es-creada{% endif %}">
+    <div class="emd-head-fila">
+        <div>
+            <span class="badge {% if emision.con_error %}bg-danger{% elif emision.estado == 'CREADA' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                <i class="fa {% if emision.con_error %}fa-triangle-exclamation{% elif emision.estado == 'CREADA' %}fa-circle-check{% else %}fa-clock{% endif %}" aria-hidden="true"></i>
+                {{ emision.get_estado_display }}
+            </span>
+            {% if emision.policy_number %}
+                <div class="emd-poliza mt-1">Póliza {{ emision.policy_number }}</div>
+            {% endif %}
+            <small class="text-muted">
+                {{ emision.aseguradora.nombre }} · {{ emision.plan.nombre|default:"Plan" }}
+                {% if emision.contratante_nombre %} · {{ emision.contratante_nombre }}{% endif %}
+            </small>
+        </div>
+        <div class="text-end">
+            <small class="text-muted d-block">
+                Cotización <code>{{ cotizacion.numero_cotizacion }}</code>
+                · <code>{{ cotizacion.empresa.host }}</code>
+            </small>
+            <small class="text-muted">
+                Emitida el {{ emision.fecha_registro|date:"d/m/Y" }} a las {{ emision.fecha_registro|time:"H:i" }}
+            </small>
+        </div>
+    </div>
+    {% if emision.mensaje_error %}
+        <div class="emd-head-error">
+            <i class="fa fa-triangle-exclamation" aria-hidden="true"></i> {{ emision.mensaje_error|linebreaksbr }}
+        </div>
+    {% endif %}
+</div>
+
+<div class="emd-tabs" role="tablist">
+    <button type="button" class="btn btn-primary btn-emd-tab active" data-tab="emd-resumen">
+        <i class="fa fa-file-circle-check" aria-hidden="true"></i> Resultado
+    </button>
+    <button type="button" class="btn btn-light btn-emd-tab" data-tab="emd-enviado">
+        <i class="fa fa-paper-plane" aria-hidden="true"></i> Datos enviados
+    </button>
+    {% if es_super and emisiones_previas %}
+        <button type="button" class="btn btn-light btn-emd-tab" data-tab="emd-intentos">
+            <i class="fa fa-clock-rotate-left" aria-hidden="true"></i> Intentos ({{ emisiones_previas|length }})
+        </button>
+    {% endif %}
+    {% if es_super and trazas %}
+        <button type="button" class="btn btn-light btn-emd-tab" data-tab="emd-trazas">
+            <i class="fa fa-stream" aria-hidden="true"></i> Llamadas API ({{ trazas|length }})
+        </button>
+    {% endif %}
+</div>
+
+<div id="emd-resumen" class="emd-panel">
+    {% if respuesta.mensaje %}
+        <div class="alert {% if emision.con_error %}alert-danger{% else %}alert-success{% endif %} py-2">
+            <i class="fa fa-comment-dots" aria-hidden="true"></i> <strong>Respuesta de la aseguradora:</strong> {{ respuesta.mensaje }}
+        </div>
+    {% endif %}
+
+    {% if respuesta.errores %}
+        <div class="emd-sec">
+            <div class="emd-sec-h es-error"><i class="fa fa-circle-xmark" aria-hidden="true"></i> Campos rechazados</div>
+            <table class="emd-kv">
+                {% for e in respuesta.errores %}
+                    <tr><td class="k">{{ e.campo }}</td><td class="v text-danger">{{ e.mensaje }}</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    {% endif %}
+
+    <div class="emd-sec">
+        <div class="emd-sec-h"><i class="fa fa-hashtag" aria-hidden="true"></i> Identificadores devueltos</div>
+        <table class="emd-kv">
+            <tr><td class="k">Nº de póliza</td>
+                <td class="v {% if not emision.policy_number %}emd-vacio{% endif %}">{{ emision.policy_number|default:"—" }}</td></tr>
+            <tr><td class="k">Issuance ID</td>
+                <td class="v {% if not emision.issuance_id %}emd-vacio{% endif %}">{{ emision.issuance_id|default:"—" }}</td></tr>
+            <tr><td class="k">Quote ID</td>
+                <td class="v {% if not emision.quote_id %}emd-vacio{% endif %}">{{ emision.quote_id|default:"—" }}</td></tr>
+            <tr><td class="k">Policy ID</td>
+                <td class="v {% if not emision.policy_id %}emd-vacio{% endif %}">{{ emision.policy_id|default:"—" }}</td></tr>
+            <tr><td class="k">Estado en la aseguradora</td>
+                <td class="v {% if not emision.status_api %}emd-vacio{% endif %}">{{ emision.status_api|default:"—" }}</td></tr>
+            <tr><td class="k">Link de pago</td>
+                <td class="v">
+                    {% if emision.payment_link %}
+                        <a href="{{ emision.payment_link }}" target="_blank" rel="noopener">
+                            <i class="fa fa-arrow-up-right-from-square" aria-hidden="true"></i> Abrir link de pago
+                        </a>
+                    {% else %}<span class="emd-vacio">—</span>{% endif %}
+                </td></tr>
+        </table>
+    </div>
+
+    <div class="emd-sec">
+        <div class="emd-sec-h"><i class="fa fa-notes-medical" aria-hidden="true"></i> Producto</div>
+        <table class="emd-kv">
+            <tr><td class="k">Plan</td><td class="v">{{ emision.aseguradora.nombre }} · {{ emision.plan.nombre|default:"—" }}</td></tr>
+            <tr><td class="k">Dental</td>
+                <td class="v {% if not plan_dental %}emd-vacio{% endif %}">{% if plan_dental %}{{ plan_dental.nombre }}{% else %}—{% endif %}</td></tr>
+            <tr><td class="k">Total mensual{% if n_personas > 1 %} del grupo{% endif %}</td>
+                <td class="v emd-num {% if not total_grupo %}emd-vacio{% endif %}">{% if total_grupo %}{{ total_grupo|dinero }}{% else %}—{% endif %}</td></tr>
+            {% if n_personas > 1 %}
+                <tr><td class="k">Personas</td><td class="v">{{ n_personas }}</td></tr>
+            {% endif %}
+            <tr><td class="k">Plan (código API)</td>
+                <td class="v {% if not emision.plan_id_vidabuena %}emd-vacio{% endif %}">{{ emision.plan_id_vidabuena|default:"—" }}</td></tr>
+        </table>
+    </div>
+
+    <div class="emd-sec">
+        <div class="emd-sec-h"><i class="fa fa-user" aria-hidden="true"></i> Contratante</div>
+        <table class="emd-kv">
+            <tr><td class="k">Nombre</td><td class="v {% if not emision.contratante_nombre %}emd-vacio{% endif %}">{{ emision.contratante_nombre|default:"—" }}</td></tr>
+            <tr><td class="k">Identificación</td><td class="v {% if not emision.contratante_identificacion %}emd-vacio{% endif %}">{{ emision.contratante_identificacion|default:"—" }}</td></tr>
+            <tr><td class="k">Email</td><td class="v {% if not emision.contratante_email %}emd-vacio{% endif %}">{{ emision.contratante_email|default:"—" }}</td></tr>
+            <tr><td class="k">Teléfono</td><td class="v {% if not emision.contratante_telefono %}emd-vacio{% endif %}">{{ emision.contratante_telefono|default:"—" }}</td></tr>
+        </table>
+    </div>
+
+    {% if respuesta.campos %}
+        <div class="emd-sec">
+            <div class="emd-sec-h"><i class="fa fa-reply" aria-hidden="true"></i> Detalle devuelto por la API</div>
+            <table class="emd-kv">
+                {% for c in respuesta.campos %}
+                    <tr><td class="k">{{ c.label }}</td>
+                        <td class="v {% if c.valor == '—' %}emd-vacio{% endif %}">{{ c.valor }}</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    {% endif %}
+</div>
+
+<div id="emd-enviado" class="emd-panel" hidden>
+    {% if secciones %}
+        {% for s in secciones %}
+            <div class="emd-sec">
+                <div class="emd-sec-h"><i class="fa {{ s.icono }}" aria-hidden="true"></i> {{ s.titulo }}</div>
+                {% for g in s.grupos %}
+                    {% if g.subtitulo %}<div class="emd-subtitulo">{{ g.subtitulo }}</div>{% endif %}
+                    <table class="emd-kv">
+                        {% for c in g.campos %}
+                            <tr><td class="k">{{ c.label }}</td>
+                                <td class="v {% if c.valor == '—' %}emd-vacio{% endif %}">{{ c.valor }}</td></tr>
+                        {% endfor %}
+                    </table>
+                {% endfor %}
+            </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted">No se guardó el detalle de lo enviado para esta emisión.</p>
+    {% endif %}
+</div>
+
+{% if es_super and emisiones_previas %}
+<div id="emd-intentos" class="emd-panel" hidden>
+    <p class="emd-nota">
+        <i class="fa fa-lock" aria-hidden="true"></i> Visible solo para superusuarios. Intentos anteriores de esta cotización.
+    </p>
+    <table class="table table-sm table-hover emd-tabla">
+        <thead><tr>
+            <th style="width:130px;">Fecha</th>
+            <th style="width:110px;">Estado</th>
+            <th style="width:150px;">Póliza</th>
+            <th>Motivo del rechazo</th>
+        </tr></thead>
+        <tbody>
+        {% for it in emisiones_previas %}
+            <tr>
+                <td>{{ it.emision.fecha_registro|date:"d/m/Y" }}<br>
+                    <small class="text-muted">{{ it.emision.fecha_registro|time:"H:i:s" }}</small></td>
+                <td>
+                    <span class="badge {% if it.emision.con_error %}bg-danger{% elif it.emision.estado == 'CREADA' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                        {{ it.emision.get_estado_display }}
+                    </span>
+                </td>
+                <td>{{ it.emision.policy_number|default:"—" }}</td>
+                <td>
+                    {% if it.respuesta.errores %}
+                        {% for e in it.respuesta.errores %}
+                            <div><code>{{ e.campo }}</code> — {{ e.mensaje }}</div>
+                        {% endfor %}
+                    {% else %}
+                        {{ it.emision.mensaje_error|default:it.respuesta.mensaje|default:"—" }}
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if es_super and trazas %}
+<div id="emd-trazas" class="emd-panel" hidden>
+    <p class="emd-nota">
+        <i class="fa fa-lock" aria-hidden="true"></i> Visible solo para superusuarios. Últimas llamadas HTTP a la API.
+    </p>
+    <table class="table table-sm table-hover emd-tabla">
+        <thead><tr>
+            <th style="width:130px;">Fecha</th>
+            <th style="width:150px;">Acción</th>
+            <th style="width:70px;" class="text-center">HTTP</th>
+            <th>Respuesta</th>
+            <th style="width:60px;" class="text-center">JSON</th>
+        </tr></thead>
+        <tbody>
+        {% for t in trazas %}
+            <tr>
+                <td>{{ t.traza.fecha_registro|date:"d/m/Y" }}<br>
+                    <small class="text-muted">{{ t.traza.fecha_registro|time:"H:i:s" }}</small></td>
+                <td>{{ t.traza.accion|truncatechars:40 }}</td>
+                <td class="text-center">
+                    <span class="badge {% if t.traza.con_error %}bg-danger{% else %}bg-success{% endif %}">
+                        {{ t.respuesta.http|default:"—" }}
+                    </span>
+                </td>
+                <td>
+                    {{ t.respuesta.mensaje|default:"—" }}
+                    {% for e in t.respuesta.errores %}
+                        <div class="text-danger"><code>{{ e.campo }}</code> — {{ e.mensaje }}</div>
+                    {% endfor %}
+                </td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-secondary btn-emd-json"
+                            data-fila="emd-json-{{ t.traza.pk }}" aria-expanded="false"
+                            aria-controls="emd-json-{{ t.traza.pk }}" title="Ver JSON crudo">
+                        <i class="fa fa-code" aria-hidden="true"></i>
+                    </button>
+                </td>
+            </tr>
+            <tr id="emd-json-{{ t.traza.pk }}" hidden>
+                <td colspan="5"><pre class="emd-json">{{ t.respuesta.crudo }}</pre></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<div class="text-center mt-3">
+    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+        <i class="fa fa-times" aria-hidden="true"></i> Cerrar
+    </button>
+</div>
+
+<script>
+(function () {
+    var raiz = document.getElementById('emd-root-{{ emision.pk }}');
+    if (!raiz) return;
+    var tabs = raiz.querySelectorAll('.btn-emd-tab');
+    var panels = raiz.querySelectorAll('.emd-panel');
+    Array.prototype.forEach.call(tabs, function (tab) {
+        tab.addEventListener('click', function () {
+            Array.prototype.forEach.call(tabs, function (t) {
+                t.classList.remove('active', 'btn-primary');
+                t.classList.add('btn-light');
+            });
+            tab.classList.remove('btn-light');
+            tab.classList.add('active', 'btn-primary');
+            Array.prototype.forEach.call(panels, function (p) { p.hidden = true; });
+            var destino = raiz.querySelector('#' + tab.getAttribute('data-tab'));
+            if (destino) destino.hidden = false;
+        });
+    });
+    Array.prototype.forEach.call(raiz.querySelectorAll('.btn-emd-json'), function (btn) {
+        btn.addEventListener('click', function () {
+            var fila = raiz.querySelector('#' + btn.getAttribute('data-fila'));
+            if (!fila) return;
+            fila.hidden = !fila.hidden;
+            btn.setAttribute('aria-expanded', fila.hidden ? 'false' : 'true');
+        });
+    });
+})();
+</script>
+</div>

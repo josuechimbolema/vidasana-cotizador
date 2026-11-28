@@ -1,0 +1,668 @@
+﻿===== backcotizador\settings\__init__.py =====
+"""Configuracion del proyecto, repartida por temas.
+
+El orden de los imports NO es decorativo: `base` lee credenciales.json y define
+DEBUG y WINDOWS, de los que dependen el resto. Cambiarlo rompe el arranque.
+
+    base           rutas, credenciales.json, DEBUG, correo, endurecimiento
+    aplicaciones   INSTALLED_APPS (ver core/apps_instaladas.py) y MIDDLEWARE
+    plantillas     TEMPLATES y WSGI
+    base_datos     DATABASES
+    autenticacion  validadores de clave, sesion, idioma, AUTH_USER_MODEL
+    estaticos      STATIC, MEDIA y varios de Django
+    cors           CORS, CSRF y cabeceras
+    cache          CACHES
+    registro       LOGGING
+"""
+from .base import *          # noqa: F401,F403
+from .aplicaciones import *  # noqa: F401,F403
+from .plantillas import *    # noqa: F401,F403
+from .base_datos import *    # noqa: F401,F403
+from .autenticacion import * # noqa: F401,F403
+from .estaticos import *     # noqa: F401,F403
+from .cors import *          # noqa: F401,F403
+from .cache import *         # noqa: F401,F403
+from .registro import *      # noqa: F401,F403
+
+===== backcotizador\settings\base.py =====
+"""Rutas, credenciales.json y banderas del entorno.
+
+Parte de `backcotizador/settings/`. El orden de importacion lo fija `__init__.py`.
+"""
+
+import os
+import sys
+from pathlib import Path
+
+# Tres niveles: este archivo vive en backcotizador/settings/base.py, asi que hay que
+# subir settings/ y backcotizador/ para llegar a la raiz del proyecto.
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+ALLOWED_HOSTS = ["*"]
+
+VERSION_CSS = '3.0'
+
+# SESSION CONFIGURATION
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 365 * 5
+SESSION_SAVE_EVERY_REQUEST = True
+
+
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# EMAIL_USE_TLS = True
+# EMAIL_HOST = 'smtp.gmail.com'
+
+# EMAIL_PORT = 587
+EMAIL_USE_SSL = True
+
+EMAIL_USE_TLS = False
+EMAIL_HOST = 'smtp.sendgrid.net'
+EMAIL_PORT = 465
+DEFAULT_FROM_EMAIL = 'notisimweb@gmail.com'
+
+# CREDENCIALES
+import json
+
+with open(os.path.join(BASE_DIR, 'credenciales.json'), encoding='utf-8', errors='ignore') as json_file:
+    data = json.load(json_file)
+    
+    
+    # POSTGRES
+    POSTGRES_USER = data.get('POSTGRES_USER', 'postgres')
+    POSTGRES_PASSWORD = data['POSTGRES_PASSWORD']
+    POSTGRES_HOST = data['POSTGRES_HOST']
+    POSTGRES_PORT = data['POSTGRES_PORT']
+    POSTGRES_DBNAME = data['POSTGRES_DBNAME']
+
+    BASE_URL_PRODUCCION = data['BASE_URL_PRODUCCION']
+    # SECURITY WARNING: keep the secret key used in production secret!
+    SECRET_KEY = data['SECRET_KEY']
+    EMAIL_HOST_USER = data['EMAIL_HOST_USER']
+    # DEFAULT_FROM_EMAIL = data['DEFAULT_FROM_EMAIL']
+    EMAIL_HOST_PASSWORD = data.get('EMAIL_HOST_PASSWORD') or ''
+        # Host/puerto/SSL/TLS tambien desde credenciales.json; sin la clave, quedan los de arriba.
+    def _bool_json(valor, defecto):
+        if valor is None or valor == '':
+            return defecto
+        return str(valor).strip().lower() in ('1', 'true', 'si', 'yes')
+
+    EMAIL_HOST = data.get('EMAIL_HOST') or EMAIL_HOST
+    EMAIL_PORT = int(data.get('EMAIL_PORT') or EMAIL_PORT)
+    EMAIL_USE_SSL = _bool_json(data.get('EMAIL_USE_SSL'), EMAIL_USE_SSL)
+    EMAIL_USE_TLS = _bool_json(data.get('EMAIL_USE_TLS'), EMAIL_USE_TLS)
+    DEFAULT_FROM_EMAIL = data.get('DEFAULT_FROM_EMAIL') or DEFAULT_FROM_EMAIL
+    # Destinatarios de las alertas automÃ¡ticas cuando falla un proceso o un cron.
+    ALERTAS_NOTIFY_EMAILS = data.get('ALERTAS_NOTIFY_EMAILS', data.get('CHATBOT_ERROR_NOTIFY_EMAILS', [])) or []
+    SENDGRID_API_KEY = data['SENDGRID_API_KEY']
+    # Consulta por cedula del cotizador publico. Se puede sobreescribir desde
+    # Configuracion -> Credenciales de APIs (CONSULTA_CEDULA.*).
+    CONSULTA_CEDULA_URL = data.get('CONSULTA_CEDULA_URL', '')
+    CONSULTA_CEDULA_USUARIO = data.get('CONSULTA_CEDULA_USUARIO', '')
+    CONSULTA_CEDULA_PASSWORD = data.get('CONSULTA_CEDULA_PASSWORD', '')
+    # SSL
+    USE_SSL = data['USE_SSL']
+    SECURE_SSL_REDIRECT = USE_SSL
+    DEBUG = data["DEBUG"]
+    # Dominio base del sistema. Sobre Ã©l se arma el host de cada empresa
+    # (`<subdominio>.<DOMINIO_GENERAL>`), asÃ­ que se guarda SIEMPRE como host pelado:
+    # se le quita el esquema y la barra final aunque en credenciales.json venga con
+    # "https://" adelante, porque concatenarlo producirÃ­a hosts invÃ¡lidos.
+    DOMINIO_GENERAL = (data["DOMINIO_GENERAL"] or '').strip()
+    for _prefijo in ('https://', 'http://'):
+        if DOMINIO_GENERAL.startswith(_prefijo):
+            DOMINIO_GENERAL = DOMINIO_GENERAL[len(_prefijo):]
+    DOMINIO_GENERAL = DOMINIO_GENERAL.rstrip('/').lower()
+    WINDOWS = data["WINDOWS"]
+    URL_GENERAL = ("https://" if USE_SSL else "http://") + DOMINIO_GENERAL
+    # Endurecimiento de despliegue (2026-07-10). Con DEBUG=False el Host header deja de
+    # aceptar cualquier valor; con USE_SSL las cookies solo viajan por HTTPS y se activa
+    # HSTS. SECURE_PROXY_SSL_HEADER: detrÃ¡s de nginx, Django detecta el HTTPS original.
+    if not DEBUG:
+        from urllib.parse import urlparse as _urlparse
+        _host_prod = _urlparse(BASE_URL_PRODUCCION).hostname or _urlparse('//' + (DOMINIO_GENERAL or '')).hostname or ''
+        # Cada brÃ³ker entra por `<subdominio>.<DOMINIO_GENERAL>`, asi que el comodin
+        # `.dominio` (que Django lee como "cualquier subdominio") es imprescindible:
+        # con la lista de hosts exactos, NINGUN broker podia entrar a su portal.
+        ALLOWED_HOSTS = [h for h in [
+            _host_prod,
+            f'www.{_host_prod}' if _host_prod else '',
+            f'.{DOMINIO_GENERAL}' if DOMINIO_GENERAL else '',
+            DOMINIO_GENERAL,
+            'localhost', '.localhost', '127.0.0.1',
+        ] if h]
+        # OJO con los brokers de DOMINIO PROPIO: no cuelgan de DOMINIO_GENERAL, asi
+        # que el comodin no los cubre y Django rechaza su Host antes de que corra
+        # ningun middleware (no se puede resolver desde la BD). Cada dominio propio
+        # hay que agregarlo aca o en HOSTS_EXTRA de credenciales.json.
+        ALLOWED_HOSTS += [h.strip().lower() for h in (data.get('HOSTS_EXTRA') or []) if h.strip()]
+    SESSION_COOKIE_SECURE = USE_SSL
+    CSRF_COOKIE_SECURE = USE_SSL
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    if USE_SSL:
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+        SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    ADMINS = data["ADMINS"]
+    ID_GRUPO_ADMINISTRADOR = data['ID_GRUPO_ADMINISTRADOR']
+    ID_GRUPO_CLIENTE = data['ID_GRUPO_CLIENTE']
+    # Ruta al ejecutable pg_dump para `manage.py backup_bd` cuando no estÃ¡ en el PATH
+    # (tÃ­pico en Windows). VacÃ­o = busca en el PATH y si no hay, cae a dumpdata.
+    PG_DUMP_CMD = (data.get('PG_DUMP_CMD') or '').strip()
+
+# Fontconfig para WeasyPrint en Windows: sin esto no encuentra su configuracion.
+# OJO: la ruta se arma con os.path.join a proposito. Escrita a mano, el `` de
+# `onts` se convertia en un form feed y el path quedaba en 'etconts', asi
+# que el `isdir` nunca daba verdadero y esto no hacia nada.
+# Se decide por el SISTEMA OPERATIVO REAL, no por la bandera WINDOWS de
+# credenciales.json: esa es una preferencia de configuracion y estaba en false en
+# maquinas Windows, asi que el bloque no corria, fontconfig no encontraba su config
+# ('Fontconfig error: Cannot load default config file') y generar un PDF podia tumbar
+# el proceso entero, no solo fallar la respuesta.
+GTK_FONTS = os.path.join('C:', os.sep, 'Program Files', 'GTK3-Runtime Win64',
+                         'etc', 'fonts')
+if sys.platform == 'win32' and os.path.isdir(GTK_FONTS):
+    os.environ.setdefault('FONTCONFIG_PATH', GTK_FONTS)
+    os.environ.setdefault('FONTCONFIG_FILE', os.path.join(GTK_FONTS, 'fonts.conf'))
+
+WEBPUSH_SETTINGS = {'VAPID_PUBLIC_KEY': '', 'VAPID_PRIVATE_KEY': '', 'VAPID_ADMIN_EMAIL': ''}
+try:
+    with open(os.path.join(BASE_DIR, 'constantes_vapid.json')) as _vapid_file:
+        _vapid_data = json.load(_vapid_file)
+        WEBPUSH_SETTINGS = {
+            'VAPID_PUBLIC_KEY': _vapid_data.get('VAPID_PUBLIC_KEY', ''),
+            'VAPID_PRIVATE_KEY': _vapid_data.get('VAPID_PRIVATE_KEY', ''),
+            'VAPID_ADMIN_EMAIL': _vapid_data.get('VAPID_ADMIN_EMAIL', ''),
+        }
+except (FileNotFoundError, ValueError):
+    pass
+
+
+from pwa.app_settings import *  # noqa: F401,F403
+
+
+# Application definition
+
+===== backcotizador\settings\base_datos.py =====
+"""Base de datos.
+
+Parte de `backcotizador/settings/`. El orden de importacion lo fija `__init__.py`.
+"""
+from .base import (POSTGRES_DBNAME, POSTGRES_HOST, POSTGRES_PASSWORD,
+                   POSTGRES_PORT, POSTGRES_USER)
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql_psycopg2',
+        'NAME': POSTGRES_DBNAME,
+        'USER': POSTGRES_USER,
+        'PASSWORD': POSTGRES_PASSWORD,
+        'HOST': POSTGRES_HOST,
+        'PORT': POSTGRES_PORT,
+        # ATOMIC_REQUESTS desactivado a propÃ³sito: una request lenta (consumo de una API
+        # de aseguradora, generaciÃ³n de PDF) mantendrÃ­a UNA transacciÃ³n Postgres abierta
+        # todo ese tiempo reteniendo locks. Lo crÃ­tico se envuelve en @transaction.atomic
+        # donde corresponde, no a nivel de request.
+        'ATOMIC_REQUESTS': False,
+        'CONN_MAX_AGE': 60,
+    },
+
+}
+
+===== backcotizador\settings\cache.py =====
+"""Cache.
+
+Parte de `backcotizador/settings/`. El orden de importacion lo fija `__init__.py`.
+"""
+
+# Cache en memoria del proceso. El proyecto no usa Redis ni Celery: no hay tareas de fondo
+# ni cache compartido entre workers. Si algÃºn dÃ­a hacen falta, se agregan acÃ¡.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'backcotizador',
+    },
+    # Alias que usan las credenciales de API, la idempotencia del chat IA y el motor
+    # de asistencia medica. Faltaba, y como `_lookup_bd` atrapa toda excepcion, el
+    # resultado era silencioso: NINGUNA credencial de BD se resolvia nunca.
+    # Compartido entre workers (tabla en Postgres, sin Redis): la cuarentena de
+    # credenciales, los topes por minuto/hora y la idempotencia del chat tienen que
+    # verse igual desde cualquier proceso de gunicorn. Con LocMem cada worker tenia
+    # su propio contador. La tabla se crea con `manage.py createcachetable`.
+    'general': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'cache_compartido',
+        'TIMEOUT': 600,
+        'OPTIONS': {'MAX_ENTRIES': 20000, 'CULL_FREQUENCY': 4},
+    },
+    # Catalogos de la aseguradora (bancos, enfermedades CIE10, planes): cambian poco y
+    # cada consulta es una llamada HTTP a Vida Buena. Sin este alias declarado,
+    # `caches['catalogos']` tiraba InvalidCacheBackendError y el proxy Select2 de bancos
+    # respondia 500: en el navegador se cortaba el JS de la pantalla de emision y los
+    # demas combos (preexistencias CIE10) quedaban sin inicializar.
+    'catalogos_10_min': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'backcotizador-catalogos-10',
+        'TIMEOUT': 600,
+    },
+    # Muestras de voz de Gemini TTS: tope bajo de pedidos por minuto, se guardan un mes.
+    'catalogos_mensual': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'cache_compartido',
+        'TIMEOUT': 60 * 60 * 24 * 30,
+        'KEY_PREFIX': 'mensual',
+    },
+    'catalogos': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'backcotizador-catalogos',
+        'TIMEOUT': 3600,
+    },
+}
+
+# Workers de la cola IA (`vidasana-ia-worker@<id>`). Con ninguno vivo, la web corre
+# cada trabajo en un hilo de respaldo; Salud IA marca los que no laten.
+IA_WORKERS_ESPERADOS = ('1',)
+
+===== backcotizador\settings\estaticos.py =====
+"""Estaticos, media y varios de Django.
+
+Parte de `backcotizador/settings/`. El orden de importacion lo fija `__init__.py`.
+"""
+import os
+from pathlib import Path
+
+from .base import BASE_DIR, DEBUG
+
+STATIC_URL = '/static/'
+
+if DEBUG:
+    STATICFILES_DIRS = [
+        os.path.join(BASE_DIR, 'static'),
+    ]
+    # Con DEBUG el estÃ¡tico se sirve desde static/ directo; STATIC_ROOT apunta a otra
+    # carpeta solo para que collectstatic no reviente si un deploy lo corre igual
+    # (no puede ser la misma carpeta que STATICFILES_DIRS â€” Django lo rechaza).
+    STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+else:
+    STATIC_ROOT = os.path.join(BASE_DIR, 'static')
+
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_URL = '/media/'
+
+# Default primary key field type
+# https://docs.djangoproject.com/en/4.1/ref/settings/#default-auto-field
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+TEST_RUNNER = 'django.test.runner.DiscoverRunner'  # If you wish to delay updates to your test suite
+# JSON en vez de Pickle (2026-07-10): Pickle en sesiones habilita RCE si el backend de
+# sesiÃ³n o el SECRET_KEY se comprometen. La sesiÃ³n ya solo guarda tipos JSON (ids, strings,
+# listas â€” 'perfilprincipal' pasÃ³ a 'perfilprincipal_id'). Las sesiones Pickle previas se
+# invalidan solas (Django las decodifica a vacÃ­o â†’ re-login una Ãºnica vez).
+SESSION_SERIALIZER = 'django.contrib.sessions.serializers.JSONSerializer'
+
+SITE_STORAGE = Path(BASE_DIR) / 'media'
+
+# SITE_STORAGE = os.path.dirname(os.path.realpath("manage.py"))
+
+FILE_CHARSET = 'utf-8'
+DEFAULT_CHARSET = 'utf-8'
+
+===== requirements-servidor.txt =====
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Dependencias del SERVIDOR: Linux + Python 3.12 (Ubuntu 24.04 trae 3.12 de fÃ¡brica)
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# `requirements.txt` es el entorno de DESARROLLO â€”Windows + Python 3.11â€” y ahÃ­
+# WeasyPrint estÃ¡ clavada en 52.5 porque de la 53 en adelante la pila GTK3 de esa
+# mÃ¡quina tumba el proceso al generar un PDF. Ese pin es un problema de Windows,
+# no del proyecto: en Linux no existe, y 52.5 ni siquiera publica rueda para 3.12.
+#
+# Todo lo de abajo se verificÃ³ resolviendo el Ã¡rbol COMPLETO contra PyPI para
+# cp312 / manylinux antes de escribirlo. Diferencias con requirements.txt:
+#
+#   weasyprint   52.5 â†’ 62.3   la versiÃ³n que documenta CLAUDE.md. `core/weasyprint.py`
+#                              ya importa FontConfiguration por los dos caminos
+#                              (`weasyprint.text.fonts` en â‰¥53 y `weasyprint.fonts`
+#                              en 52.x), asÃ­ que no hay que tocar cÃ³digo.
+#   cairocffi    fuera         solo la necesitaba WeasyPrint 52.5.
+#   cffi         1.15.1 â†’ 1.17.1     1.15.1 no publica rueda para 3.12.
+#   cryptography 38.0.3 â†’ 43.0.3     Ã­dem, y 38.x es de 2022.
+#   django-background-tasks
+#   django-compat  fuera       no estÃ¡n en INSTALLED_APPS ni se importan en ningÃºn
+#                              lado; django-compat quedÃ³ sin mantenimiento y ni
+#                              siquiera publica rueda.
+#   gunicorn     nuevo         el servidor WSGI del deploy (en desarrollo, runserver).
+#
+# Cinco paquetes publican solo sdist â€”for-django-projects, http_ece, py-vapid,
+# pywebpush, svglibâ€”. Son Python puro: pip los arma en el servidor sin compilador.
+#
+# InstalaciÃ³n:
+#     python3.12 -m venv .venv
+#     .venv/bin/pip install --upgrade pip wheel
+#     .venv/bin/pip install -r requirements-servidor.txt
+#
+# Antes hay que tener las libs nativas de WeasyPrint (si no, el PDF falla en
+# runtime y no en el pip install):
+#     apt install -y libcairo2 libpango-1.0-0 libpangocairo-1.0-0 #         libpangoft2-1.0-0 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+aiofiles==24.1.0
+aiohappyeyeballs==2.6.1
+aiohttp==3.12.13
+aiosignal==1.3.2
+annotated-types==0.7.0
+anyio==4.9.0
+arabic-reshaper==3.0.1
+asgiref==3.8.1
+asn1crypto==1.5.1
+async-timeout==5.0.1
+attrs==22.1.0
+babel==2.16.0
+beautifulsoup4==4.13.4
+brotli==1.2.0
+cachetools==5.5.2
+certifi==2025.6.15
+cffi==1.17.1
+chardet==7.4.3
+charset-normalizer==3.4.2
+click==8.4.2
+colorama==0.4.6
+cryptography==43.0.3
+cssselect2==0.7.0
+distro==1.9.0
+Django==4.2.15
+django-appconf==1.0.5
+django-cors-headers==4.7.0
+django-select2==8.2.3
+django-webpush==0.3.4
+django-wkhtmltopdf==3.4.0
+et-xmlfile==1.1.0
+exceptiongroup==1.3.0
+filetype==1.2.0
+fonttools==4.53.1
+for-django-projects==1.4.2
+frozenlist==1.7.0
+greenlet==3.5.3
+h11==0.16.0
+html5lib==1.1
+http_ece==1.2.1
+httpcore==1.0.9
+httplib2==0.22.0
+httpx==0.28.1
+idna==3.10
+importlib_metadata==8.5.0
+jsonpatch==1.33
+jsonpointer==3.0.0
+lxml==6.1.1
+more-itertools==10.5.0
+msgpack==1.1.0
+multidict==6.6.3
+mypy_extensions==1.1.0
+nest-asyncio==1.6.0
+nh3==0.2.18
+# numpy lo fija el motor de IA: langchain-community 0.2.19 exige numpy<2.0.0
+# y pandas 2.3.2 en Python 3.12 pide >=1.26.0. Ver requirements_ia.txt.
+# Subirlo a 2.x rompe el RAG (FAISS + lectores de langchain-community).
+numpy==1.26.4
+oauthlib==3.1.1
+openpyxl==3.1.5
+orjson==3.10.18
+oscrypto==1.3.0
+packaging==24.2
+pandas==2.3.2
+pillow==10.4.0
+prompt_toolkit==3.0.52
+propcache==0.3.2
+psycopg2-binary==2.9.9
+py-vapid==1.9.1
+pyasn1==0.6.1
+pyasn1_modules==0.4.2
+pycparser==2.22
+pydantic==2.11.7
+pydantic-settings==2.14.2
+pydantic_core==2.33.2
+pydyf==0.11.0
+pyHanko==0.20.1
+pyhanko-certvalidator==0.24.1
+pyparsing==3.2.3
+pypdf==6.14.2
+pyphen==0.16.0
+python-bidi==0.6.11
+python-dateutil==2.8.2
+python-docx==1.2.0
+python-dotenv==1.2.2
+pytz==2022.6
+pywebpush==1.9.4
+PyYAML==6.0.1
+qrcode==8.2
+regex==2026.7.10
+reportlab==4.2.2
+requests==2.32.4
+requests-oauthlib==1.3.0
+requests-toolbelt==1.0.0
+rsa==4.9.1
+six==1.16.0
+sniffio==1.3.1
+soupsieve==2.7
+SQLAlchemy==2.0.51
+sqlparse==0.4.2
+svglib==1.5.1
+tenacity==9.1.2
+tinycss2==1.3.0
+tomli==2.0.2
+tqdm==4.68.3
+typing-inspection==0.4.1
+typing_extensions==4.14.0
+tzdata==2026.2
+tzlocal==5.2
+uritools==4.0.3
+urllib3==2.5.0
+wcwidth==0.8.2
+# En Linux no hay razÃ³n para quedarse en la 52.5: 62.3 es la que documenta
+# CLAUDE.md y la que trae el pipeline de fuentes moderno (pango vÃ­a cffi).
+weasyprint==62.3
+
+# Servidor WSGI del despliegue. No va en requirements.txt: en desarrollo
+# el proyecto corre con runserver.
+gunicorn==23.0.0
+webencodings==0.5.1
+xhtml2pdf==0.2.16
+XlsxWriter==3.2.0
+xlwt==1.3.0
+yarl==1.20.1
+zipp==3.20.2
+zopfli==0.2.3
+zstandard==0.23.0
+
+===== requirements.txt =====
+aiofiles==24.1.0
+aiohappyeyeballs==2.6.1
+aiohttp==3.12.13
+aiosignal==1.3.2
+annotated-types==0.7.0
+anyio==4.9.0
+arabic-reshaper==3.0.1
+asgiref==3.8.1
+asn1crypto==1.5.1
+async-timeout==5.0.1
+attrs==22.1.0
+babel==2.16.0
+beautifulsoup4==4.13.4
+brotli==1.2.0
+cachetools==5.5.2
+certifi==2025.6.15
+cffi>=1.16.0
+chardet==7.4.3
+charset-normalizer==3.4.2
+click==8.4.2
+colorama==0.4.6
+cryptography==38.0.3
+cssselect2==0.7.0
+distro==1.9.0
+Django==4.2.15
+django-appconf==1.0.5
+django-background-tasks==1.2.5
+django-compat==1.0.15
+django-cors-headers==4.7.0
+django-select2==8.2.3
+django-webpush==0.3.4
+django-wkhtmltopdf==3.4.0
+et-xmlfile==1.1.0
+exceptiongroup==1.3.0
+filetype==1.2.0
+fonttools==4.53.1
+for-django-projects==1.4.2
+frozenlist==1.7.0
+greenlet==3.5.3
+h11==0.16.0
+html5lib==1.1
+http_ece==1.2.1
+httpcore==1.0.9
+httplib2==0.22.0
+httpx==0.28.1
+idna==3.10
+importlib_metadata==8.5.0
+jsonpatch==1.33
+jsonpointer==3.0.0
+lxml==6.1.1
+more-itertools==10.5.0
+msgpack==1.1.0
+multidict==6.6.3
+mypy_extensions==1.1.0
+nest-asyncio==1.6.0
+nh3==0.2.18
+# numpy lo fija el motor de IA: langchain-community 0.2.19 exige numpy<2.0.0
+# y pandas 2.3.2 en Python 3.12 pide >=1.26.0. Ver requirements_ia.txt.
+# Subirlo a 2.x rompe el RAG (FAISS + lectores de langchain-community).
+numpy==1.26.4
+oauthlib==3.1.1
+openpyxl==3.1.5
+orjson==3.10.18
+oscrypto==1.3.0
+packaging==24.2
+pandas==2.3.2
+pillow==10.4.0
+prompt_toolkit==3.0.52
+propcache==0.3.2
+psycopg2-binary==2.9.9
+py-vapid==1.9.1
+pyasn1==0.6.1
+pyasn1_modules==0.4.2
+pycparser==2.22
+pydantic==2.11.7
+pydantic-settings==2.14.2
+pydantic_core==2.33.2
+pydyf==0.11.0
+pyHanko==0.20.1
+pyhanko-certvalidator==0.24.1
+pyparsing==3.2.3
+pypdf==6.14.2
+pyphen==0.16.0
+python-bidi==0.6.11
+python-dateutil==2.8.2
+python-docx==1.2.0
+python-dotenv==1.2.2
+pytz==2022.6
+pywebpush==1.9.4
+PyYAML==6.0.1
+qrcode==8.2
+regex==2026.7.10
+reportlab==4.2.2
+requests==2.32.4
+requests-oauthlib==1.3.0
+requests-toolbelt==1.0.0
+rsa==4.9.1
+six==1.16.0
+sniffio==1.3.1
+soupsieve==2.7
+SQLAlchemy==2.0.51
+sqlparse==0.4.2
+svglib==1.5.1
+tenacity==9.1.2
+tinycss2==1.3.0
+tomli==2.0.2
+tqdm==4.68.3
+typing-inspection==0.4.1
+typing_extensions==4.14.0
+tzdata==2026.2
+tzlocal==5.2
+uritools==4.0.3
+urllib3==2.5.0
+wcwidth==0.8.2
+# WeasyPrint 52.5 y no una mas nueva: desde la 53 pasa un FcConfig* a pangoft2 y esa
+# llamada revienta con access violation contra el GTK3-Runtime Win64 de esta maquina
+# (probadas 53.4, 57.2, 60.2 y 62.3: todas segfault). La 52.5 es la que usa mgaseguros
+# en el mismo equipo y genera los PDF sin problema. Para volver a una version moderna
+# hay que reemplazar la pila GTK por la de MSYS2, que es lo que recomienda hoy la doc
+# oficial de WeasyPrint para Windows.
+weasyprint==52.5
+cairocffi==1.7.1  # la usa WeasyPrint 52.5 para dibujar
+webencodings==0.5.1
+xhtml2pdf==0.2.16
+XlsxWriter==3.2.0
+xlwt==1.3.0
+yarl==1.20.1
+zipp==3.20.2
+zopfli==0.2.3
+zstandard==0.23.0
+
+===== requirements_ia.lock.txt =====
+# Versiones REALES del motor de IA, congeladas desde el entorno que hoy funciona.
+# Generado el 2026-09-08 desde /home/vidasana/backcotizador/.venv
+# Python 3.12.3 â€” probado con: 'Probar todas' = 2 de 2 responden.
+# Reproducir el entorno:  .venv/bin/pip install -r requirements_ia.lock.txt
+
+anthropic==0.72.0
+dataclasses-json==0.6.7
+faiss-cpu==1.8.0.post1
+jiter==0.16.0
+langchain-anthropic==0.1.23
+langchain-community==0.2.19
+langchain-core==0.2.43
+langchain-openai==0.1.25
+langchain-text-splitters==0.2.4
+langchain==0.2.17
+langsmith==0.1.147
+marshmallow==3.26.2
+numpy==1.26.4
+openai==1.109.1
+orjson==3.10.18
+pypdf==6.14.2
+tenacity==8.5.0
+tiktoken==0.7.0
+typing-inspect==0.9.0
+
+===== claves.txt =====
+POSTGRES_USER
+POSTGRES_PASSWORD
+POSTGRES_HOST
+POSTGRES_PORT
+POSTGRES_DBNAME
+SECRET_KEY
+DEBUG
+USE_SSL
+WINDOWS
+DOMINIO_GENERAL_LOCAL
+BASE_URL_PRODUCCION_LOCAL
+DOMINIO_GENERAL
+BASE_URL_PRODUCCION
+ADMINS
+ID_GRUPO_ADMINISTRADOR
+ID_GRUPO_CLIENTE
+EMAIL_HOST_USER
+EMAIL_HOST_PASSWORD
+DEFAULT_FROM_EMAIL
+SENDGRID_API_KEY
+ALERTAS_NOTIFY_EMAILS
+PG_DUMP_CMD
+CONSULTA_CEDULA_URL
+CONSULTA_CEDULA_USUARIO
+CONSULTA_CEDULA_PASSWORD
+CRED_IA_GEMINI_KEY
+CRED_IA_OLLAMA_KEY
+EMAIL_HOST
+EMAIL_PORT
+EMAIL_USE_SSL
+EMAIL_USE_TLS
+

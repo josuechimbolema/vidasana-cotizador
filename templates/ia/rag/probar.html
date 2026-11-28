@@ -1,0 +1,25 @@
+{% comment %}Prueba de conocimiento de un RAG AM: pregunta, fragmentos recuperados y respuesta.{% endcomment %}
+<div class="d-flex flex-wrap align-items-center mb-2" style="gap:10px;font-size:.8rem;">
+    <span><b>{{ total_fragmentos }}</b> fragmento(s) indexado(s)</span>
+    {% if rag.api_key_embeddings %}
+        <span class="badge bg-success">Texto + Semántica</span>
+    {% else %}
+        <span class="badge bg-info text-dark">Texto</span>
+    {% endif %}
+    {% if credencial %}<span class="badge bg-secondary">Paga: {{ credencial.nombre }}</span>{% endif %}
+</div>
+<p class="text-muted mb-2" style="font-size:.76rem;">
+    Pregunte lo que le preguntaría un cliente. Se consulta <b>solo este RAG</b> y se le pide al
+    modelo que responda con lo que encontró. Es una llamada real: la paga la ApiKey
+    predeterminada para tareas administrativas —no la del bróker— y queda registrada en
+    <b>Consumo y gasto</b> y en <b>Conversaciones</b>.
+</p>
+<label class="form-label" for="preguntaRag">Pregunta del cliente</label>
+<div class="input-group mb-3">
+    <input type="text" class="form-control" id="preguntaRag" maxlength="500" autocomplete="off"
+           placeholder="¿A qué hora atienden? ¿Cuál es el deducible del plan Magno?">
+    <button class="btn btn-primary" type="button" id="btnPreguntarRag">
+        <i class="fas fa-paper-plane me-2" aria-hidden="true"></i>Preguntar
+    </button>
+</div>
+<div id="respuestaRag" aria-live="polite"></div>

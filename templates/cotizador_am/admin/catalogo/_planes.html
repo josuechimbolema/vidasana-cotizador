@@ -1,0 +1,168 @@
+{% load presentacion_am %}
+{% include 'cotizador_am/admin/catalogo/_contexto_aseguradora.html' %}
+
+<div class="cat-barra" data-filtros="#cat-planes">
+    <div class="cat-buscador">
+        <label class="form-label" for="cat-filtro-planes">Buscar plan</label>
+        <div class="input-group">
+            <span class="input-group-text"><i class="fa fa-search" aria-hidden="true"></i></span>
+            <input type="search" class="form-control" id="cat-filtro-planes" data-filtro-texto
+                   placeholder="Nombre, código o nivel de red…" autocomplete="off" spellcheck="false">
+        </div>
+    </div>
+    <div>
+        <label class="form-label" for="cat-filtro-modalidad">Modalidad</label>
+        <select class="form-select" id="cat-filtro-modalidad" data-filtro-campo="modalidad">
+            <option value="">Todas</option>
+            {% for valor, etiqueta in modalidades %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <span class="form-label d-block" id="cat-estado-etiqueta">Estado</span>
+        <div class="cat-filtros" role="group" aria-labelledby="cat-estado-etiqueta">
+            <button type="button" class="btn btn-sm btn-primary" data-filtro-grupo="" aria-pressed="true">Todos</button>
+            <button type="button" class="btn btn-sm btn-light" data-filtro-grupo="listo" aria-pressed="false">Listos</button>
+            <button type="button" class="btn btn-sm btn-light" data-filtro-grupo="pendiente" aria-pressed="false">Con pendientes</button>
+        </div>
+    </div>
+    {% if padre %}
+        <div class="cat-barra-fin">
+            <button type="button" class="btn btn-success" onclick="formModal(0, 'Nuevo plan', 'add')">
+                <i class="fas fa-plus-circle me-1" aria-hidden="true"></i>Nuevo plan
+            </button>
+        </div>
+    {% endif %}
+</div>
+<p class="cat-resumen-filtro" aria-live="polite"><span data-contador>{{ listado|length }}</span> de {{ listado|length }} plan{{ listado|length|pluralize:"es" }} · {{ n_listos }} listo{{ n_listos|pluralize }} para cotizar</p>
+
+<div class="row g-3 mb-4" id="cat-planes">
+    {% for p in listado %}
+        <div class="col-12 col-xl-6" data-item data-texto="{{ p.nombre }} {{ p.codigo }} {{ p.nivel_referencia }} {{ p.aseguradora.nombre }}"
+             data-modalidad="{{ p.modalidad }}" data-grupo="{% if p.listo %}listo{% else %}pendiente{% endif %}">
+            <article class="card cat-tarjeta cat-plan" aria-labelledby="plan-{{ p.pk }}">
+                <div class="cat-plan-cabecera">
+                    <div class="min-w-0">
+                        {% if not padre %}<span class="cat-plan-codigo d-block">{{ p.aseguradora.nombre }} {{ p.aseguradora.vigencia_anio }}</span>{% endif %}
+                        <h3 class="cat-plan-nombre" id="plan-{{ p.pk }}">{{ p.nombre }}</h3>
+                        <span class="cat-plan-codigo">{{ p.codigo }}{% if p.aseguradora.es_api %} · ID API {% if p.plan_id_vidabuena %}{{ p.plan_id_vidabuena }}{% else %}sin mapear{% endif %}{% endif %}</span>
+                    </div>
+                    {% if p.foto %}
+                        <a href="{{ p.foto.url }}" data-fancybox="catalogo" data-caption="{{ p.nombre }}" class="flex-shrink-0">
+                            <img src="{{ p.foto.url }}" alt="Foto de {{ p.nombre }}" class="cat-foto" width="64" height="44">
+                        </a>
+                    {% endif %}
+                </div>
+                <dl class="cat-datos">
+                    <div><dt>Suma asegurada</dt><dd>{{ p.monto_cobertura|dinero0 }}</dd></div>
+                    <div><dt>Deducible</dt><dd>{{ p.deducible_anual|deducible }}</dd></div>
+                    <div><dt>Modalidad</dt><dd>{{ p.get_modalidad_display }}</dd></div>
+                    <div><dt>Red</dt><dd>{{ p.nivel_referencia|default:"—" }}</dd></div>
+                    <div><dt>Tipo</dt><dd>{{ p.get_tipo_cobertura_display }}</dd></div>
+                </dl>
+                <dl class="cat-metricas">
+                    <div>
+                        <dt>Coberturas</dt>
+                        <dd><a href="?recurso=coberturas&pk_padre={{ p.pk }}">{{ p.n_coberturas }}</a>
+                            <small>{% if p.tarjeta_automatica %}Sin destacadas{% else %}{{ p.n_destacadas }} destacada{{ p.n_destacadas|pluralize }}{% endif %} · {{ p.n_tarjeta }} en la tarjeta</small></dd>
+                    </div>
+                    <div>
+                        <dt>Tarifas</dt>
+                        <dd><a href="?recurso=tarifas&pk_padre={{ p.pk }}">{{ p.tarifas_resumen.total }}</a>
+                            <small class="cat-num">{% if p.tarifas_resumen.total %}De {{ p.tarifas_resumen.desde }} a {{ p.tarifas_resumen.hasta }} años{% else %}Sin edades cubiertas{% endif %}</small></dd>
+                    </div>
+                    <div>
+                        <dt>Dentales con tarifa</dt>
+                        <dd>{% for d in p.tarifas_resumen.dentales_con_tarifa %}{{ d.nombre|cut:"Plan Dental " }}{% if not forloop.last %}, {% endif %}{% empty %}Ninguno{% endfor %}</dd>
+                    </div>
+                    <div>
+                        <dt>Reglas del motor</dt>
+                        <dd>{% if p.n_reglas %}<a href="?recurso=reglas&pk_padre={{ p.aseguradora.pk }}">{{ p.n_reglas }} regla{{ p.n_reglas|pluralize }}</a> lo recomienda{{ p.n_reglas|pluralize:"n" }}{% else %}Ninguna regla{% endif %}</dd>
+                    </div>
+                </dl>
+                <ul class="cat-pendientes" aria-label="Estado del plan">
+                    {% if p.listo %}<li class="cat-etiqueta cat-etiqueta--ok"><i class="fa fa-check" aria-hidden="true"></i>Listo para cotizar</li>{% endif %}
+                    {% for pe in p.pendientes %}
+                        <li class="cat-etiqueta cat-etiqueta--{{ pe.nivel }}"><i class="fa {% if pe.nivel == 'alerta' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %}" aria-hidden="true"></i>{{ pe.texto }}</li>
+                    {% endfor %}
+                </ul>
+                <div class="cat-plan-acciones">
+                    <a href="?recurso=coberturas&pk_padre={{ p.pk }}" class="btn btn-sm btn-primary"><i class="fa fa-list-check me-1" aria-hidden="true"></i>Coberturas</a>
+                    <a href="?recurso=tarifas&pk_padre={{ p.pk }}" class="btn btn-sm btn-primary"><i class="fa fa-table me-1" aria-hidden="true"></i>Tarifas</a>
+                    <button type="button" class="btn btn-sm btn-light" onclick="formModal({{ p.pk }}, 'Editar {{ p.nombre|escapejs }}', 'change')">
+                        <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar plan
+                    </button>
+                    <div class="dropdown ms-auto">
+                        <button class="btn btn-sm btn-light cat-menu-boton" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones para {{ p.nombre }}">
+                            <i class="fas fa-ellipsis-v" aria-hidden="true"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li>
+                                <button type="button" class="dropdown-item" onclick="borrarConArbol({{ p.pk }}, '{{ p.nombre|escapejs }}', 'planes')">
+                                    <i class="fas fa-trash me-2 text-danger" aria-hidden="true"></i>Eliminar plan
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </article>
+        </div>
+    {% empty %}
+        <div class="col-12"><p class="cat-vacio mb-0">Esta aseguradora todavía no tiene planes. Cargá el primero con «Nuevo plan».</p></div>
+    {% endfor %}
+    {% if listado %}
+        <div class="col-12" data-sin-resultados hidden><p class="cat-vacio mb-0">Ningún plan coincide con los filtros.</p></div>
+    {% endif %}
+</div>
+
+{% if listado %}
+<section class="mb-3" aria-labelledby="cat-comparar-titulo">
+    <form method="get" class="cat-barra" role="search">
+        <input type="hidden" name="recurso" value="planes">
+        {% if padre %}<input type="hidden" name="pk_padre" value="{{ padre.pk }}">{% endif %}
+        <div class="cat-buscador">
+            <label class="form-label" for="cat-comparar" id="cat-comparar-titulo">Comparar una cobertura entre estos planes</label>
+            <div class="input-group">
+                <span class="input-group-text"><i class="fa fa-scale-balanced" aria-hidden="true"></i></span>
+                <input type="search" class="form-control" id="cat-comparar" name="buscar" value="{{ buscar }}"
+                       placeholder="Ej.: maternidad, consultas, ambulancia…" autocomplete="off" spellcheck="false">
+                <button class="btn btn-primary" type="submit">Comparar</button>
+            </div>
+        </div>
+        {% if buscar %}<div class="cat-filtros"><a href="?recurso=planes{% if padre %}&pk_padre={{ padre.pk }}{% endif %}" class="btn btn-light">Limpiar</a></div>{% endif %}
+    </form>
+    {% if buscar %}
+        {% if matriz %}
+            <div class="card cat-tarjeta">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 cat-matriz">
+                        <caption class="px-3">{{ matriz|length }} cobertura{{ matriz|length|pluralize }} mencionan «{{ buscar }}». Tocá un valor para editarlo en su plan.</caption>
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="cat-matriz-nombre">Cobertura</th>
+                                {% for p in listado %}<th scope="col">{{ p.nombre }}</th>{% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for fila in matriz %}
+                            <tr>
+                                <th scope="row" class="fw-normal">{{ fila.nombre|truncatechars:110 }}<span class="cat-matriz-cat">{{ fila.categoria }}</span></th>
+                                {% for celda in fila.celdas %}
+                                    <td class="cat-matriz-valor">
+                                        {% if celda.cobertura %}
+                                            <a href="?recurso=coberturas&pk_padre={{ celda.plan.pk }}&q={{ buscar|urlencode }}" class="{% if celda.no_aplica %}cat-tenue{% endif %}">{{ celda.valor|default:"—"|truncatechars:60 }}</a>
+                                            {% if celda.cobertura.destacada %}<i class="fa fa-star ms-1 text-warning" aria-label="Destacada" title="Destacada en la tarjeta"></i>{% endif %}
+                                        {% else %}<span class="cat-tenue">No la tiene</span>{% endif %}
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            <p class="cat-vacio mb-0">Ninguna cobertura de estos planes menciona «{{ buscar }}».</p>
+        {% endif %}
+    {% endif %}
+</section>
+{% endif %}

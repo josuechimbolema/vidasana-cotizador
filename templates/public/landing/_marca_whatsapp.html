@@ -1,0 +1,19 @@
+{% if whatsappempresa %}
+    <div class="wa-widget" id="waWidget">
+        <div class="wa-nube" id="waNube" hidden>
+            <span>{{ wa_nube|default:"¿Le ayudo con su cotización?" }}</span>
+            <button type="button" class="wa-nube-cerrar" id="waNubeCerrar" aria-label="Cerrar aviso">×</button>
+        </div>
+        <a class="wa-fab"
+           href="https://api.whatsapp.com/send?phone={{ whatsappempresa }}&text={{ wa_mensaje|default:'Hola, quisiera informacion sobre los planes de asistencia medica.'|urlencode }}"
+           target="_blank" rel="noopener noreferrer"
+           aria-label="Escribir por WhatsApp a {{ asesorempresa|default:nombreempresa }}"
+           title="Escribir por WhatsApp a {{ asesorempresa|default:nombreempresa }}">
+            <svg class="wa-fab-icono" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M17.47 14.38c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.65-2.05-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.53.15-.18.2-.3.3-.5.1-.2.05-.38-.02-.53-.08-.15-.67-1.61-.92-2.2-.24-.58-.48-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.01-1.04 2.47s1.06 2.86 1.21 3.06c.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.75-.72 2-1.41.25-.69.25-1.28.17-1.41-.07-.13-.27-.2-.57-.35z"/>
+                <path d="M12.04 2C6.6 2 2.18 6.42 2.18 11.86c0 1.74.46 3.44 1.32 4.94L2.1 22l5.34-1.4a9.8 9.8 0 0 0 4.6 1.16h.01c5.43 0 9.85-4.42 9.85-9.86 0-2.63-1.03-5.11-2.89-6.97A9.79 9.79 0 0 0 12.04 2zm0 17.9h-.01a8.2 8.2 0 0 1-4.16-1.14l-.3-.18-3.09.81.83-3.01-.2-.31a8.15 8.15 0 0 1-1.25-4.35c0-4.52 3.68-8.19 8.2-8.19a8.14 8.14 0 0 1 5.79 2.4 8.14 8.14 0 0 1 2.4 5.8c0 4.52-3.68 8.18-8.2 8.18z"/>
+            </svg>
+        </a>
+    </div>
+    <script src="/static/js/public/whatsapp_fab.js?v=1"></script>
+{% endif %}

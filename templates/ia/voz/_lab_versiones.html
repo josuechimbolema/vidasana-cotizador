@@ -1,0 +1,68 @@
+<section class="vsl-ver" data-versiones data-url="{{ request.path }}" data-agente="{{ versiones.agente }}" aria-label="Versiones del agente">
+    <div class="vsl-ver-barra">
+        <div class="vsl-ver-resumen">
+            <span class="vsl-ver-activa">Versión activa <b data-ver-activa>{% if versiones.activa %}v{{ versiones.activa }}{% else %}—{% endif %}</b></span>
+            <button type="button" class="vsl-ver-chip" data-ver-chip aria-expanded="false" aria-controls="verCambios-{{ versiones.agente }}"{% if not versiones.cambios %} hidden{% endif %}>
+                <span data-ver-cambios-texto>{{ versiones.cambios }} cambio{{ versiones.cambios|pluralize }} sin publicar</span>
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="vsl-ver-acciones">
+            <button type="button" class="btn btn-success btn-sm" data-ver-abrir-publicar aria-expanded="false" aria-controls="verPublicar-{{ versiones.agente }}"{% if not versiones.cambios %} disabled{% endif %}>
+                <i class="fas fa-upload" aria-hidden="true"></i> Publicar
+            </button>
+            <button type="button" class="btn btn-light btn-sm" data-ver-descartar{% if not versiones.cambios %} disabled{% endif %}>
+                <i class="fas fa-undo" aria-hidden="true"></i> Descartar borrador
+            </button>
+            <button type="button" class="btn btn-light btn-sm" data-ver-abrir-historial aria-expanded="false" aria-controls="verHistorial-{{ versiones.agente }}">
+                <i class="fas fa-history" aria-hidden="true"></i> Historial
+            </button>
+        </div>
+    </div>
+
+    <form class="vsl-ver-caja vsl-ver-publicar" id="verPublicar-{{ versiones.agente }}" data-ver-publicar hidden autocomplete="off">
+        <label class="vsl-ver-label" for="verNota-{{ versiones.agente }}">Qué cambia en esta versión <small>(nota corta, opcional)</small></label>
+        <div class="vsl-ver-fila">
+            <input type="text" id="verNota-{{ versiones.agente }}" name="nota" maxlength="200" class="form-control form-control-sm"
+                   placeholder="Ej.: saludo más corto y voz más pausada">
+            <button type="submit" class="btn btn-success btn-sm">Publicar y activar</button>
+            <button type="button" class="btn btn-light btn-sm" data-ver-cancelar>Cancelar</button>
+        </div>
+        <p class="vsl-ver-ayuda">Los clientes empiezan a ver la nueva versión apenas la publicas.</p>
+    </form>
+
+    <div class="vsl-ver-caja vsl-ver-confirmar" data-ver-confirmar role="alertdialog" aria-labelledby="verConfirmarTexto-{{ versiones.agente }}" hidden>
+        <p class="vsl-ver-confirmar-texto" id="verConfirmarTexto-{{ versiones.agente }}" data-ver-confirmar-texto></p>
+        <div class="vsl-ver-fila">
+            <button type="button" class="btn btn-primary btn-sm" data-ver-confirmar-si>Confirmar</button>
+            <button type="button" class="btn btn-light btn-sm" data-ver-cancelar>Cancelar</button>
+        </div>
+    </div>
+
+    <div class="vsl-ver-caja vsl-ver-cambios" id="verCambios-{{ versiones.agente }}" data-ver-lista-cambios hidden>
+        <h6 class="vsl-ver-subtitulo">Cambios sin publicar</h6>
+        <ul class="vsl-ver-lista" data-ver-cambios></ul>
+    </div>
+
+    <div class="vsl-ver-caja vsl-ver-historial" id="verHistorial-{{ versiones.agente }}" data-ver-lista-historial hidden>
+        <h6 class="vsl-ver-subtitulo">Historial de versiones</h6>
+        <ol class="vsl-ver-lista" data-ver-historial>
+            {% for v in versiones.historial %}
+                <li class="vsl-ver-item{% if v.activa %} vsl-ver-item-activa{% endif %}">
+                    <div class="vsl-ver-item-info">
+                        <b>v{{ v.numero }}</b>{% if v.activa %} <span class="vsl-ver-etiqueta">Activa</span>{% endif %}
+                        <span class="vsl-ver-meta">{{ v.publicada_en }}{% if v.por %} · {{ v.por }}{% endif %}</span>
+                        {% if v.nota %}<span class="vsl-ver-nota">{{ v.nota }}</span>{% endif %}
+                    </div>
+                    {% if not v.activa %}
+                        <button type="button" class="btn btn-primary btn-sm" data-ver-activar="{{ v.numero }}">Activar</button>
+                    {% endif %}
+                </li>
+            {% empty %}
+                <li class="vsl-ver-vacio">Todavía no hay versiones publicadas.</li>
+            {% endfor %}
+        </ol>
+    </div>
+
+    <p class="vsl-ver-estado{% if versiones.error %} vsl-ver-mal{% endif %}" data-ver-estado role="status" aria-live="polite">{{ versiones.error }}</p>
+</section>

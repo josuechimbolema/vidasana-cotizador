@@ -1,0 +1,32 @@
+Transcripción de voz dentro del navegador (Whisper base) para los navegadores
+cuyo reconocimiento de voz propio no devuelve texto: Opera, Brave y Firefox.
+
+Desde el 2026-09-27 es solo el RESPALDO: en el cotizador público esos
+navegadores mandan cada frase (WAV) al servidor, que la transcribe con Gemini
+Flash-Lite (cotizacion_am_ia/voz/transcripcion.py, acción voz_transcribir):
+~1 s por frase y español correcto, frente a varios segundos y alucinaciones de
+Whisper en el celular. Whisper se usa si el servidor no tiene API Key de Gemini
+o si una transcripción falla (desde ahí, el resto de la llamada). El
+laboratorio de voz sigue con Whisper. En ambos casos chatbot-voz.js descarta
+transcripciones inventadas (texto imposible para la duración o en bucle).
+chatbot-voz.js la usa solo en esos casos; en Chrome, Edge y Safari sigue el
+reconocimiento nativo. No llama a ningún servicio: todo sale de esta carpeta.
+
+Origen (copiados tal cual):
+- @huggingface/transformers 3.8.1 (licencia Apache-2.0): transformers.min.js,
+  ort-wasm-simd-threaded.jsep.wasm y ort-wasm-simd-threaded.jsep.js (es el
+  .mjs del paquete renombrado a .js porque nginx no sirve .mjs como JavaScript).
+  Se usa la 3.8.1 y no la 4.x: la 4.3 en el navegador no carga el tokenizador
+  desde una carpeta local.
+- Modelo onnx-community/whisper-base, cuantizado q8 (Whisper de OpenAI, licencia MIT):
+  modelos/whisper-base/ (config, tokenizer y onnx/encoder_model_quantized.onnx +
+  onnx/decoder_model_merged_quantized.onnx).
+
+whisper-worker.js corre el modelo en un Web Worker (no congela la página).
+
+Medido en Chrome: carga del modelo ~3 s (la primera vez además descarga ~100 MB,
+luego queda en la caché del navegador) y ~2,7 s por frase de 4 s de audio.
+
+Para actualizar: npm pack de @huggingface/transformers, copiar los mismos archivos
+(y el ort-wasm-simd-threaded.* que pida transformers.min.js) y subir la versión
+(?v=) de chatbot-voz.js y de whisper-worker.js.

@@ -1,0 +1,21 @@
+{% if field.field.widget.input_type == 'checkbox' %}
+    <div class="col-lg-{{ col|default:6 }}">
+        <div class="border rounded p-3 h-100">
+            <div class="form-check form-switch mb-1">
+                {{ field }}
+                <label class="form-check-label fw-medium" for="id_{{ field.name }}">{{ field.label }}</label>
+            </div>
+            {% if field.help_text %}<div class="form-text small mt-0">{{ field.help_text }}</div>{% endif %}
+            <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+        </div>
+    </div>
+{% else %}
+    <div class="col-lg-{{ col|default:6 }}">
+        <div class="mb-2">
+            <label class="form-label small mb-1" for="id_{{ field.name }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text small">{{ field.help_text }}</div>{% endif %}
+            <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+        </div>
+    </div>
+{% endif %}

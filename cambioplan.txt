@@ -1,0 +1,1224 @@
+﻿===== .\core\custom_models.py
+from datetime import datetime
+
+from django import forms
+from django.core.validators import FileExtensionValidator
+from django.db import models
+from django.db.models import Value
+from django.forms.widgets import DateTimeBaseInput
+from django.utils.html import strip_tags
+from django.utils.safestring import mark_safe
+from django_select2.forms import ModelSelect2Widget, Select2Widget, Select2MultipleWidget, ModelSelect2MultipleWidget
+from for_django_projects.form_utils.forms import BetterForm, BetterModelForm
+
+from core.constantes import SIMBOLO_MONEDA
+from core.funciones_adicionales import customgetattr
+from backcotizador.settings import AUTH_USER_MODEL
+
+
+class CustomValueDb(Value):
+    def __init__(self, value):
+        from django.db.models import IntegerField, CharField, FloatField, DecimalField, BooleanField
+        output_field = None
+        type_value = type(value).__name__.lower()
+        if "int" in type_value:
+            output_field = IntegerField()
+        if "str" in type_value:
+            output_field = CharField()
+        if "float" in type_value:
+            output_field = FloatField()
+        if "decimal" in type_value:
+            output_field = DecimalField()
+        if "bool" in type_value:
+            output_field = BooleanField()
+        super().__init__(value, output_field=output_field)
+
+
+class NormalModel(models.Model):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Campos diferidos (via .only()/.defer() o values_list parciales) â€” si
+        # tocamos su atributo, Django dispara refresh_from_db() que re-instancia
+        # el modelo â†’ nuevo __init__ â†’ loop infinito. Los salteamos y listo:
+        # los _boolhtml/_money/_a_tag no son criticos si el campo ni siquiera
+        # esta cargado en la instancia.
+        deferred_fields = set()
+        try:
+            deferred_fields = self.get_deferred_fields()
+        except Exception:
+            pass
+        for x in self._meta.fields:
+            f = x.name
+            if f in deferred_fields:
+                continue
+            if isinstance(self._meta.get_field(f), models.BooleanField):
+                is_true = customgetattr(self, f)
+                if is_true == None:
+                    t = 'fas fa-clock text-info'
+                else:
+                    t = 'fa-check-circle text-success' if is_true else 'fa-times-circle text-secondary'
+                setattr(self, '%s_boolhtml' % f, mark_safe('<i class="fas ' + t + '"></i>'))
+                t = "HABILITADO" if is_true else "DESHABILITADO"
+                setattr(self, '%s_texthtml' % f, t)
+                t = "SÃ­" if is_true else "No"
+                setattr(self, '%s_yesorno' % f, t)
+            if isinstance(self._meta.get_field(f), models.DecimalField):
+                t = customgetattr(self, f)
+                if t != None:
+                    setattr(self, '%s_unlocalize' % f, str(t).replace(',', '.'))
+                    setattr(self, '%s_money' % f, "{}{}".format(SIMBOLO_MONEDA, str(t).replace(',', '.')))
+                    t = int(float(customgetattr(self, f)))
+                    setattr(self, '%s_integer' % f, t)
+            if isinstance(self._meta.get_field(f), models.FileField):
+                file = getattr(self, f)
+                if file:
+                    archivo_icon = '<i class="far fa-file"></i>'
+                    extension = str(file.name.split('.')[-1]).lower()
+                    if extension in ('svg', 'jpg', 'jpeg', 'png', 'tiff', "jfif", 'gif', 'bmp'):
+                        archivo_icon = '<i class="far fa-file-image"></i>'
+                    elif extension in ('doc', 'docx'):
+                        archivo_icon = '<i class="far fa-file-word"></i>'
+                    elif extension in ('xls', 'xlsx'):
+                        archivo_icon = '<i class="far fa-file-excel"></i>'
+                    elif extension in ('csv', ):
+                        archivo_icon = '<i class="fas fa-file-csv"></i>'
+                    elif extension in ('pptx', 'pptm', 'ppt'):
+                        archivo_icon = '<i class="far fa-file-powerpoint"></i>'
+                    elif extension in ('pdf',):
+                        archivo_icon = '<i class="far fa-file-pdf"></i>'
+                    elif extension in ('c', 'cpp', 'cxx', 'class','cmd', 'bat', 'html', 'css', 'js', 'sh'):
+                        archivo_icon = '<i class="far fa-file-code"></i>'
+
+                    setattr(self, '%s_a_tag' % f, mark_safe(
+                        '<a target="_blank" href="{}">{} descargar</a>'.format(file.url, archivo_icon)
+                    ))
+                    setattr(self, '%s_icon' % f, mark_safe(archivo_icon))
+                    setattr(self, '%s_is_image' % f, extension in ('svg', 'jpg', 'jpeg', 'png', 'tiff', "jfif", 'gif', 'bmp'))
+
+    def get_registros_auditoria(self):
+        from django.contrib.contenttypes.models import ContentType
+        from seguridad.models import AudiUsuarioTabla
+        return AudiUsuarioTabla.objects.filter(
+            content_type__id=ContentType.objects.get_for_model(self).id,
+            object_id=self.id
+        )
+
+    def get_log_entries(self):
+        from django.contrib.contenttypes.models import ContentType
+        from django.contrib.admin.models import LogEntry
+        return LogEntry.objects.filter(
+            content_type_id=ContentType.objects.get_for_model(self).id,
+            object_id=self.id
+        )
+
+    class Meta:
+        abstract = True
+
+
+class ModeloBase(NormalModel):
+    usuario_creacion = models.ForeignKey(AUTH_USER_MODEL, on_delete=models.CASCADE, blank=True, null=True, related_name='+')
+    fecha_registro = models.DateTimeField(verbose_name="Fecha de Registro", auto_now_add=True, editable=False)
+    usuario_modificacion = models.ForeignKey(AUTH_USER_MODEL, on_delete=models.CASCADE, blank=True, null=True, related_name='+')
+    fecha_modificacion = models.DateTimeField(verbose_name="Fecha de Registro", blank=True, null=True, editable=False)
+    status = models.BooleanField(default=True, editable=False)
+    # Empresa (tenant) desde la que se originÃ³ el dato. Es AUDITORÃA de origen, no el
+    # criterio de alcance: los modelos que pertenecen a una empresa declaran su propia FK
+    # `empresa`. Se autopuebla desde el request y nunca se edita a mano.
+    tenant_origen = models.ForeignKey(
+        'seguridad.Empresa', editable=False, related_name='+', on_delete=models.SET_NULL,
+        blank=True, null=True, verbose_name='Empresa de origen',
+    )
+
+    def save(self, *args, **kwargs):
+        from core.custom_middleware import get_current_request
+        request = kwargs.pop('request', None) or get_current_request()
+        fecha_registro = fecha_modificacion = datetime.now()
+        update_fields = None
+        # Determinar el usuario autenticado si el request existe
+        usuario_id = None
+        if request and hasattr(request, 'user') and request.user.is_authenticated:
+            usuario_id = request.user.id
+
+        # Empresa de origen: se sella una sola vez, al crear. Fuera de un request
+        # (comando, cron, hilo de fondo) queda en NULL a propÃ³sito â€” nunca se adivina.
+        if request is not None and not getattr(self, 'tenant_origen_id', None):
+            empresa = getattr(request, 'empresa', None)
+            if empresa is not None and getattr(empresa, 'pk', None):
+                self.tenant_origen_id = empresa.pk
+
+        for key, value in kwargs.items():
+            if 'usuario_id' == key:
+                usuario_id = value
+            if 'fecha_modificacion' == key:
+                fecha_modificacion = value
+            if 'fecha_registro' == key:
+                fecha_registro = value
+            if 'update_fields' == key:
+                update_fields = value
+
+        if self.pk:
+            self.fecha_modificacion = fecha_modificacion
+            if usuario_id:
+                self.usuario_modificacion_id = usuario_id
+            if update_fields is not None:
+                update_fields = [*update_fields, 'usuario_modificacion_id', 'fecha_modificacion']
+                kwargs['update_fields'] = list(set(update_fields))
+        else:
+            # fecha_registro es DateTimeField â†’ guardamos datetime completo (no sÃ³lo date)
+            # para no perder la hora. El atributo transitorio hora_registro se sigue
+            # exponiendo para compatibilidad con plantillas/cÃ³digo legacy.
+            self.fecha_registro = fecha_registro
+            self.hora_registro = fecha_registro.time()
+            if usuario_id:
+                self.usuario_creacion_id = usuario_id
+
+        # super(ModeloBase, self).save(*args, **kwargs)
+        models.Model.save(self, update_fields=update_fields)
+
+    class Meta:
+        abstract = True
+
+
+class MySelect2Widget(ModelSelect2Widget):
+    search_fields = []
+
+    def __init__(self, searchs=None, *args, **kwargs):
+        self.search_fields = searchs
+        super().__init__(*args, **kwargs)
+
+class MySelect2MultipleWidget(ModelSelect2MultipleWidget):
+    search_fields = []
+
+    def __init__(self, searchs=None, *args, **kwargs):
+        self.search_fields = searchs
+        super().__init__(*args, **kwargs)
+
+class FormError(Exception):
+    def __init__(self, form, prefix="", sufix=""):
+        super().__init__("Error en el formulario")
+        if isinstance(form, list) or isinstance(form, tuple):
+            self.errors = []
+            for x in form:
+                for k, v in x.errors.items():
+                    self.errors.append({prefix+k+sufix: v[0]})
+        else:
+            self.errors = [{prefix+k+sufix: v[0]} for k, v in form.errors.items()]
+        self.dict_error = {
+            'error': True,
+            "form": self.errors,
+            "message": "Datos incorrectos, revise la informaciÃ³n registrada."
+        }
+
+
+class ExecFunctionError(Exception):
+    def __init__(self, function, message, **kwargs):
+        super().__init__(message)
+        function(**kwargs)
+
+
+class CustomDateInput(DateTimeBaseInput):
+    def format_value(self, value):
+        return str(value or '')
+
+
+class FormParent:
+
+    class Media:
+        css = {
+            'all': ('/static/assets/plugins/switchery/switchery.min.css', )
+        }
+        js = (
+            '/static/assets/plugins/switchery/switchery.min.js',
+            '/static/js/renderSwicheryControl.js',
+            # '/static/assets/plugins/select2/js/select2.full.min.js',
+            # '/static/assets/plugins/select2/js/i18n/es.js',
+            # '/static/assets/plugins/dropify/js/dropify.min.js',
+            # '/static/js/form-controls-init.js',
+            '/static/js/forms.js?v=11',
+            # '/static/panel/js/inline_forms.js?v=2',
+        )
+
+    def __init__(self, *args, **kwargs):
+        self.request = kwargs.pop('request', None)
+        self.ver = kwargs.pop('ver', False)
+        self.editando = bool('instance' in kwargs and kwargs.get("instance") and kwargs.get("instance").id)
+        customStep = kwargs.pop('customStep', None)
+        cantCharsSelect2 = kwargs.pop('cantCharsSelect2', {})
+        addDataNameInput = kwargs.pop('addDataNameInput', False)
+        select2_req = kwargs.pop('select2_req', [])#listado d campos que deban tener select2 ajax
+        no_requeridos = kwargs.pop('no_requeridos', [])#listado d campos que no quieran q sean requeridos en el form
+        requeridos = kwargs.pop('requeridos', [])#listado d campos que x defecto son requeridos pero quiere q no lo sean en el form
+        campos = kwargs.pop('campos', [])#listado d campos con su widget customizado
+        querysets = kwargs.pop('querysets', {})#listado d campos con un queryset filtrado
+        no_switchery = kwargs.pop('no_switchery', [])#listado d campos BooleanField que no quieran q se dibujen con switchery en el form
+        no_select2 = kwargs.pop('no_select2', [])#listado d campos que no quieran q se renderice con la librerÃ­a select2
+        inlines = kwargs.pop('inlines', [])
+        select2_simple = kwargs.pop('select2_simple', [])
+
+        # AHORA puedes usar self.instance de forma segura
+        if self.editando:
+            self.instancia = kwargs['instance']
+        super(FormParent, self).__init__(*args, **kwargs)
+
+        if inlines:
+            self.inlines = inlines
+            if self.editando and len(args) == 0:
+                instancia = self.instance
+                if hasattr(self, 'inlines'):
+                    for i in range(len(self.inlines)):
+                        Formset = self.inlines[i]["formset"]
+                        self.inlines[i]["formset"] = Formset(instance=instancia)
+        for w in campos:
+            self.fields[w['field']] = w['widget']
+        if type(no_requeridos).__name__.lower() in ("list", "tuple"):
+            for nr in no_requeridos:
+                self.fields[nr].required = False
+        for r in requeridos:
+            self.fields[r].required = True
+        for k, v in querysets.items():
+            self.fields[k].queryset = v
+        if hasattr(self, "Meta"):
+            Modelo = self.Meta.model
+            nombre_app, nombre_model = Modelo._meta.app_label, Modelo._meta.model_name
+        for k, v in self.fields.items():
+            field = self.fields[k]
+            if isinstance(field.widget, forms.FileInput) and hasattr(self, '_meta') and hasattr(self._meta.model._meta.get_field(k), "validators"):
+                extensions = []
+                for x in self._meta.model._meta.get_field(k).validators:
+                    if isinstance(x, FileExtensionValidator):
+                        extensions.append(",".join([f".{ext}" for ext in x.allowed_extensions]))
+                if len(extensions) > 0:
+                    self.fields[k].widget.attrs["accept"] = ",".join(extensions)
+                    self.fields[k].widget.attrs["data-allowed-file-extensions"] = " ".join(extensions).replace(".", "").replace(",", " ")
+                if self.editando and getattr(self.instance, k) and hasattr(getattr(self.instance, k), "url"):
+                    self.fields[k].widget.attrs["data-default-file"] = getattr(getattr(self.instance, k), "url")
+            if no_requeridos == "__all__":
+                self.fields[k].required = False
+            if isinstance(field, forms.DateField):
+                self.fields[k].widget = CustomDateInput()
+                self.fields[k].widget.input_type = "date"
+            if isinstance(field, forms.TimeField) or isinstance(field.widget, forms.TimeInput):
+                self.fields[k].widget.input_type = "time"
+            if (isinstance(field, forms.ModelMultipleChoiceField) or isinstance(field, forms.ModelChoiceField)) and not field.widget.is_hidden:
+                # TheMySelect2 = MySelect2MultipleWidget if isinstance(field, forms.ModelMultipleChoiceField) else MySelect2Widget
+                # TheSelect2 = Select2MultipleWidget if isinstance(field,
+                #                                                    forms.ModelMultipleChoiceField) else Select2Widget
+                if hasattr(field, 'queryset') and not k in no_select2:
+                    self.fields[k].widget.attrs['class'] = "select2"
+                    # if hasattr(field.queryset.model, 'status'):
+                    #     self.fields[k].queryset = self.fields[k].queryset.filter(status=True)
+                    # cantReg = self.fields[k].queryset.count()
+                    # if k in select2_req and hasattr(self, "Meta"):
+                    #     choices_searchs = customgetattr(Modelo, '{}_choices_searchs'.format(k))
+                    #     dependent_fields = {}
+                    #     if hasattr(Modelo, '{}_dependent_fields'.format(k)):
+                    #         dependent_fields = customgetattr(Modelo, '{}_dependent_fields'.format(k))
+                    #     if not isinstance(dependent_fields, dict):
+                    #         raise ValueError("La funciÃ³n {} en {}.{} debe ser un diccionario.".format(
+                    #             '{}_dependent_fields'.format(k), nombre_app, nombre_model))
+                    #     if (isinstance(choices_searchs, list) or isinstance(choices_searchs, tuple)) and len(
+                    #             choices_searchs) > 0:
+                    #         self.fields[k].widget = TheMySelect2(searchs=choices_searchs,
+                    #                                              dependent_fields=dependent_fields,
+                    #                                              queryset=self.fields[k].queryset,
+                    #                                              choices=field.choices,
+                    #                                              attrs={'data-width': '100%', 'data-minimum-input-length': 1, 'data-language': 'es', 'data-ajax--delay': "500", "data-ajax--cache": "false"},
+                    #                                              max_results=20)
+                    #     else:
+                    #         self.fields[k].widget = TheSelect2(choices=field.choices,
+                    #                                            attrs={'data-width': '100%', 'data-language': 'es'})
+                    # else:
+                    #     if hasattr(self, "Meta"):
+                    #         if (cantReg <= 20) or not hasattr(Modelo, '{}_choices_searchs'.format(k)):
+                    #             self.fields[k].widget = TheSelect2(choices=field.choices, attrs={'data-width': '100%', 'data-language': 'es'})
+                    #         elif cantReg > 20 and hasattr(Modelo, '{}_choices_searchs'.format(k)):
+                    #             choices_searchs = customgetattr(Modelo, '{}_choices_searchs'.format(k))
+                    #             dependent_fields = {}
+                    #             if hasattr(Modelo, '{}_dependent_fields'.format(k)):
+                    #                 dependent_fields = customgetattr(Modelo, '{}_dependent_fields'.format(k))
+                    #             if not isinstance(dependent_fields, dict):
+                    #                 raise ValueError("La funciÃ³n {} en {}.{} debe ser un diccionario.".format('{}_dependent_fields'.format(k), nombre_app, nombre_model))
+                    #             if (isinstance(choices_searchs, list) or isinstance(choices_searchs, tuple)) and len(choices_searchs) > 0:
+                    #                 self.fields[k].widget = TheMySelect2(searchs=choices_searchs,
+                    #                                                         dependent_fields=dependent_fields,
+                    #                                                      queryset=self.fields[k].queryset,
+                    #                                                      choices=field.choices,
+                    #                                                      attrs={'data-width': '100%', 'data-minimum-input-length': 1, 'data-language': 'es', 'data-ajax--delay': "500", "data-ajax--cache": "false"}, max_results=20)
+                    #             else:
+                    #                 raise ValueError("La funciÃ³n {} en {}.{} debe ser una lista o tupla.".format('{}_choices_searchs'.format(k), nombre_app, nombre_model))
+                else:
+                    self.fields[k].widget.attrs['class'] = "form-control"
+            elif isinstance(field, forms.TypedChoiceField):
+                if hasattr(field, 'choices'):
+                    if len(field.choices) > 10:
+                        self.fields[k].widget.attrs['class'] = "select2"
+                        # self.fields[k].widget = Select2Widget(choices=field.choices, attrs={'data-width': '100%', 'data-minimum-input-length': 1})
+                    else:
+                        self.fields[k].widget.attrs['class'] = "form-control"
+            elif isinstance(field, forms.MultipleChoiceField):
+                if hasattr(field, 'choices'):
+                    self.fields[k].widget.attrs['class'] = "select2"
+                    # self.fields[k].widget = Select2MultipleWidget(choices=field.choices, attrs={'data-width': '100%', 'data-language': 'es', 'data-minimum-input-length': 1})
+            elif (isinstance(field.widget, forms.CheckboxInput) or isinstance(field.widget, forms.CheckboxSelectMultiple)) and not(k in no_switchery):
+                self.fields[k].widget.attrs['class'] = "js-switch"
+                self.fields[k].widget.attrs['data-render'] = "switchery"
+                self.fields[k].widget.attrs['data-theme'] = "default"
+            else:
+                self.fields[k].widget.attrs['class'] = "form-control"
+            if isinstance(field.widget, forms.Textarea):
+                if not 'rows' in self.fields[k].widget.attrs:
+                    self.fields[k].widget.attrs['rows'] = "2"
+            if self.fields[k].required and self.fields[k].label:
+                self.fields[k].label = mark_safe(self.fields[k].label + '<span style="color:red;margin-left:2px;"><strong>*</strong></span>')
+            if self.ver:
+                self.fields[k].widget.attrs['readonly'] = "readonly"
+            if not 'col' in self.fields[k].widget.attrs:
+                self.fields[k].widget.attrs['col'] = "12"
+            if addDataNameInput:
+                self.fields[k].widget.attrs['data-nameinput'] = k
+            if k in select2_simple:
+                self.fields[k].widget.attrs['class'] = "jselect2"
+
+        for f in self.fieldsets:
+            step = f.name
+            for ff in f.boundfields:
+                k = ff.name
+                if self.fields[k].required:
+                    self.fields[k].widget.attrs['data-parsley-required'] = "true"
+                self.fields[k].widget.attrs['data-parsley-group'] = customStep or step
+                self.fields[k].widget.attrs['data-parsley-required-message'] = strip_tags("{} es obligatorio".format(
+                    self.fields[k].label))
+
+class FormCustom:
+
+    class Media:
+        css = {
+            'all': ('/static/assets/plugins/switchery/switchery.min.css', )
+        }
+        js = (
+            '/static/assets/plugins/switchery/switchery.min.js',
+            '/static/js/renderSwicheryControl.js',
+            # '/static/assets/plugins/select2/js/select2.full.min.js',
+            # '/static/assets/plugins/select2/js/i18n/es.js',
+            # '/static/assets/plugins/dropify/js/dropify.min.js',
+            # '/static/js/form-controls-init.js',
+            # '/static/js/forms.js?v=11',
+            # '/static/panel/js/inline_forms.js?v=2',
+        )
+
+    def __init__(self, *args, **kwargs):
+        self.request = kwargs.pop('request', None)
+        self.ver = kwargs.pop('ver', False)
+        self.instance = kwargs.pop('instance', None)
+        customStep = kwargs.pop('customStep', None)
+        cantCharsSelect2 = kwargs.pop('cantCharsSelect2', {})
+        addDataNameInput = kwargs.pop('addDataNameInput', False)
+        select2_req = kwargs.pop('select2_req', [])#listado d campos que deban tener select2 ajax
+        no_requeridos = kwargs.pop('no_requeridos', [])#listado d campos que no quieran q sean requeridos en el form
+        requeridos = kwargs.pop('requeridos', [])#listado d campos que x defecto son requeridos pero quiere q no lo sean en el form
+        campos = kwargs.pop('campos', [])#listado d campos con su widget customizado
+        querysets = kwargs.pop('querysets', {})#listado d campos con un queryset filtrado
+        no_switchery = kwargs.pop('no_switchery', [])#listado d campos BooleanField que no quieran q se dibujen con switchery en el form
+        no_select2 = kwargs.pop('no_select2', [])#listado d campos que no quieran q se renderice con la librerÃ­a select2
+        select2_simple = kwargs.pop('select2_simple', [])
+        inlines = kwargs.pop('inlines', [])
+
+        super(FormCustom, self).__init__(*args, **kwargs)
+
+        if inlines:
+            self.inlines = inlines
+            if self.instance and len(args) == 0:
+                instancia = self.instance
+                if hasattr(self, 'inlines'):
+                    for i in range(len(self.inlines)):
+                        Formset = self.inlines[i]["formset"]
+                        self.inlines[i]["formset"] = Formset(instance=instancia)
+        for w in campos:
+            self.fields[w['field']] = w['widget']
+        if type(no_requeridos).__name__.lower() in ("list", "tuple"):
+            for nr in no_requeridos:
+                self.fields[nr].required = False
+        for r in requeridos:
+            self.fields[r].required = True
+        for k, v in querysets.items():
+            self.fields[k].queryset = v
+        if hasattr(self, "Meta"):
+            Modelo = self.Meta.model
+            nombre_app, nombre_model = Modelo._meta.app_label, Modelo._meta.model_name
+        for k, v in self.fields.items():
+            field = self.fields[k]
+            if isinstance(field.widget, forms.FileInput) and hasattr(self, '_meta') and hasattr(self._meta.model._meta.get_field(k), "validators"):
+                extensions = []
+                for x in self._meta.model._meta.get_field(k).validators:
+                    if isinstance(x, FileExtensionValidator):
+                        extensions.append(",".join([f".{ext}" for ext in x.allowed_extensions]))
+                if len(extensions) > 0:
+                    self.fields[k].widget.attrs["accept"] = ",".join(extensions)
+                    self.fields[k].widget.attrs["data-allowed-file-extensions"] = " ".join(extensions).replace(".", "").replace(",", " ")
+                if self.editando and getattr(self.instance, k) and hasattr(getattr(self.instance, k), "url"):
+                    self.fields[k].widget.attrs["data-default-file"] = getattr(getattr(self.instance, k), "url")
+            if no_requeridos == "__all__":
+                self.fields[k].required = False
+            if isinstance(field, forms.DateField):
+                attrs_ = self.fields[k].widget.attrs
+                self.fields[k].widget = CustomDateInput(attrs={'type': 'date'})
+                self.fields[k].widget.attrs = attrs_
+                # Personalizar el valor inicial si estÃ¡ presente en los datos iniciales del formulario
+                if k in self.initial:
+                    if self.initial.get(k):
+                        fecha_str = self.initial[k].strftime('%Y-%m-%d')
+                        self.initial[k] = fecha_str
+            if isinstance(field, forms.TimeField) or isinstance(field.widget, forms.TimeInput):
+                self.fields[k].widget.input_type = "time"
+            if (isinstance(field, forms.ModelMultipleChoiceField) or isinstance(field, forms.ModelChoiceField)) and not field.widget.is_hidden:
+                # TheMySelect2 = MySelect2MultipleWidget if isinstance(field, forms.ModelMultipleChoiceField) else MySelect2Widget
+                # TheSelect2 = Select2MultipleWidget if isinstance(field,
+                #                                                    forms.ModelMultipleChoiceField) else Select2Widget
+                if hasattr(field, 'queryset') and not k in no_select2:
+                    self.fields[k].widget.attrs['class'] = "select2"
+                else:
+                    self.fields[k].widget.attrs['class'] = "form-control"
+            elif isinstance(field, forms.TypedChoiceField):
+                if hasattr(field, 'choices'):
+                    if len(field.choices) > 10:
+                        self.fields[k].widget.attrs['class'] = "select2"
+                        # self.fields[k].widget = Select2Widget(choices=field.choices, attrs={'data-width': '100%', 'data-minimum-input-length': 1})
+                    else:
+                        self.fields[k].widget.attrs['class'] = "form-control"
+            elif isinstance(field, forms.MultipleChoiceField):
+                if hasattr(field, 'choices'):
+                    self.fields[k].widget.attrs['class'] = "select2"
+                    # self.fields[k].widget = Select2MultipleWidget(choices=field.choices, attrs={'data-width': '100%', 'data-language': 'es', 'data-minimum-input-length': 1})
+            elif (isinstance(field.widget, forms.CheckboxInput) or isinstance(field.widget, forms.CheckboxSelectMultiple)) and not (k in no_switchery):
+                self.fields[k].widget.attrs['class'] = "js-switch"
+                self.fields[k].widget.attrs['data-render'] = "switchery"
+                self.fields[k].widget.attrs['data-theme'] = "default"
+            elif not isinstance(field, forms.FileField):
+                self.fields[k].widget.attrs['class'] = "form-control"
+            if isinstance(field.widget, forms.Textarea):
+                if not 'rows' in self.fields[k].widget.attrs:
+                    self.fields[k].widget.attrs['rows'] = "2"
+            if self.fields[k].required and self.fields[k].label:
+                self.fields[k].label = mark_safe(self.fields[k].label + '<span style="color:red;margin-left:2px;"><strong>*</strong></span>')
+            if self.ver:
+                self.fields[k].widget.attrs['readonly'] = "readonly"
+            if not 'col' in self.fields[k].widget.attrs:
+                self.fields[k].widget.attrs['col'] = "12"
+            if addDataNameInput:
+                self.fields[k].widget.attrs['data-nameinput'] = k
+            if k in select2_simple:
+                self.fields[k].widget.attrs['class'] = "jselect2"
+
+        for f in self.fieldsets:
+            step = f.name
+            for ff in f.boundfields:
+                k = ff.name
+                if self.fields[k].required:
+                    self.fields[k].widget.attrs['data-parsley-required'] = "true"
+                self.fields[k].widget.attrs['data-parsley-group'] = customStep or step
+                self.fields[k].widget.attrs['data-parsley-required-message'] = strip_tags("{} es obligatorio".format(
+                    self.fields[k].label))
+
+
+class FormBase(FormCustom, BetterForm):
+    pass
+
+
+class ModelFormBase(FormParent, BetterModelForm):
+
+    def is_valid(self):
+        is_valid = super(ModelFormBase, self).is_valid()
+        form = self
+        if hasattr(form, 'inlines'):
+            for inline in form.inlines:
+                Formset = inline["formset"]
+                formset = Formset(self.data, self.files, instance=self.instance if self.editando else None)
+                is_valid = is_valid and formset.is_valid()
+                errors = {}
+                for i in range(len(formset.errors)):
+                    e = formset.errors[i]
+                    for k, v in e.items():
+                        errors['{}-{}-{}'.format(formset.prefix, i, k)] = v
+                self.errors.update(
+                    errors
+                )
+        return is_valid
+
+    def save(self, commit=True):
+
+        if self.request:
+            if self.instance.pk:
+                self.instance.usuario_modificacion = self.request.user
+            else:
+                self.instance.usuario_creacion = self.request.user
+
+        obj = super(ModelFormBase, self).save(commit=commit)
+        if commit:
+            obj.save()
+            self._save_m2m()  # Guardar relaciones many-to-many si las hay
+
+        form = self
+        if hasattr(form, 'inlines'):
+            for inline in form.inlines:
+                Formset = inline["formset"]
+                formset = Formset(self.data, self.files, instance=obj)
+                if formset.is_valid():
+                    formset.save()
+        return obj
+===== .\cotizador_am\admin_urls.py
+"""URLs administrativas del cotizador AM (back-office).
+
+Estructura:
+  cotizador_am_urls = (..)  â† tuple para el menÃº (igual patrÃ³n que seguridad_urls)
+  urlpatterns        â† URLs del mÃ³dulo
+
+Bajo `/cotimedica/admin/`:
+  catalogo/?recurso=aseguradoras|planes|planes_dentales|coberturas|tarifas|procedimientos
+  cotizaciones/    â† lista unificada: cada fila es un grupo (titular + acompaÃ±antes).
+
+La emision NO se hace desde aca: el boton "Ir a emitir" de cada cotizacion lleva al
+cliente al dominio de su asesor (/cotizar/emitir/), que es donde vive el cotizador.
+"""
+from django.urls import re_path
+
+from cotizador_am.admin_views import (
+    catalogo_view,
+    cotizaciones_admin_view,
+    clientes_admin_view,
+    cotizaciones_listas_view,
+    cotizaciones_pendientes_view,
+    cotizaciones_archivadas_view,
+    emisiones_admin_view,
+)
+from cotizador_am.view_trazabilidad_am import trazabilidad_am_view
+
+# Tuple para el menÃº (igual que seguridad_urls / chubb / etc.)
+cotizador_am_urls = (
+    {
+        'nombre': 'CatÃ¡logo',
+        'url': 'catalogo/',
+        'vista': catalogo_view,
+    },
+    {
+        'nombre': 'Cotizaciones',
+        'url': 'cotizaciones/',
+        'vista': cotizaciones_admin_view,
+    },
+    {
+        # Los dos momentos del trabajo del asesor, cada uno con su URL y su entrada
+        # de menu: lo que ya se puede emitir y lo que hay que seguir.
+        'nombre': 'Cotizaciones Listas',
+        'url': 'cotizaciones-listas/',
+        'vista': cotizaciones_listas_view,
+    },
+    {
+        'nombre': 'Cotizaciones Pendientes',
+        'url': 'cotizaciones-pendientes/',
+        'vista': cotizaciones_pendientes_view,
+    },
+    {
+        'nombre': 'Cotizaciones Archivadas',
+        'url': 'cotizaciones-archivadas/',
+        'vista': cotizaciones_archivadas_view,
+    },
+    {
+        'nombre': 'Emisiones',
+        'url': 'emisiones/',
+        'vista': emisiones_admin_view,
+    },
+    {
+        # Las personas que cotizan y emiten. No son usuarios del sistema: viven en
+        # `cotizador_am.Cliente` y se acotan por `tenant_origen`.
+        'nombre': 'Clientes',
+        'url': 'clientes/',
+        'vista': clientes_admin_view,
+    },
+    {
+        'nombre': 'Trazabilidad',
+        'url': 'trazabilidad/',
+        'vista': trazabilidad_am_view,
+    },
+)
+
+urlpatterns = []
+for u in cotizador_am_urls:
+    urlpatterns.append(re_path(r'^{}$'.format(u['url']), u['vista']))
+===== .\cotizador_am\admin_views\emisiones.py
+# -*- coding: utf-8 -*-
+"""Listado de emisiones del back-office.
+
+Hasta ahora lo emitido solo se veÃ­a entrando por su cotizaciÃ³n, una por una, o leyendo la
+trazabilidad de las llamadas a la API. Esta pantalla responde la pregunta que faltaba: quÃ©
+se emitiÃ³, para quiÃ©n y cÃ³mo saliÃ³.
+
+El DETALLE no se duplica: el modal es el mismo partial que ya usa Cotizaciones AM
+(`?action=emision&id=<cotizacion>`), con el payload enviado, la respuesta de la aseguradora
+y â€”para el superusuarioâ€” los intentos previos y las trazas HTTP.
+"""
+from datetime import date, datetime
+from decimal import Decimal
+
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q, Sum
+
+from core.funciones import addData, paginador, secure_module
+from django.shortcuts import render
+
+from core.funciones_entorno import filtrar_por_entorno
+from cotizador_am.admin_views._alcance import cotizaciones_visibles
+from cotizador_am.models import CotizacionPlanAM, EmisionAM, ESTADO_EMISION_AM_CHOICES
+
+
+@login_required
+@secure_module
+def emisiones_admin_view(request):
+    data = {
+        'titulo': 'Emisiones',
+        'descripcion': 'Lo que se emitiÃ³ contra la aseguradora, y cÃ³mo respondiÃ³.',
+        'modulo': 'Cotizador',
+        'ruta': request.path,
+        'fecha': str(date.today()),
+    }
+    addData(request, data)
+
+    hoy = date.today()
+    try:
+        desde = datetime.strptime(request.GET.get('desde', ''), '%Y-%m-%d').date()
+    except ValueError:
+        desde = hoy.replace(day=1)
+    try:
+        hasta = datetime.strptime(request.GET.get('hasta', ''), '%Y-%m-%d').date()
+    except ValueError:
+        hasta = hoy
+
+    filtros = Q(status=True, fecha_registro__date__gte=desde, fecha_registro__date__lte=hasta)
+    url_vars = '&desde=%s&hasta=%s' % (desde, hasta)
+
+    criterio = request.GET.get('criterio', '').strip()
+    if criterio:
+        filtros &= (Q(contratante_nombre__icontains=criterio) |
+                    Q(contratante_identificacion__icontains=criterio) |
+                    Q(policy_number__icontains=criterio) |
+                    Q(cotizacion__numero_cotizacion__icontains=criterio))
+        data['criterio'] = criterio
+        url_vars += '&criterio=' + criterio
+
+    estado = request.GET.get('estado', '').strip()
+    if estado:
+        filtros &= Q(estado=estado)
+        data['estado'] = estado
+        url_vars += '&estado=' + estado
+
+    # Mismo alcance que las cotizaciones (core/funciones_entorno.py).
+    listado = (cotizaciones_visibles(request, EmisionAM).filter(filtros)
+               .select_related('empresa', 'aseguradora', 'plan', 'plan_cotizado',
+                               'cotizacion', 'asegurado')
+               .order_by('-pk'))
+    listado, url_vars = filtrar_por_entorno(request, listado, data, url_vars)
+
+    resumen = listado.aggregate(
+        total=Count('id'),
+        creadas=Count('id', filter=Q(estado='CREADA')),
+        con_error=Count('id', filter=Q(estado='ERROR')),
+        pendientes=Count('id', filter=Q(estado='PENDIENTE')),
+    )
+    # Lo emitido se paga por grupo: el total mensual es la suma de lo elegido en cada
+    # cotizaciÃ³n con emisiÃ³n creada, contada una sola vez aunque haya tenido reintentos.
+    cot_creadas = listado.filter(estado='CREADA').order_by().values('cotizacion_id').distinct()
+    resumen['total_mensual'] = (cotizaciones_visibles(request, CotizacionPlanAM)
+                                .filter(cotizacion_id__in=cot_creadas, status=True, seleccionado=True)
+                                .aggregate(s=Sum('prima_mensual'))['s'] or Decimal('0'))
+    data['resumen'] = resumen
+
+    data['desde'], data['hasta'] = desde, hasta
+    data['url_vars'] = url_vars
+    data['estados'] = ESTADO_EMISION_AM_CHOICES
+    paginador(request, listado, 20, data, url_vars)
+
+    pagina = data.get('listado', [])
+    grupos = {
+        fila['cotizacion_id']: fila
+        for fila in (cotizaciones_visibles(request, CotizacionPlanAM)
+                     .filter(cotizacion_id__in={e.cotizacion_id for e in pagina if e.cotizacion_id},
+                             status=True, seleccionado=True)
+                     .values('cotizacion_id')
+                     .annotate(total=Sum('prima_mensual'), personas=Count('asegurado_id', distinct=True)))
+    }
+    for e in pagina:
+        grupo = grupos.get(e.cotizacion_id)
+        if grupo:
+            e.total_grupo, e.personas_grupo = grupo['total'], grupo['personas']
+        else:
+            e.total_grupo = e.plan_cotizado.prima_mensual if e.plan_cotizado_id else None
+            e.personas_grupo = 1
+    return render(request, 'cotizador_am/admin/emisiones.html', data)
+===== .\cotizador_am\admin_views\_alcance.py
+"""QuÃ© cotizaciones, emisiones y clientes ve cada quien en el panel.
+
+La regla vive en `core/funciones_entorno.py` y es la misma para todo el sistema: el
+superusuario ve todos los entornos (con filtro y columna de origen); cualquier otro
+usuario, solo el suyo â€”la empresa de la que es dueÃ±o o, si no es dueÃ±o de ninguna, la
+del dominio por el que entrÃ³â€”. AcÃ¡ quedan los nombres que ya usaban las vistas del
+cotizador.
+"""
+from core.funciones_entorno import es_plataforma, visibles
+
+
+def alcance_total(request):
+    """Â¿Este request puede ver TODOS los entornos? Es tambiÃ©n la condiciÃ³n para mostrar
+    el filtro por entorno."""
+    return es_plataforma(request)
+
+
+def cotizaciones_visibles(request, modelo):
+    """Queryset de `modelo` acotado al entorno del request. Sirve igual para los hijos
+    (`CotizacionPlanAM` se acota por la empresa de su cotizaciÃ³n)."""
+    return visibles(request, modelo)
+===== .\templates\cotizador_am\emitir_preview.html
+{% extends 'public/landing/baselanding.html' %}
+{% load presentacion_am %}
+
+{% block nav %}{% include 'cotizador_am/publico/_nav_cotizador.html' %}{% endblock %}
+{% block whatsapp_fab %}{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylecotam/vidasana.css?v=1">
+    <link rel="stylesheet" href="/static/css/public/cotizador_am.css?v=4">
+    <link rel="stylesheet" href="/static/cotiam/emitir_cliente.css?v=10">
+    <link rel="stylesheet" href="/static/css/public/ficha_plan_am.css?v=1">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.blockUI/2.70/jquery.blockUI.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="/static/js/public/cotizador_am.js?v=2"></script>
+    <link rel="stylesheet" href="/static/css/public/glass_am.css?v=3">
+{% endblock %}
+
+{% block content %}
+
+<section class="hero-am">
+    <div class="container">
+        <div class="hero-eyebrow"><i class="fas fa-file-circle-check"></i> EmisiÃ³n registrada</div>
+        <div class="hero-emitir-row">
+            <div class="hero-text">
+                <h1>{% if emision.estado == 'CREADA' %}PÃ³liza <span class="accent">emitida</span>{% else %}EmisiÃ³n <span class="accent">en proceso</span>{% endif %}</h1>
+                <p>Esta cotizaciÃ³n ya se enviÃ³ a la aseguradora. AquÃ­ estÃ¡ el detalle de lo emitido.</p>
+            </div>
+            {% if emision.aseguradora.logo %}
+                <div class="hero-aseg"><img src="{{ emision.aseguradora.logo.url }}" alt="{{ emision.aseguradora.nombre }}"></div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<div class="container-am">
+<div class="emitir-wrap">
+
+    <div class="am-card emitir-sec">
+        <div class="step-body">
+            <div class="pv-estado {% if emision.estado == 'CREADA' %}ok{% else %}pend{% endif %}">
+                <i class="fas {% if emision.estado == 'CREADA' %}fa-circle-check{% else %}fa-clock{% endif %}"></i>
+                {{ emision.get_estado_display }}
+            </div>
+            <div class="pv-grid">
+                <div class="pv-item"><span>NÂº de pÃ³liza</span><b>{{ emision.policy_number|default:"â€”" }}</b></div>
+                <div class="pv-item"><span>NÂº de trÃ¡mite</span><b>{{ emision.issuance_id|default:"â€”" }}</b></div>
+                <div class="pv-item"><span>NÂº de solicitud</span><b>{{ emision.quote_id|default:"â€”" }}</b></div>
+                <div class="pv-item"><span>Fecha de emisiÃ³n</span><b>{{ emision.fecha_registro|date:"d/m/Y" }} {{ emision.fecha_registro|time:"H:i" }}</b></div>
+            </div>
+        </div>
+    </div>
+
+    <section class="am-card emitir-sec emitir-producto" aria-labelledby="emitido-titulo">
+        <div class="step-body">
+            <div class="emitir-resumen">
+                {% if emision.aseguradora.logo %}
+                    <img src="{{ emision.aseguradora.logo.url }}" alt="{{ emision.aseguradora.nombre }}" class="aseg-logo">
+                {% endif %}
+                <div class="info">
+                    <div class="aseg">Plan emitido</div>
+                    <h2 class="plan" id="emitido-titulo">{{ emision.aseguradora.nombre }} Â· {{ presentacion.plan.nombre|default:emision.plan.nombre }}</h2>
+                </div>
+                <div class="total-grupo">
+                    {% if presentacion.total_completo %}
+                        <span class="lbl">Total mensual{% if presentacion.es_grupo %} Â· {{ presentacion.cantidad }} personas{% endif %}</span>
+                    {% else %}
+                        <span class="lbl">Prima mensual</span>
+                    {% endif %}
+                    <span class="val">{{ presentacion.total_mensual|dinero }}</span>
+                </div>
+            </div>
+            {% include 'cotizador_am/publico/_ficha_plan.html' with plan=presentacion.plan plan_dental=presentacion.plan_dental %}
+            {% if presentacion.es_grupo %}
+                <div class="ficha-titulo">Personas cubiertas</div>
+                <ul class="personas-prima">
+                    {% for a in presentacion.personas %}
+                        <li>
+                            <span class="quien">
+                                <strong>{{ a.etiqueta }}</strong>
+                                <span>{% if a.nombre_real %}{{ a.nombre_real }} Â· {% endif %}{{ a.edad_calculada }} aÃ±os Â· {{ a.get_sexo_display }}</span>
+                            </span>
+                            <span class="monto">{% if a.prima_producto is not None %}{{ a.prima_producto|dinero }}{% else %}â€”{% endif %}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+    </section>
+
+    <div class="am-card emitir-sec">
+        <div class="step-header"><h3><i class="fas fa-clipboard-check"></i> Datos emitidos</h3></div>
+        <div class="step-body">
+            <div class="pv-grid">
+                <div class="pv-item"><span>Contratante</span><b>{{ emision.contratante_nombre|default:"â€”" }}</b></div>
+                <div class="pv-item"><span>IdentificaciÃ³n</span><b>{{ emision.contratante_identificacion|default:"â€”" }}</b></div>
+                <div class="pv-item"><span>Correo</span><b>{{ emision.contratante_email|default:"â€”" }}</b></div>
+                <div class="pv-item"><span>TelÃ©fono</span><b>{{ emision.contratante_telefono|default:"â€”" }}</b></div>
+                {% for etiqueta, valor in pago %}
+                    <div class="pv-item"><span>{{ etiqueta }}</span><b>{{ valor }}</b></div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {% if emision.mensaje_error %}
+        <div class="am-card emitir-sec">
+            <div class="step-body">
+                <div class="pv-error"><i class="fas fa-triangle-exclamation"></i> {{ emision.mensaje_error }}</div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="am-card emitir-sec">
+        <div class="step-body">
+            <div class="pv-nota">
+                <i class="fas fa-circle-info"></i>
+                Guarde su nÃºmero de pÃ³liza: con Ã©l su asesor puede darle seguimiento.
+                RecibirÃ¡ el contrato y las condiciones en su correo.
+            </div>
+        </div>
+    </div>
+
+    <div class="emitir-bar">
+        <span class="total-mini">CotizaciÃ³n <b>{{ cotizacion.numero_cotizacion }}</b></span>
+        <a href="javascript:history.back()" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver</a>
+    </div>
+
+</div>
+</div>
+{% endblock %}
+===== .\templates\cotizador_am\admin\emisiones.html
+{% extends 'base.html' %}
+{% load templatefunctions presentacion_am %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/cotizador_am/emisiones.css?v={{ version_css }}">
+    <link rel="stylesheet" href="/static/css/cotizador_am/detalle_emision.css?v={{ version_css }}">
+{% endblock %}
+
+{% block content %}
+
+    <div class="alert alert-info d-flex align-items-start gap-2 py-2 small mb-3">
+        <i class="fas fa-circle-info mt-1"></i>
+        <div>
+            Cada tarjeta es una emisiÃ³n enviada a la aseguradora. <strong>Ver detalle</strong>
+            abre lo que se enviÃ³ y lo que respondiÃ³, sin salir del panel. Una emisiÃ³n en
+            error no se reintenta desde acÃ¡: el cliente vuelve a emitir desde el portal de
+            su asesor.
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">BÃºsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0" name="criterio"
+                                   placeholder="Contratante, cÃ©dula, NÂº de pÃ³liza o cotizaciÃ³n..."
+                                   value="{{ criterio }}">
+                        </div>
+                    </div>
+                    {% include 'core/_filtro_entorno.html' with col='col-md-3' %}
+                    <div class="col-md-2">
+                        <label class="form-label">Estado</label>
+                        <select name="estado" class="form-select">
+                            <option value="">Todos</option>
+                            {% for valor, nombre in estados %}
+                                <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label">Desde</label>
+                                <input type="date" name="desde" class="form-control" value="{{ desde|date:'Y-m-d' }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Hasta</label>
+                                <input type="date" name="hasta" class="form-control" value="{{ hasta|date:'Y-m-d' }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="fas fa-search me-1"></i>Buscar
+                        </button>
+                        <a href="{{ ruta }}" class="btn btn-light btn-sm">
+                            <i class="fas fa-sync-alt me-1"></i>Limpiar
+                        </a>
+                        {% if request.user.is_superuser %}
+                        <a href="/cotimedica/admin/trazabilidad/" class="btn btn-secondary btn-sm">
+                            <i class="fas fa-route me-1"></i>Trazabilidad de la API
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Emisiones del perÃ­odo</div>
+                <div class="fs-4 fw-bold">{{ resumen.total|default:0 }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Creadas en la aseguradora</div>
+                <div class="fs-4 fw-bold text-success">{{ resumen.creadas|default:0 }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">En error</div>
+                <div class="fs-4 fw-bold {% if resumen.con_error %}text-danger{% endif %}">{{ resumen.con_error|default:0 }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+                <div class="text-muted fs-13">Total mensual emitido</div>
+                <div class="fs-4 fw-bold">{{ resumen.total_mensual|dinero }}</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="emision-cards">
+        {% for l in listado %}
+            <div class="emision-card {% if l.estado == 'ERROR' %}es-error{% elif l.estado == 'CREADA' %}es-creada{% elif l.estado == 'PENDIENTE' %}es-pendiente{% endif %}">
+
+                <div class="em-head">
+                    <div>
+                        <div class="em-titular">
+                            {{ l.contratante_nombre|default:"(sin contratante)" }}
+                        </div>
+                        <div class="em-sub">
+                            {% if l.contratante_identificacion %}<code>{{ l.contratante_identificacion }}</code> Â· {% endif %}
+                            {{ l.aseguradora.nombre|default:"â€”" }} Â· {{ l.plan.nombre|default:"â€”" }}
+                        </div>
+                        <div class="em-sub">
+                            {% if ver_entorno %}{% include 'core/_badge_entorno.html' with empresa=l|entorno_de clase='me-1' %}{% endif %}{{ l.fecha_registro|date:"d/m/Y H:i" }}
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        {% if l.estado == 'CREADA' %}
+                            <span class="badge bg-success">Creada</span>
+                        {% elif l.estado == 'ERROR' %}
+                            <span class="badge bg-danger">Error</span>
+                        {% elif l.estado == 'ANULADA' %}
+                            <span class="badge bg-dark">Anulada</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">{{ l.get_estado_display }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if l.mensaje_error %}
+                    <div class="em-error">{{ l.mensaje_error|truncatechars:220 }}</div>
+                {% endif %}
+
+                <div class="em-metricas">
+                    <div class="em-metrica">
+                        <div class="valor">{% if l.total_grupo is not None %}{{ l.total_grupo|dinero }}{% else %}â€”{% endif %}</div>
+                        <div class="rotulo">Total mensual{% if l.personas_grupo > 1 %} Â· {{ l.personas_grupo }} personas{% endif %}</div>
+                    </div>
+                    <div class="em-metrica">
+                        <div class="valor">{{ l.policy_number|default:"â€”" }}</div>
+                        <div class="rotulo">NÂº de pÃ³liza</div>
+                    </div>
+                    <div class="em-metrica">
+                        <div class="valor">{{ l.cotizacion.numero_cotizacion|default:"â€”" }}</div>
+                        <div class="rotulo">CotizaciÃ³n</div>
+                    </div>
+                </div>
+
+                <div class="em-acciones">
+                    <button type="button" class="btn btn-sm btn-primary"
+                            onclick="verEmision({{ l.cotizacion_id }}, '{{ l.contratante_nombre|escapejs }}')">
+                        <i class="fas fa-file-invoice me-1"></i>Ver detalle
+                    </button>
+                    <a href="/cotimedica/admin/cotizaciones/?archivadas=todas&criterio={{ l.cotizacion.numero_cotizacion }}"
+                       class="btn btn-sm btn-light"
+                       title="Ver la cotizaciÃ³n {{ l.cotizacion.numero_cotizacion }} que originÃ³ esta emisiÃ³n">
+                        <i class="fas fa-file-lines me-1"></i>Su cotizaciÃ³n
+                        {% if l.cotizacion.numero_cotizacion %}<span class="badge bg-secondary ms-1">{{ l.cotizacion.numero_cotizacion }}</span>{% endif %}
+                    </a>
+                    {% if request.user.is_superuser %}
+                    <a href="/cotimedica/admin/trazabilidad/?cotizacion={{ l.cotizacion_id }}"
+                       class="btn btn-sm btn-secondary">
+                        <i class="fas fa-route me-1"></i>Trazabilidad
+                    </a>
+                    {% endif %}
+                    {% if l.payment_link %}
+                        <a href="{{ l.payment_link }}" target="_blank" rel="noopener" class="btn btn-sm btn-info">
+                            <i class="fas fa-credit-card me-1"></i>Link de pago
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <div class="em-vacio">
+                <i class="fas fa-file-invoice fa-2x mb-3 d-block"></i>
+                <h6 class="mb-1">Ninguna emisiÃ³n en el perÃ­odo</h6>
+                <p class="small mb-0">
+                    ProbÃ¡ ampliando el rango de fechas o limpiando los filtros. Las emisiones
+                    las genera el cliente desde el portal de su asesor.
+                </p>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% include "paginacion.html" %}
+
+    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0" id="modalNombre"></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body detalleProd"></div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script>
+        function verEmision(cotizacionId, titular) {
+            if (typeof pantallaespera === 'function') pantallaespera();
+            $.ajax({
+                type: 'GET',
+                url: '/cotimedica/admin/cotizaciones/',
+                data: {action: 'emision', id: cotizacionId},
+                dataType: 'json',
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result === true) {
+                        $('#modalNombre').html('EmisiÃ³n de ' + (titular || 'â€”'));
+                        $('#modalDetalle .detalleProd').html(data.data);
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle'),
+                                            {backdrop: 'static'}).show();
+                    } else {
+                        mensajeWarning(data.mensaje || 'No se pudo cargar la emisiÃ³n.');
+                    }
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning('Error de conexiÃ³n.');
+                }
+            });
+        }
+    </script>
+{% endblock %}
+===== MODELO EmisionAM
+class EmisionAM(ModeloBase):
+    """Emisión en línea de un plan contra la API de la aseguradora."""
+
+    empresa = models.ForeignKey(
+        'seguridad.Empresa', on_delete=models.PROTECT,
+        verbose_name='Empresa', related_name='emisiones_am',
+    )
+    cotizacion = models.ForeignKey(
+        CotizacionAM, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Cotización', related_name='emisiones',
+    )
+    cliente = models.ForeignKey(
+        Cliente, on_delete=models.PROTECT, null=True, blank=True,
+        verbose_name='Cliente', related_name='emisiones_am',
+    )
+    asegurado = models.ForeignKey(
+        AseguradoCotizacionAM, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Titular emitido', related_name='+',
+    )
+    plan_cotizado = models.ForeignKey(
+        CotizacionPlanAM, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Plan cotizado elegido', related_name='+',
+    )
+    aseguradora = models.ForeignKey(
+        AseguradoraAM, on_delete=models.PROTECT, verbose_name='Aseguradora',
+        related_name='emisiones_am',
+    )
+    plan = models.ForeignKey(
+        PlanAM, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Plan', related_name='+',
+    )
+    plan_id_vidabuena = models.CharField('ID Plan API (snapshot)', max_length=50, blank=True, default='')
+
+    contratante_identificacion = models.CharField('Identificación contratante', max_length=20, blank=True, default='')
+    contratante_nombre = models.CharField('Nombre contratante', max_length=300, blank=True, default='')
+    contratante_email = models.CharField('Email contratante', max_length=200, blank=True, default='')
+    contratante_telefono = models.CharField('Teléfono contratante', max_length=50, blank=True, default='')
+
+    payment_type = models.CharField('Tipo de pago', max_length=20, blank=True, default='')
+    payment_method = models.CharField('Método de pago', max_length=30, blank=True, default='')
+    payment_period = models.CharField('Período de pago', max_length=20, blank=True, default='')
+    bank_financial = models.CharField('Entidad financiera (id API)', max_length=20, blank=True, default='')
+
+    estado = models.CharField(
+        'Estado', max_length=20, choices=ESTADO_EMISION_AM_CHOICES, default='PENDIENTE',
+    )
+
+    issuance_id = models.CharField('issuance_id', max_length=50, blank=True, default='')
+    quote_id = models.CharField('quote_id', max_length=50, blank=True, default='')
+    policy_id = models.CharField('policy_id', max_length=50, blank=True, default='')
+    policy_number = models.CharField('Nº Póliza', max_length=80, blank=True, default='')
+    status_api = models.CharField('status (API)', max_length=80, blank=True, default='')
+    payment_link = models.TextField('Link de pago', blank=True, default='')
+
+    request_payload = models.TextField('Payload enviado (JSON)', blank=True, default='')
+    respuesta_cruda = models.TextField('Respuesta cruda de la API', blank=True, default='')
+    con_error = models.BooleanField('¿Con error?', default=False)
+    mensaje_error = models.TextField('Mensaje de error', blank=True, default='')
+    observaciones = models.TextField('Observaciones', blank=True, default='')
+
+    todos = models.Manager()
+    objects = EmpresaManager()
+
+    class Meta:
+        base_manager_name = 'todos'
+        verbose_name = 'Emisión AM'
+        verbose_name_plural = 'Emisiones AM'
+        ordering = ('-pk',)
+
+    def __str__(self):
+        return f'Emisión AM #{self.pk} · {self.policy_number or self.estado} · {self.contratante_identificacion}'
+
+
+class EmisionApiRequestAM(ModeloBase):
+    """Cada llamada HTTP cruda a la API de emisión (request ↔ response)."""
+
+    empresa = models.ForeignKey(
+        'seguridad.Empresa', on_delete=models.SET_NULL, related_name='trazas_api_am',
+        blank=True, null=True, verbose_name='Empresa',
+    )
+    emision = models.ForeignKey(

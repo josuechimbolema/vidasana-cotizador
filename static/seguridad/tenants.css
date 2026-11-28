@@ -1,0 +1,338 @@
+/* Cards del listado de tenants (seguridad/tenants/listado.html).
+   Portado de mgaseguros (static/seguridad/tenantusuarios.css) y reducido a lo que
+   este sistema usa: asistencia medica. Los acentos van en la paleta de VidaSana:
+   marino #1E4263, acero #4488AD, naranja #E38A2B solo para llamados a la accion. */
+
+/* Las cards van sueltas sobre la pagina: una card dentro de otra card no. */
+.tenant-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 1500px) {
+    .tenant-cards { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 950px) {
+    .tenant-cards { grid-template-columns: 1fr; }
+}
+
+.tenant-card {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .04);
+    transition: all .15s;
+    display: flex;
+    flex-direction: column;
+    gap: .65rem;
+}
+
+.tenant-card:hover {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .09);
+    transform: translateY(-2px);
+}
+
+.tenant-card.is-inactive {
+    opacity: .55;
+    background: #F8FAFC;
+}
+
+.tc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding-bottom: .5rem;
+    border-bottom: 1px solid #F1F5F9;
+}
+
+.tc-pk {
+    background: #F1F5F9;
+    color: #475569;
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    margin-right: 5px;
+}
+
+.tc-title strong {
+    font-size: 14px;
+    color: #1E4263;
+}
+
+.tc-status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.tc-status small {
+    font-size: 10px;
+    color: #64748B;
+    font-weight: 600;
+}
+
+/* El menu de la card siempre abre hacia abajo y con scroll propio: hacia arriba se
+   sale de la card y queda cortado. */
+.tc-status .dropdown { position: relative; }
+
+.tc-status .dropdown-menu {
+    top: 100% !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: 0 !important;
+    transform: none !important;
+    max-height: 420px;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .16);
+    z-index: 1060;
+}
+
+.tc-urls {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tc-url {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    transition: all .15s;
+    background: #EAF2F8;
+    color: #1E4263;
+    text-decoration: none;
+}
+
+.tc-url:hover {
+    background: #D6E6F2;
+    color: #1E4263;
+    text-decoration: none;
+}
+
+.tc-url i { font-size: 12px; }
+
+.tc-url span { word-break: break-all; }
+
+.tc-owner {
+    font-size: 11px;
+    color: #64748B;
+}
+
+.tc-owner i {
+    color: #94A3B8;
+    margin-right: 4px;
+}
+
+.tc-section {
+    background: #F8FAFC;
+    border-radius: 8px;
+    padding: .55rem .65rem;
+    border-left: 3px solid #4488AD;
+}
+
+.tc-section-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #475569;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.tc-badges { line-height: 1.7; }
+
+/* Aseguradoras: cada badge es un interruptor. */
+.badge-aseg {
+    display: inline-block;
+    padding: 4px 10px;
+    margin: 2px 2px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: all .15s;
+    user-select: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.badge-aseg.is-on {
+    background: #4488AD;
+    color: #fff;
+}
+
+.badge-aseg.is-off {
+    background: #fff;
+    color: #475569;
+    border-color: #CBD5E1;
+}
+
+.badge-aseg.is-on:hover {
+    background: #1E4263;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(68, 136, 173, .4);
+}
+
+.badge-aseg.is-off:hover {
+    background: #EAF2F8;
+    border-color: #4488AD;
+    color: #1E4263;
+}
+
+.tc-stats {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    padding: 5px 0;
+    border-top: 1px solid #F1F5F9;
+}
+
+.tc-stat {
+    text-align: center;
+    font-size: 11px;
+}
+
+.tc-stat small {
+    display: block;
+    color: #94A3B8;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    font-weight: 600;
+}
+
+.tc-stat strong {
+    color: #1E4263;
+    font-size: 13px;
+}
+
+.tc-stat a { text-decoration: none; }
+
+.tc-stat-error strong { color: #dc2626; }
+
+.tenant-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 3rem;
+    color: #94A3B8;
+}
+
+/* Interruptor de activo/inactivo. */
+.ios-toggle {
+    position: relative;
+    display: inline-block;
+    width: 34px;
+    height: 18px;
+}
+
+.ios-toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.ios-toggle .slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: #ccc;
+    border-radius: 18px;
+    transition: .25s;
+}
+
+.ios-toggle .slider:before {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    left: 2px;
+    bottom: 2px;
+    background: #fff;
+    border-radius: 50%;
+    transition: .25s;
+}
+
+.ios-toggle input:checked + .slider { background: #4488AD; }
+
+.ios-toggle input:checked + .slider:before { transform: translateX(16px); }
+
+.ios-toggle input:disabled + .slider {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.tc-ultima {
+    font-size: 10.5px;
+    color: #64748B;
+    border-top: 1px solid #F1F5F9;
+    padding-top: 6px;
+}
+
+.tc-ultima i {
+    color: #94A3B8;
+    margin-right: 4px;
+}
+
+.tc-ia {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    margin-top: .75rem;
+    padding: .65rem .8rem;
+    border-radius: 10px;
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    border-left: 4px solid #94A3B8;
+}
+
+.tc-ia.is-on {
+    background: #ECFEFF;
+    border-color: #A5F3FC;
+    border-left-color: #0891B2;
+}
+
+.tc-ia.is-warn {
+    background: #FFFBEB;
+    border-color: #FDE68A;
+    border-left-color: #F59E0B;
+}
+
+.tc-voz {
+    margin-top: .4rem;
+}
+
+.tc-ia-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.tc-ia-texto strong {
+    font-size: .84rem;
+    font-weight: 650;
+    color: #1E293B;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+.tc-ia.is-on .tc-ia-texto strong i { color: #0891B2; }
+
+.tc-ia.is-warn .tc-ia-texto strong i { color: #B45309; }
+
+.tc-ia-texto small {
+    font-size: .74rem;
+    color: #64748B;
+    line-height: 1.35;
+}

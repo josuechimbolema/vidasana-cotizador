@@ -1,0 +1,59 @@
+<div class="row">
+    <div class="col-12">
+        {% if ramas %}
+            <div class="alert alert-warning py-2">
+                <i class="fa fa-triangle-exclamation me-1"></i>
+                Al eliminar <b>{{ nombre_registro }}</b> también se dará de baja todo lo que
+                cuelga de este registro. Nada se borra de la base: queda inactivo y fuera
+                del cotizador, y las cotizaciones ya emitidas siguen intactas.
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Se dará de baja</th>
+                        <th class="text-center" style="width:110px;">Cantidad</th>
+                        <th>Ejemplos</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for rama in ramas %}
+                        <tr>
+                            <td>{{ rama.etiqueta }}</td>
+                            <td class="text-center">
+                                <span class="badge bg-danger">{{ rama.cantidad }}</span>
+                            </td>
+                            <td class="text-muted small">
+                                {% for ejemplo in rama.ejemplos %}
+                                    {{ ejemplo|truncatechars:60 }}{% if not forloop.last %} · {% endif %}
+                                {% endfor %}
+                                {% if rama.cantidad > rama.ejemplos|length %}
+                                    <span class="text-muted">
+                                        y {{ rama.cantidad|add:"-5" }} más
+                                    </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="alert alert-info py-2 mb-0">
+                <i class="fa fa-circle-info me-1"></i>
+                <b>{{ nombre_registro }}</b> no arrastra otros registros. Queda inactivo y
+                fuera del cotizador; no se borra de la base.
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal-footer">
+    <button type="button" class="btn btn-default" data-bs-dismiss="modal">
+        <i class="fas fa-times me-1"></i> Cancelar
+    </button>
+    <button type="button" class="btn btn-danger" onclick="confirmarBorrado({{ pk }})">
+        <i class="fas fa-trash me-1"></i> Eliminar de todos modos
+    </button>
+</div>

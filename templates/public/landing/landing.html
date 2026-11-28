@@ -1,0 +1,145 @@
+{% extends 'public/landing/baselanding.html' %}
+
+{% block nav_ayuda %}{% if nombre_bot or whatsappempresa %}<a href="/#ayuda">Ayuda</a>{% endif %}{% endblock %}
+
+{% block content %}
+<section class="lnd-hero">
+    {% if imagen_landing %}
+        <img src="{{ imagen_landing }}" alt="" class="lnd-hero-fondo" width="1600" height="900" fetchpriority="high">
+        <span class="lnd-hero-velo"></span>
+    {% endif %}
+    <div class="lnd-wrap lnd-hero-inner">
+        <div class="lnd-hero-copy">
+            <span class="lnd-eyebrow-pill">Asistencia médica · Ecuador</span>
+            <h1>Asistencia médica para toda su familia, <em>también para sus padres.</em></h1>
+            <p class="lnd-hero-sub">Arme su grupo familiar, compare planes con el precio mensual real y emita en línea, sin papeles.</p>
+            <div class="lnd-hero-acciones">
+                <a href="/cotizar/" class="lnd-btn lnd-btn-cta lnd-btn-lg">
+                    Cotizar para mi familia
+                    <span class="lnd-btn-icon" aria-hidden="true"><span class="material-symbols-outlined">arrow_forward</span></span>
+                </a>
+                <a href="#como-funciona" class="lnd-hero-link">Ver los 4 pasos</a>
+            </div>
+            <p class="lnd-hero-note"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> Sin compromiso · Sus datos se mantienen confidenciales</p>
+        </div>
+        <aside class="lnd-quote-shell" aria-label="Vista previa de una cotización">
+            <div class="lnd-quote-card">
+                <div class="lnd-quote-head">
+                    <div>
+                        <span>Su cotización</span>
+                        <strong>Una recomendación a su medida</strong>
+                    </div>
+                    <span class="material-symbols-outlined" aria-hidden="true">health_and_safety</span>
+                </div>
+                <div class="lnd-quote-person">
+                    <span class="material-symbols-outlined" aria-hidden="true">family_restroom</span>
+                    <div><small>Grupo a proteger</small><strong>Usted y su familia</strong></div>
+                </div>
+                <dl class="lnd-quote-facts">
+                    <div><dt>Opciones</dt><dd>Planes habilitados</dd></div>
+                    <div><dt>Comparación</dt><dd>Precio + cobertura</dd></div>
+                    <div><dt>Entrega</dt><dd>PDF inmediato</dd></div>
+                </dl>
+            </div>
+        </aside>
+    </div>
+</section>
+
+<section class="lnd-trust-strip" aria-label="Ventajas del servicio">
+    <div class="lnd-wrap">
+        <span><span class="material-symbols-outlined" aria-hidden="true">schedule</span> Cotización en minutos</span>
+        <span><span class="material-symbols-outlined" aria-hidden="true">compare_arrows</span> Comparación clara</span>
+        <span><span class="material-symbols-outlined" aria-hidden="true">description</span> Cotización en PDF</span>
+        <span><span class="material-symbols-outlined" aria-hidden="true">task_alt</span> Emisión en línea</span>
+    </div>
+</section>
+
+<section class="lnd-seccion lnd-process" id="como-funciona">
+    <div class="lnd-wrap">
+        <div class="lnd-process-intro">
+            <span class="lnd-section-kicker">Cómo funciona</span>
+            <h2>Cuatro pasos, de su familia a la emisión.</h2>
+            <p>Sin formularios interminables: solo lo que hace falta para darle un precio real.</p>
+        </div>
+        <ol class="lnd-process-list">
+            <li><span>01</span><div><h3>Diga a quién quiere proteger</h3><p>Sus datos como titular y, por cada familiar, solo parentesco, edad y sexo. Ellos no necesitan cédula.</p></div></li>
+            <li><span>02</span><div><h3>Compare con el precio real</h3><p>Precio mensual del grupo, suma asegurada, deducible y cobertura de cada plan.</p></div></li>
+            <li><span>03</span><div><h3>Elija y guarde su cotización</h3><p>Quédese con el PDF del plan elegido para revisarlo con calma.</p></div></li>
+            <li><span>04</span><div><h3>Emita en línea</h3><p>Complete los datos que faltan y la emisión sale directo con la aseguradora, sin papeles.</p></div></li>
+        </ol>
+    </div>
+</section>
+
+{% if nombre_bot or whatsappempresa %}
+<section class="lnd-seccion es-tintada" id="ayuda">
+    <div class="lnd-wrap">
+        <div class="lnd-seccion-head">
+            <span class="lnd-section-kicker">Ayuda mientras cotiza</span>
+            <h2>Pregunte lo que no entienda, cuando quiera.</h2>
+        </div>
+        <div class="row g-4">
+            {% if nombre_bot %}
+                <div class="col-12 {% if whatsappempresa %}col-lg-7{% else %}col-lg-6{% endif %}">
+                    <article class="lnd-card lnd-card-destacada">
+                        <div>
+                            <span class="lnd-card-ico" aria-hidden="true"><span class="material-symbols-outlined">forum</span></span>
+                            <h3>{{ nombre_bot }} le explica su cotización</h3>
+                            <p>Mientras cotiza, pregúntele qué cubre cada plan, qué es el deducible o por qué cambia el precio con la edad. Responde con los datos de su propia cotización.</p>
+                        </div>
+                        <a href="/cotizar/" class="lnd-card-link">
+                            Empezar a cotizar <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                        </a>
+                    </article>
+                </div>
+            {% endif %}
+            {% if whatsappempresa %}
+                <div class="col-12 {% if nombre_bot %}col-lg-5{% endif %}">
+                    <article class="lnd-card es-acero">
+                        <div>
+                            <span class="lnd-card-ico es-acero" aria-hidden="true"><span class="material-symbols-outlined">support_agent</span></span>
+                            <h3>Y si prefiere, una persona</h3>
+                            <p>{{ asesorempresa|default:nombreempresa }} atiende su caso por WhatsApp.</p>
+                        </div>
+                        <a href="https://api.whatsapp.com/send?phone={{ whatsappempresa }}&text={{ 'Hola, quisiera ayuda con mi cotización de asistencia médica.'|urlencode }}"
+                           target="_blank" rel="noopener noreferrer" class="lnd-card-link">
+                            Escribir por WhatsApp <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                        </a>
+                    </article>
+                </div>
+            {% endif %}
+            {% if nombre_bot and not whatsappempresa %}
+                <div class="col-12 col-lg-6" id="asesores">
+                    <div class="lnd-banda lnd-banda-asesor es-columna">
+                        <div>
+                            <h2>¿Es asesor de un bróker?</h2>
+                            <p class="lnd-banda-intro">Las cotizaciones, emisiones y clientes de su empresa, en su propio portal.</p>
+                        </div>
+                        <div class="lnd-banda-acciones">
+                            <a href="/login/" class="lnd-btn lnd-btn-light">Acceso para asesores</a>
+                            <a href="/acercade/" class="lnd-banda-link">Cómo funciona el portal</a>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if not nombre_bot or whatsappempresa %}
+<section class="lnd-seccion {% if nombre_bot or whatsappempresa %}pt-0{% endif %}" id="asesores">
+    <div class="lnd-wrap">
+        <div class="lnd-banda lnd-banda-asesor">
+            <div>
+                <h2>¿Es asesor de un bróker?</h2>
+                <p class="lnd-banda-intro">Las cotizaciones, emisiones y clientes de su empresa, en su propio portal.</p>
+            </div>
+            <div class="lnd-banda-acciones">
+                <a href="/login/" class="lnd-btn lnd-btn-light">Acceso para asesores</a>
+                <a href="/acercade/" class="lnd-banda-link">Cómo funciona el portal</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

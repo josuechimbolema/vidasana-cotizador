@@ -1,0 +1,922 @@
+
+## admin.LogEntry
+  id: AutoField
+  action_time: DateTimeField
+  user: ForeignKey -> autenticacion.Usuario
+  content_type: ForeignKey -> contenttypes.ContentType
+  object_id: TextField
+  object_repr: CharField
+  action_flag: PositiveSmallIntegerField
+  change_message: TextField
+
+## auth.Permission
+  id: AutoField
+  name: CharField
+  content_type: ForeignKey -> contenttypes.ContentType
+  codename: CharField
+
+## auth.Group
+  id: AutoField
+  name: CharField
+  permissions: ManyToManyField -> auth.Permission
+
+## contenttypes.ContentType
+  id: AutoField
+  app_label: CharField
+  model: CharField
+
+## sessions.Session
+  session_key: CharField
+  session_data: TextField
+  expire_date: DateTimeField
+
+## autenticacion.Usuario
+  id: BigAutoField
+  password: CharField
+  last_login: DateTimeField
+  is_superuser: BooleanField
+  username: CharField
+  first_name: CharField
+  last_name: CharField
+  is_staff: BooleanField
+  is_active: BooleanField
+  date_joined: DateTimeField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  email: CharField
+  foto: FileField
+  sexo: CharField
+  fecha_nacimiento: DateField
+  telefono: CharField
+  tipo_documento: CharField
+  documento: CharField
+  ciudad: ForeignKey -> area_geografica.Ciudad
+  direccion: TextField
+  cambio_clave: BooleanField
+  notificar_por_correo: BooleanField
+  es_nuevo: BooleanField
+  groups: ManyToManyField -> auth.Group
+  user_permissions: ManyToManyField -> auth.Permission
+
+## seguridad.ErrorLog
+  id: BigAutoField
+  usuario: ForeignKey -> autenticacion.Usuario
+  archivo: TextField
+  metodo: CharField
+  accion: CharField
+  tipo: CharField
+  linea: CharField
+  descripcion: TextField
+  corregido: BooleanField
+  fecha: DateTimeField
+
+## seguridad.AudiUsuarioTabla
+  id: BigAutoField
+  usuario: ForeignKey -> autenticacion.Usuario
+  usuario_admin: ForeignKey -> autenticacion.Usuario
+  content_type: ForeignKey -> contenttypes.ContentType
+  object_id: PositiveIntegerField
+  registroname: CharField
+  accion: CharField
+  fecha: DateTimeField
+  datos_json: TextField
+  ip: CharField
+
+## seguridad.Notificacion
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  titulo: CharField
+  cuerpo: TextField
+  destinatario: ForeignKey -> autenticacion.Usuario
+  url: CharField
+  leido: BooleanField
+  fecha_hora_leido: DateTimeField
+  fecha_hora_visible: DateTimeField
+  prioridad: IntegerField
+  tipo: IntegerField
+  en_proceso: BooleanField
+  error: BooleanField
+
+## seguridad.Configuracion
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  nombre_empresa: CharField
+  alias: CharField
+  titulo: CharField
+  descripcion: CharField
+  telefono: CharField
+  email: CharField
+  web: CharField
+  email_notificacion: CharField
+  direccion: CharField
+  terminosycondiciones: TextField
+  dias_nuevo: PositiveIntegerField
+  ico: FileField
+  logo_sistema: FileField
+  logo_sistema_white: FileField
+  imagen_sidebar: FileField
+  imagen_landing: FileField
+  pg_dump_cmd: CharField
+  backup_retencion: PositiveSmallIntegerField
+  ia_tika_url: CharField
+  ia_huawei_maas_url: CharField
+  ia_deepseek_url: CharField
+  ia_gemini_url: CharField
+  ia_ollama_url: CharField
+  ia_ollama_precio_entrada: DecimalField
+  ia_ollama_precio_salida: DecimalField
+  ia_voz_edge_url: CharField
+  ia_voz_piper_url: CharField
+  ia_voz_whisper_url: CharField
+  ia_voz_gemini_api_url: CharField
+  ia_voz_gemini_ws_url: CharField
+  ia_lado_boton_chat_am: CharField
+
+## seguridad.Modulo
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  url: CharField
+  nombre: CharField
+  orden: IntegerField
+  icono: CharField
+
+## seguridad.GroupModulo
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  group: OneToOneField -> auth.Group
+  modulos: ManyToManyField -> seguridad.Modulo
+
+## seguridad.ModuloGrupo
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  nombre: CharField
+  icono: CharField
+  prioridad: IntegerField
+  modulos: ManyToManyField -> seguridad.Modulo
+
+## seguridad.ModuloFavorito
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  usuario: OneToOneField -> autenticacion.Usuario
+  modulos: ManyToManyField -> seguridad.Modulo
+
+## seguridad.SessionUser
+  id: BigAutoField
+  user: ForeignKey -> autenticacion.Usuario
+  session: OneToOneField -> sessions.Session
+  dispositivo: CharField
+  ip: CharField
+  codigounico: TextField
+  fecha_conexion: DateTimeField
+  areageografica: CharField
+
+## seguridad.CronLogEjecucion
+  id: BigAutoField
+  proceso: TextField
+  detalle: TextField
+  fecha: DateField
+  hora: TimeField
+  conexito: BooleanField
+
+## seguridad.TareaCron
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  clave: CharField
+  nombre: CharField
+  comando: CharField
+  schedule: CharField
+  descripcion: TextField
+  log: CharField
+  icono: CharField
+  activo: BooleanField
+  gestionado_crontab: BooleanField
+  orden: IntegerField
+  ultima_ejecucion: DateTimeField
+  ultimo_exito: BooleanField
+  ultimo_detalle: CharField
+  ultima_duracion_seg: IntegerField
+
+## seguridad.Empresa
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  nombre: CharField
+  razon_social: CharField
+  documento: CharField
+  siglas: CharField
+  modo_resolucion: CharField
+  subdominio: SlugField
+  dominio_propio: CharField
+  ciudad: ForeignKey -> area_geografica.Ciudad
+  logo: FileField
+  logo_blanco: FileField
+  color_primario: CharField
+  color_secundario: CharField
+  correo_contacto: CharField
+  telefono: CharField
+  direccion: CharField
+  activa: BooleanField
+  usuario: OneToOneField -> autenticacion.Usuario
+  es_principal: BooleanField
+
+## seguridad.ConfiguracionCredenciales
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  aseguradora: CharField
+  empresa: ForeignKey -> seguridad.Empresa
+  clave: CharField
+  valor: TextField
+  descripcion: CharField
+  es_secreto: BooleanField
+
+## seguridad.VisitaEmpresa
+  id: BigAutoField
+  empresa: ForeignKey -> seguridad.Empresa
+  sesion: CharField
+  ip: CharField
+  dispositivo: CharField
+  fecha: DateField
+
+## area_geografica.Pais
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  codigo: CharField
+  nombre: CharField
+  nombre_st: CharField
+  codigotelefono: CharField
+  codigoidioma: CharField
+  timezone: CharField
+
+## area_geografica.Provincia
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  codigo: CharField
+  pais: ForeignKey -> area_geografica.Pais
+  nombre: CharField
+  nombre_st: CharField
+  region: IntegerField
+
+## area_geografica.Ciudad
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  codigo: CharField
+  provincia: ForeignKey -> area_geografica.Provincia
+  nombre: CharField
+  nombre_st: CharField
+  altura_en_metros: FloatField
+  lat: CharField
+  long: CharField
+
+## area_geografica.Parroquia
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  codigo: CharField
+  nombre: CharField
+  nombre_st: CharField
+  ciudad: ForeignKey -> area_geografica.Ciudad
+
+## cotizador_am.AseguradoraAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  nombre: CharField
+  nombre_producto: CharField
+  vigencia_anio: PositiveIntegerField
+  descripcion: TextField
+  logo: FileField
+  logo_blanco: FileField
+  color_primario: CharField
+  telefono: CharField
+  direccion: CharField
+  modo_cotizacion: CharField
+  codigo_api: CharField
+
+## cotizador_am.AseguradoraEmpresaAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  empresa: ForeignKey -> seguridad.Empresa
+  aseguradora: ForeignKey -> cotizador_am.AseguradoraAM
+  codigo_agencia: CharField
+  habilitada: BooleanField
+
+## cotizador_am.PlanAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  aseguradora: ForeignKey -> cotizador_am.AseguradoraAM
+  codigo: CharField
+  nombre: CharField
+  monto_cobertura: DecimalField
+  nivel_referencia: CharField
+  modalidad: CharField
+  tipo_cobertura: CharField
+  deducible_anual: DecimalField
+  cobertura_geografica: CharField
+  periodo_reclamos_dias: PositiveIntegerField
+  monto_muerte_accidental: DecimalField
+  foto: FileField
+  plan_id_vidabuena: CharField
+
+## cotizador_am.CoberturaPlanAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  plan: ForeignKey -> cotizador_am.PlanAM
+  categoria: CharField
+  nombre: TextField
+  valor_texto: TextField
+  valor_numerico: DecimalField
+  orden: PositiveIntegerField
+  destacada: BooleanField
+  etiqueta_corta: CharField
+
+## cotizador_am.PlanDentalAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  aseguradora: ForeignKey -> cotizador_am.AseguradoraAM
+  codigo: CharField
+  nombre: CharField
+  recargo_mensual: DecimalField
+
+## cotizador_am.ProcedimientoDentalAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  plan_dental: ForeignKey -> cotizador_am.PlanDentalAM
+  categoria: CharField
+  procedimiento: CharField
+  copago: DecimalField
+  orden: PositiveIntegerField
+
+## cotizador_am.TarifaAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  plan: ForeignKey -> cotizador_am.PlanAM
+  plan_dental: ForeignKey -> cotizador_am.PlanDentalAM
+  sexo: CharField
+  edad_min: PositiveIntegerField
+  edad_max: PositiveIntegerField
+  prima_mensual: DecimalField
+
+## cotizador_am.ReglaRecomendacionAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  nombre: CharField
+  prioridad: PositiveIntegerField
+  riesgo: CharField
+  fam: CharField
+  budget_intent: CharField
+  network_preference: CharField
+  wants_max_protection: BooleanField
+  plan: ForeignKey -> cotizador_am.PlanAM
+  razon: CharField
+  es_default: BooleanField
+
+## cotizador_am.Cliente
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  tipo_documento: CharField
+  documento: CharField
+  nombres: CharField
+  apellidos: CharField
+  email: CharField
+  telefono: CharField
+  fecha_nacimiento: DateField
+  sexo: CharField
+  direccion: CharField
+  ciudad: ForeignKey -> area_geografica.Ciudad
+  sector: CharField
+
+## cotizador_am.CotizacionAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  empresa: ForeignKey -> seguridad.Empresa
+  cliente: ForeignKey -> cotizador_am.Cliente
+  asesor: ForeignKey -> autenticacion.Usuario
+  numero_cotizacion: CharField
+  fecha_cotizacion: DateField
+  tipo_grupo: CharField
+  estado: CharField
+  observaciones: TextField
+  origen: CharField
+  regla_aplicada: ForeignKey -> cotizador_am.ReglaRecomendacionAM
+  razon_recomendacion: CharField
+
+## cotizador_am.AseguradoCotizacionAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  cotizacion: ForeignKey -> cotizador_am.CotizacionAM
+  parentesco: CharField
+  indice_miembro: PositiveIntegerField
+  nombres: CharField
+  apellidos: CharField
+  cedula: CharField
+  fecha_nacimiento: DateField
+  sexo: CharField
+  edad_calculada: PositiveIntegerField
+
+## cotizador_am.CotizacionPlanAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  cotizacion: ForeignKey -> cotizador_am.CotizacionAM
+  asegurado: ForeignKey -> cotizador_am.AseguradoCotizacionAM
+  aseguradora: ForeignKey -> cotizador_am.AseguradoraAM
+  plan: ForeignKey -> cotizador_am.PlanAM
+  plan_dental: ForeignKey -> cotizador_am.PlanDentalAM
+  tarifa: ForeignKey -> cotizador_am.TarifaAM
+  prima_mensual: DecimalField
+  prima_anual: DecimalField
+  seleccionado: BooleanField
+  fecha_seleccion: DateTimeField
+
+## cotizador_am.EmisionAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  empresa: ForeignKey -> seguridad.Empresa
+  cotizacion: ForeignKey -> cotizador_am.CotizacionAM
+  cliente: ForeignKey -> cotizador_am.Cliente
+  asegurado: ForeignKey -> cotizador_am.AseguradoCotizacionAM
+  plan_cotizado: ForeignKey -> cotizador_am.CotizacionPlanAM
+  aseguradora: ForeignKey -> cotizador_am.AseguradoraAM
+  plan: ForeignKey -> cotizador_am.PlanAM
+  plan_id_vidabuena: CharField
+  contratante_identificacion: CharField
+  contratante_nombre: CharField
+  contratante_email: CharField
+  contratante_telefono: CharField
+  payment_type: CharField
+  payment_method: CharField
+  payment_period: CharField
+  bank_financial: CharField
+  estado: CharField
+  issuance_id: CharField
+  quote_id: CharField
+  policy_id: CharField
+  policy_number: CharField
+  status_api: CharField
+  payment_link: TextField
+  request_payload: TextField
+  respuesta_cruda: TextField
+  con_error: BooleanField
+  mensaje_error: TextField
+  observaciones: TextField
+
+## cotizador_am.EmisionApiRequestAM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  empresa: ForeignKey -> seguridad.Empresa
+  emision: ForeignKey -> cotizador_am.EmisionAM
+  cotizacion_am_id: PositiveIntegerField
+  nombre_api: CharField
+  accion: CharField
+  url: TextField
+  datos: TextField
+  respuesta: TextField
+  con_error: BooleanField
+
+## ia.ModeloLLM
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  clave: CharField
+  proveedor: IntegerField
+  etiqueta: CharField
+  precio_entrada: DecimalField
+  precio_salida: DecimalField
+  precio_cache: DecimalField
+  en_selector: BooleanField
+  es_embedding: BooleanField
+  orden: IntegerField
+  notas: CharField
+
+## ia.CredencialIA
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  nombre: CharField
+  proveedor: IntegerField
+  modelo: CharField
+  base_url: CharField
+  api_key: CharField
+  region_facturacion: CharField
+  uso: CharField
+  activo: BooleanField
+  predeterminada: BooleanField
+  predeterminada_embeddings: BooleanField
+  predeterminada_chatbot: BooleanField
+  notas: CharField
+  ultima_prueba: DateTimeField
+  ultimo_estado: CharField
+  ultimo_error: TextField
+  ultima_latencia: IntegerField
+
+## ia.ConfiguracionIAEmpresa
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  empresa: OneToOneField -> seguridad.Empresa
+  credencial: ForeignKey -> ia.CredencialIA
+  voz_habilitada: BooleanField
+  activo: BooleanField
+  proveedor: IntegerField
+  modelo: CharField
+  api_key: CharField
+  base_url: CharField
+  nombre_bot: CharField
+  max_output_tokens: PositiveIntegerField
+  limite_diario_tokens: PositiveIntegerField
+  limite_mensual_usd: DecimalField
+  msgerror: TextField
+  vectorstore_path: CharField
+  rag_actualizado_en: DateTimeField
+  rag_fragmentos: PositiveIntegerField
+  rag_cotizaciones: PositiveIntegerField
+
+## ia.RagAseguradora
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  aseguradora: OneToOneField -> cotizador_am.AseguradoraAM
+  empresa: ForeignKey -> seguridad.Empresa
+  es_general: BooleanField
+  proveedor_embeddings: IntegerField
+  api_key_embeddings: CharField
+  vectorstore_path: CharField
+  incluir_reglas: BooleanField
+  rag_creado_en: DateTimeField
+  rag_actualizado_en: DateTimeField
+  total_fragmentos: PositiveIntegerField
+
+## ia.DocumentoRagAseguradora
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  rag: ForeignKey -> ia.RagAseguradora
+  tipo: PositiveSmallIntegerField
+  archivo: FileField
+  texto: TextField
+  descripcion: CharField
+
+## ia.ConversacionIA
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  empresa: ForeignKey -> seguridad.Empresa
+  cotizacion: ForeignKey -> cotizador_am.CotizacionAM
+  session_key: CharField
+  origen: CharField
+  etapa: CharField
+  contexto_pdf: TextField
+  contexto_pdf_procesado: BooleanField
+  resumen_historial: TextField
+  resumen_hasta_mensaje_id: IntegerField
+  version_agente: PositiveIntegerField
+
+## ia.MensajeIA
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  conversacion: ForeignKey -> ia.ConversacionIA
+  role: CharField
+  contenido: TextField
+  util: BooleanField
+  en_rag: BooleanField
+  proveedor: CharField
+  modelo: CharField
+  canal: CharField
+  traza_voz: JSONField
+
+## ia.TrazaRAG
+  id: BigAutoField
+  empresa: ForeignKey -> seguridad.Empresa
+  ramo: CharField
+  rag: CharField
+  consulta: CharField
+  fragmentos: IntegerField
+  chars: IntegerField
+  latencia_ms: IntegerField
+  motor: CharField
+  fecha: DateTimeField
+
+## ia.ConsumoIA
+  id: BigAutoField
+  empresa: ForeignKey -> seguridad.Empresa
+  conversacion: ForeignKey -> ia.ConversacionIA
+  credencial: ForeignKey -> ia.CredencialIA
+  fecha: DateTimeField
+  tokens_entrada: IntegerField
+  tokens_salida: IntegerField
+  tokens_total: IntegerField
+  modelo: CharField
+  proveedor: CharField
+  costo_usd: DecimalField
+  origen: CharField
+  metadatos: JSONField
+
+## ia.LogIA
+  id: BigAutoField
+  empresa: ForeignKey -> seguridad.Empresa
+  fecha: DateTimeField
+  nivel: CharField
+  origen: CharField
+  mensaje: TextField
+  traceback: TextField
+  metadatos: JSONField
+
+## ia.VersionAgente
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  agente: CharField
+  numero: PositiveIntegerField
+  estado: CharField
+  activa: BooleanField
+  nota: CharField
+  datos: JSONField
+  publicada_en: DateTimeField
+  publicada_por: ForeignKey -> autenticacion.Usuario
+  activada_en: DateTimeField
+
+## ia.TrabajoIA
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  empresa: ForeignKey -> seguridad.Empresa
+  clave: CharField
+  tipo: CharField
+  datos: JSONField
+  estado: CharField
+  intentos: PositiveIntegerField
+  solicitudes: PositiveIntegerField
+  disponible: DateTimeField
+  arrendamiento: DateTimeField
+  propietario: UUIDField
+  traza_id: UUIDField
+  creado: DateTimeField
+  terminado: DateTimeField
+  resultado: JSONField
+  error: TextField
+
+## ia.TarifaIA
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  proveedor: CharField
+  modelo: CharField
+  region: CharField
+  vigente_desde: DateField
+  entrada: DecimalField
+  salida: DecimalField
+  cache_lectura: DecimalField
+  cache_escritura_5m: DecimalField
+  cache_escritura_1h: DecimalField
+  fuente: CharField
+
+## ia.ConocimientoEditorialIA
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  ramo: CharField
+  pregunta: TextField
+  respuesta: TextField
+  fuente: TextField
+  estado: CharField
+  revision: PositiveIntegerField
+  revisado_por: ForeignKey -> autenticacion.Usuario
+  revisado_en: DateTimeField
+  motivo: TextField
+
+## ia.ConfiguracionVoz
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  transcripcion: CharField
+  idioma_escucha: CharField
+  estilo_avatar: CharField
+  rotulo_en_vivo: CharField
+  activo_cotizador: BooleanField
+  modo: CharField
+  credencial: ForeignKey -> ia.CredencialIA
+  voz: CharField
+  voz_servidor: CharField
+  voz_navegador: CharField
+  silencio_ms: PositiveIntegerField
+  prefijo_ms: PositiveIntegerField
+  sens_inicio: CharField
+  sens_fin: CharField
+  umbral_mic: DecimalField
+  corte_local: BooleanField
+  inactividad_min: PositiveSmallIntegerField
+  agentes: JSONField
+
+## ia.ReporteLiveIA
+  id: BigAutoField
+  usuario_creacion: ForeignKey -> autenticacion.Usuario
+  fecha_registro: DateTimeField
+  usuario_modificacion: ForeignKey -> autenticacion.Usuario
+  fecha_modificacion: DateTimeField
+  status: BooleanField
+  tenant_origen: ForeignKey -> seguridad.Empresa
+  conversacion: ForeignKey -> ia.ConversacionIA
+  turno_id: CharField
+  huella: CharField
+  mensaje_id: IntegerField
+
+## webpush.Group
+  id: BigAutoField
+  name: CharField
+
+## webpush.SubscriptionInfo
+  id: BigAutoField
+  browser: CharField
+  endpoint: CharField
+  auth: CharField
+  p256dh: CharField
+
+## webpush.PushInformation
+  id: BigAutoField
+  user: ForeignKey -> autenticacion.Usuario
+  subscription: ForeignKey -> webpush.SubscriptionInfo
+  group: ForeignKey -> webpush.Group

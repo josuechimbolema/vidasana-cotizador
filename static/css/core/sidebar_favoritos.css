@@ -1,0 +1,67 @@
+.sb-fav-item {
+    position: relative;
+}
+
+.sb-fav-item > .nav-link {
+    padding-right: 34px;
+}
+
+.sb-fav {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #94A3B8;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .15s, color .15s, background-color .15s;
+}
+
+.sb-fav-item:hover > .sb-fav,
+.sb-fav:focus-visible,
+.sb-fav.esta-fijado {
+    opacity: 1;
+}
+
+.sb-fav:hover {
+    color: #B45309;
+    background: rgba(180, 83, 9, .08);
+}
+
+.sb-fav.esta-fijado {
+    color: #B45309;
+}
+
+.sb-fav:focus-visible {
+    outline: 2px solid #B45309;
+    outline-offset: 1px;
+}
+
+.sb-fav:disabled {
+    cursor: progress;
+    opacity: .5;
+}
+
+@media (hover: none) {
+    .sb-fav {
+        opacity: 1;
+    }
+}
+
+body[data-sidebar-size=collapsed] .startbar:not(:hover) .sb-fav {
+    display: none;
+}
+
+body[data-sidebar-size=collapsed] .startbar:not(:hover) .sb-fav-item > .nav-link {
+    padding-right: 10px;
+}

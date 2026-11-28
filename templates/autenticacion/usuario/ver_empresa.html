@@ -1,0 +1,67 @@
+{% if empresa %}
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <div class="text-muted small">Nombre comercial</div>
+            <div class="fw-semibold">{{ empresa.nombre }}</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="text-muted small">Estado</div>
+            <div>
+                {% if empresa.activa %}
+                    <span class="badge bg-success">Activa</span>
+                {% else %}
+                    <span class="badge bg-secondary">Inactiva</span>
+                {% endif %}
+                {% if empresa.es_principal %}
+                    <span class="badge bg-warning text-dark ms-1">Por defecto</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="text-muted small">Portal</div>
+            <code>{{ empresa.host }}</code>
+            <span class="text-muted small ms-2">({{ empresa.get_modo_resolucion_display }})</span>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="text-muted small">Razón social</div>
+            <div>{{ empresa.razon_social|default:'—' }}</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="text-muted small">Documento</div>
+            <div>{{ empresa.documento|default:'—' }}</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="text-muted small">Correo de contacto</div>
+            <div>{{ empresa.correo_contacto|default:'—' }}</div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="text-muted small">Teléfono</div>
+            <div>{{ empresa.telefono|default:'—' }}</div>
+        </div>
+        <div class="col-12">
+            <div class="text-muted small">Aseguradoras habilitadas</div>
+            <div>{{ empresa.aseguradoras_am.count }}</div>
+        </div>
+        <div class="col-12">
+            <div class="text-muted small">Cotizaciones</div>
+            <div>{{ empresa.cotizaciones_am.count }}</div>
+        </div>
+    </div>
+
+    <div class="border-top my-3"></div>
+
+    <div class="d-flex justify-content-end">
+        <button type="button" class="btn btn-secondary btn-sm me-1" data-bs-dismiss="modal">Cerrar</button>
+        <a href="/seguridad/tenants/?criterio={{ empresa.nombre|urlencode }}" class="btn btn-primary btn-sm">
+            <i class="fas fa-pen me-1"></i>Editar en Empresas
+        </a>
+    </div>
+{% else %}
+    <div class="alert alert-secondary mb-0">
+        <i class="fas fa-circle-info me-1"></i>
+        {{ filtro.nombre_corto }} todavía no tiene una empresa propia.
+    </div>
+    <div class="d-flex justify-content-end mt-3">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+    </div>
+{% endif %}

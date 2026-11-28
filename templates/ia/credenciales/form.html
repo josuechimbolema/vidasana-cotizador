@@ -1,0 +1,150 @@
+<div class="row g-2">
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="pk" value="{{ pk|default:0 }}">
+    {% for field in form %}
+        {% if field.is_hidden %}
+            {{ field }}
+        {% elif field.name == 'modelo' %}
+            <div class="col-lg-{{ field.field.widget.attrs.col|default:6 }}">
+                <div class="mb-2">
+                    <label class="form-label small mb-1" for="modeloSelect">{{ field.label }}</label>
+                    <select class="form-select" id="modeloSelect" onchange="alElegirModelo()"></select>
+                    <input type="text" class="form-control mt-1 d-none" id="modeloCustom"
+                           autocomplete="off" placeholder="Tag exacto, ej: gemma3:12b"
+                           oninput="alEscribirModelo()">
+                    <div class="d-none">{{ field }}</div>
+                    <div class="form-text small">
+                        Solo los modelos del proveedor elegido, tomados del Catálogo LLM.
+                        Elegí «Otro modelo» para escribir un tag propio.
+                    </div>
+                    <div class="invalid-feedback" id="errorMessagemodelo"></div>
+                </div>
+            </div>
+        {% elif field.field.widget.input_type == 'checkbox' %}
+            <div class="col-lg-6">
+                <div class="mb-2 pt-lg-4">
+                    <div class="form-check form-switch">
+                        {{ field }}
+                        <label class="form-check-label" for="id_{{ field.name }}">{{ field.label }}</label>
+                    </div>
+                    {% if field.help_text %}
+                        <div class="form-text small">{{ field.help_text }}</div>
+                    {% endif %}
+                    <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+                </div>
+            </div>
+        {% else %}
+            <div class="col-lg-{{ field.field.widget.attrs.col|default:6 }}">
+                <div class="mb-2">
+                    <label class="form-label small mb-1" for="id_{{ field.name }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <div class="form-text small">{{ field.help_text }}</div>
+                    {% endif %}
+                    <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+                </div>
+            </div>
+        {% endif %}
+    {% endfor %}
+</div>
+
+<div class="border-top my-3"></div>
+
+<div class="d-flex justify-content-end">
+    <button type="button" class="btn btn-danger btn-sm me-1" data-bs-dismiss="modal">
+        <i class="fa fa-window-close me-1"></i>Cancelar
+    </button>
+    <button type="submit" id="submit" class="btn btn-success btn-sm">
+        <i class="fa fa-save me-1"></i>Guardar
+    </button>
+</div>
+
+<script>
+    var MODELOS_POR_PROVEEDOR = {{ modelos_por_proveedor|safe }};
+    var PROVEEDORES_MODELO_LIBRE = {{ proveedores_modelo_libre|safe }};
+
+    function campoModeloReal() {
+        return document.getElementById('id_modelo');
+    }
+
+    function armarSelectorModelo() {
+        var sel = document.getElementById('modeloSelect');
+        var custom = document.getElementById('modeloCustom');
+        var real = campoModeloReal();
+        var prov = document.getElementById('id_proveedor');
+        if (!sel || !custom || !real || !prov) return;
+
+        var actual = (real.value || '').trim();
+        sel.innerHTML = '';
+
+        var porDefecto = document.createElement('option');
+        porDefecto.value = '__default__';
+        porDefecto.textContent = 'Usar el modelo por defecto del proveedor';
+        sel.appendChild(porDefecto);
+
+        var encontrado = false;
+        var opciones = MODELOS_POR_PROVEEDOR[String(prov.value)] || [];
+        opciones.forEach(function (par) {
+            var opt = document.createElement('option');
+            opt.value = par[0];
+            opt.textContent = par[1] + ' (' + par[0] + ')';
+            sel.appendChild(opt);
+            if (par[0] === actual) encontrado = true;
+        });
+
+        var otro = document.createElement('option');
+        otro.value = '__custom__';
+        otro.textContent = 'Otro modelo (escribir el tag)';
+        sel.appendChild(otro);
+
+        if (!actual) {
+            sel.value = '__default__';
+            custom.classList.add('d-none');
+            custom.value = '';
+        } else if (encontrado) {
+            sel.value = actual;
+            custom.classList.add('d-none');
+            custom.value = '';
+        } else {
+            sel.value = '__custom__';
+            custom.classList.remove('d-none');
+            custom.value = actual;
+        }
+    }
+
+    function alElegirModelo() {
+        var sel = document.getElementById('modeloSelect');
+        var custom = document.getElementById('modeloCustom');
+        var real = campoModeloReal();
+        if (!sel || !custom || !real) return;
+        if (sel.value === '__custom__') {
+            custom.classList.remove('d-none');
+            real.value = custom.value.trim();
+            custom.focus();
+        } else if (sel.value === '__default__') {
+            custom.classList.add('d-none');
+            real.value = '';
+        } else {
+            custom.classList.add('d-none');
+            real.value = sel.value;
+        }
+    }
+
+    function alEscribirModelo() {
+        var real = campoModeloReal();
+        var custom = document.getElementById('modeloCustom');
+        if (real && custom) real.value = custom.value.trim();
+    }
+
+    (function () {
+        var prov = document.getElementById('id_proveedor');
+        if (prov) {
+            prov.addEventListener('change', function () {
+                var real = campoModeloReal();
+                if (real) real.value = '';
+                armarSelectorModelo();
+            });
+        }
+        armarSelectorModelo();
+    })();
+</script>

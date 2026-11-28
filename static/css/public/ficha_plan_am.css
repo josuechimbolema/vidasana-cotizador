@@ -1,0 +1,85 @@
+.ficha-plan {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: .5rem;
+    margin: 0;
+}
+.ficha-item {
+    background: var(--primary-xlt);
+    border-radius: 10px;
+    padding: .55rem .75rem;
+    min-width: 0;
+}
+.ficha-item dt {
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--text-md);
+    line-height: 1.3;
+    margin: 0 0 .15rem;
+}
+.ficha-item dd {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--primary);
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.ficha-item.ficha-dental {
+    background: #fff;
+    border: 1.5px solid var(--primary-xlt);
+}
+.ficha-titulo {
+    font-size: .875rem;
+    font-weight: 700;
+    color: var(--text-md);
+    margin: 1rem 0 .5rem;
+}
+.personas-prima {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+}
+.personas-prima li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .6rem .85rem;
+    border-bottom: 1px solid var(--border);
+    background: #fff;
+}
+.personas-prima li:last-child { border-bottom: 0; }
+.personas-prima .quien { min-width: 0; }
+.personas-prima .quien strong { display: block; color: var(--primary); font-size: 1rem; line-height: 1.25; }
+.personas-prima .quien span { display: block; color: var(--text-md); font-size: .9375rem; }
+.personas-prima .monto {
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.personas-prima .monto small { font-weight: 600; font-size: .875rem; color: var(--text-md); }
+.total-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+}
+.total-grupo .lbl {
+    font-size: .875rem;
+    font-weight: 700;
+    color: var(--text-md);
+}
+.total-grupo .val {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: var(--primary);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.total-grupo .val small { font-size: .9375rem; font-weight: 600; color: var(--text-md); }

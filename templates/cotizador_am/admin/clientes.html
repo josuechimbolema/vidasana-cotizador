@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% load humanize templatefunctions %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/cotizador_am/clientes.css?v=1">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <div class="cli-counters">
+        <div class="cli-counter is-primary">
+            <div class="lbl">Clientes</div>
+            <div class="val">{{ kpis.total|default:0|intcomma }}</div>
+        </div>
+        <div class="cli-counter is-info">
+            <div class="lbl">Con cotización</div>
+            <div class="val">{{ kpis.con_cotizacion|default:0|intcomma }}</div>
+        </div>
+        <div class="cli-counter is-success">
+            <div class="lbl">Con emisión</div>
+            <div class="val">{{ kpis.con_emision|default:0|intcomma }}</div>
+        </div>
+        <div class="cli-counter is-warning">
+            <div class="lbl">Nuevos este mes</div>
+            <div class="val">{{ kpis.del_mes|default:0|intcomma }}</div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label class="form-label" for="filtroCriterio">Búsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0 bg-white">
+                                <i class="fa fa-search text-muted" aria-hidden="true"></i>
+                            </span>
+                            <input type="search" id="filtroCriterio" class="form-control border-start-0" name="criterio"
+                                   autocomplete="off" spellcheck="false"
+                                   placeholder="Cédula, nombre, correo o teléfono" value="{{ criterio }}">
+                        </div>
+                    </div>
+                    {% include 'core/_filtro_entorno.html' with col='col-md-4' %}
+                    <div class="col-md-3">
+                        <label class="form-label d-block">&nbsp;</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary" title="Buscar" aria-label="Buscar">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                            </button>
+                            {% if url_vars %}
+                                <a href="{{ ruta }}" class="btn btn-default" title="Ver todo" aria-label="Quitar los filtros">
+                                    <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                                </a>
+                            {% endif %}
+                            <button type="button" class="btn btn-success ms-auto" onclick="formModal(0, 'Nuevo cliente', 'add')">
+                                <i class="fa fa-plus me-1" aria-hidden="true"></i> Nuevo cliente
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% csrf_token %}
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped tabla-clientes">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cliente</th>
+                            <th>Contacto</th>
+                            <th>Ubicación</th>
+                            {% if ver_entorno %}<th>Entró por</th>{% endif %}
+                            <th class="text-center">Cotizaciones</th>
+                            <th class="text-center">Emisiones</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for c in listado %}
+                        <tr>
+                            <td>
+                                <span class="nombre-cliente">{{ c.nombre_completo|default:"Sin nombre" }}</span><br>
+                                <code>{{ c.documento }}</code>
+                                <small>
+                                    {{ c.get_tipo_documento_display }}
+                                    {% if c.sexo %} · {{ c.get_sexo_display }}{% endif %}
+                                    {% if c.fecha_nacimiento %} · {{ c.fecha_nacimiento|date:"d/m/Y" }}{% endif %}
+                                </small>
+                            </td>
+                            <td>
+                                {% if c.email %}
+                                    <a href="mailto:{{ c.email }}">{{ c.email }}</a>
+                                {% else %}
+                                    <span class="cli-sin-dato">Sin correo</span>
+                                {% endif %}
+                                <small>
+                                    {% if c.telefono %}
+                                        <i class="fa fa-phone me-1" aria-hidden="true"></i>{{ c.telefono }}
+                                    {% else %}
+                                        Sin teléfono
+                                    {% endif %}
+                                </small>
+                            </td>
+                            <td>
+                                {% if c.ciudad %}{{ c.ciudad.nombre }}{% else %}<span class="cli-sin-dato">Sin ciudad</span>{% endif %}
+                                {% if c.direccion or c.sector %}
+                                    <small>{{ c.direccion }}{% if c.sector %} · {{ c.sector }}{% endif %}</small>
+                                {% endif %}
+                            </td>
+                            {% if ver_entorno %}
+                                <td>
+                                    {% include 'core/_badge_entorno.html' with empresa=c|entorno_de %}
+                                    <small>Alta {{ c.fecha_registro|date:"d/m/Y" }}</small>
+                                </td>
+                            {% endif %}
+                            <td class="text-center">
+                                <span class="cli-actividad">
+                                    <span class="n">{{ c.cotizaciones_cnt }}</span>
+                                </span>
+                                {% if c.ultima_cotizacion %}
+                                    <small>última {{ c.ultima_cotizacion|date:"d/m/Y" }}</small>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <span class="cli-actividad {% if c.emisiones_cnt %}is-emitido{% endif %}">
+                                    <span class="n">{{ c.emisiones_cnt }}</span>
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <button class="btn btn-sm btn-info" onclick="verFicha({{ c.pk }})"
+                                        title="Ver ficha" aria-label="Ver la ficha de {{ c.nombre_completo|default:c.documento }}">
+                                    <i class="fa fa-eye" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn btn-sm btn-primary" onclick="formModal({{ c.pk }}, 'Editar cliente', 'change')"
+                                        title="Editar" aria-label="Editar a {{ c.nombre_completo|default:c.documento }}">
+                                    <i class="fa fa-edit" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="eliminarajax({{ c.pk }}, '{{ c.nombre_completo|escapejs }}')"
+                                        title="Dar de baja" aria-label="Dar de baja a {{ c.nombre_completo|default:c.documento }}">
+                                    <i class="fa fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="{% if ver_entorno %}7{% else %}6{% endif %}" class="text-center text-muted py-4">
+                            <i class="fa fa-user-plus fa-2x mb-2 d-block" aria-hidden="true"></i>
+                            {% if criterio or entorno_sel %}
+                                Ningún cliente coincide con lo que buscaste.
+                            {% else %}
+                                Todavía no hay clientes. Se cargan solos cuando alguien cotiza, o podés crear uno acá.
+                            {% endif %}
+                        </td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% include 'paginacion.html' %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDetalle" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post" enctype="multipart/form-data" action="{{ ruta }}"
+                  class="form-horizontal form-label-left">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h6 class="modal-title m-0"><b id="modalNombre"></b></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body detalleProd"></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalFicha" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title m-0"><b id="fichaNombre"></b></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="fichaCuerpo"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=9.2"></script>
+    <script>
+        $(document).on('shown.bs.modal', '#modalDetalle', function () {
+            if ($.fn.select2) {
+                $('#modalDetalle').find('.select2-simple:not(.select2-hidden-accessible)')
+                    .select2({width: '100%', dropdownParent: $('#modalDetalle')});
+            }
+        });
+
+        function formModal(id, titulo, action) {
+            pantallaespera();
+            $.ajax({
+                type: 'GET',
+                url: '{{ ruta }}',
+                data: {action: action, id: id},
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result !== true) {
+                        mensajeWarning(data.mensaje || 'No se pudo abrir el formulario.');
+                        return;
+                    }
+                    $('#modalNombre').html(titulo);
+                    $('#modalDetalle .detalleProd').html(data.data);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle'), {backdrop: 'static'}).show();
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning('Error en el servidor');
+                }
+            });
+        }
+
+        function verFicha(id) {
+            pantallaespera();
+            $.ajax({
+                type: 'GET',
+                url: '{{ ruta }}',
+                data: {action: 'ficha', id: id},
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result !== true) {
+                        mensajeWarning(data.mensaje || 'No se pudo cargar la ficha.');
+                        return;
+                    }
+                    $('#fichaNombre').html('Ficha del cliente');
+                    $('#fichaCuerpo').html(data.data);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFicha')).show();
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning('Error en el servidor');
+                }
+            });
+        }
+
+        function eliminarajax(pk, nombre) {
+            Swal.fire({
+                title: 'Vas a dar de baja a ' + (nombre || 'este cliente'),
+                text: 'Sale del listado. Sus cotizaciones y emisiones se conservan.',
+                type: 'warning',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Si, deseo hacerlo!',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (!result.value) return;
+                pantallaespera();
+                $.post('{{ ruta }}', {action: 'delete', id: pk, csrfmiddlewaretoken: '{{ csrf_token }}'},
+                    function (data) {
+                        setTimeout($.unblockUI, 1);
+                        if (data.error === false) {
+                            location.reload();
+                        } else {
+                            mensajeWarning(data.message || 'No se pudo dar de baja.');
+                        }
+                    }, 'json');
+            });
+        }
+    </script>
+{% endblock %}

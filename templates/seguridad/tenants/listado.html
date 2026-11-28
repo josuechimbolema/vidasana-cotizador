@@ -1,0 +1,512 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link href="/static/seguridad/tenants.css?v=4" rel="stylesheet"/>
+{% endblock %}
+
+{% block content %}
+
+    {% if sin_dueno or sin_logo %}
+        <div class="alert alert-warning py-2">
+            <i class="fa fa-triangle-exclamation me-1"></i>
+            {% if sin_dueno %}<b>{{ sin_dueno }}</b> tenant(s) sin dueño asignado.{% endif %}
+            {% if sin_logo %}<b>{{ sin_logo }}</b> sin logo propio.{% endif %}
+        </div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Búsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0"
+                                   placeholder="Bróker, dominio o dueño" name="criterio"
+                                   value="{{ criterio }}">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Estado</label>
+                        <select class="form-control select2" name="estado" onchange="this.form.submit()">
+                            <option value="">Todos</option>
+                            <option value="activos" {% if estado == 'activos' %}selected{% endif %}>Activos</option>
+                            <option value="inactivos" {% if estado == 'inactivos' %}selected{% endif %}>Inactivos</option>
+                            <option value="sin_dueno" {% if estado == 'sin_dueno' %}selected{% endif %}>Sin dueño</option>
+                            <option value="sin_aseguradoras" {% if estado == 'sin_aseguradoras' %}selected{% endif %}>Sin aseguradoras</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Aseguradora que cotiza</label>
+                        <select class="form-control select2" name="aseguradora" onchange="this.form.submit()">
+                            <option value="">Todas</option>
+                            {% for a in catalogo_aseguradoras %}
+                                <option value="{{ a.pk }}" {% if aseguradora == a.pk %}selected{% endif %}>
+                                    {{ a.nombre }} {{ a.vigencia_anio }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Uso del cotizador</label>
+                        <select class="form-control select2" name="uso" onchange="this.form.submit()">
+                            <option value="">Todos</option>
+                            <option value="con" {% if uso == 'con' %}selected{% endif %}>Cotizaron en el período</option>
+                            <option value="sin" {% if uso == 'sin' %}selected{% endif %}>Sin cotizar en el período</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Período</label>
+                        <select class="form-control select2" name="dias" onchange="this.form.submit()">
+                            {% for d in dias_opciones %}
+                                <option value="{{ d }}" {% if dias == d %}selected{% endif %}>{{ d }} días</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Cotizó desde</label>
+                        <input type="date" class="form-control" name="desde" value="{{ desde }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Cotizó hasta</label>
+                        <input type="date" class="form-control" name="hasta" value="{{ hasta }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Ordenar por</label>
+                        <div class="d-flex gap-2">
+                            <select class="form-control select2" name="orden" onchange="this.form.submit()">
+                                <option value="">Por defecto</option>
+                                <option value="nombre" {% if orden == 'nombre' %}selected{% endif %}>Nombre</option>
+                                <option value="cotizaciones" {% if orden == 'cotizaciones' %}selected{% endif %}>Más cotizado</option>
+                                <option value="visitas" {% if orden == 'visitas' %}selected{% endif %}>Más visitado</option>
+                                <option value="ultima" {% if orden == 'ultima' %}selected{% endif %}>Última cotización</option>
+                                <option value="errores" {% if orden == 'errores' %}selected{% endif %}>Errores de API</option>
+                            </select>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search"></i>
+                            </button>
+                            {% if url_vars %}
+                                <a href="{{ ruta }}" class="btn btn-default" title="Ver todo">
+                                    <i class="fas fa-sync-alt"></i>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row align-items-center mb-3">
+        <div class="col-md-12">
+            <a href="javascript:void(0);" onclick="formModal(0, 'Nuevo tenant', 'add')"
+               class="btn btn-success btn-sm">
+                <i class="fas fa-plus-circle me-2"></i> Nuevo tenant
+            </a>
+        </div>
+    </div>
+
+    <div class="tenant-cards">
+        {% for f in filas %}
+            <div class="tenant-card {% if not f.empresa.activa %}is-inactive{% endif %}"
+                 id="tc-{{ f.empresa.pk }}">
+
+                <div class="tc-head">
+                    <div class="tc-title">
+                        <span class="tc-pk">#{{ f.empresa.pk }}</span>
+                        <strong>{{ f.empresa.nombre }}</strong>
+                        {% if f.empresa.es_principal %}
+                            <span class="badge bg-warning text-dark ms-1">Por defecto</span>
+                        {% endif %}
+                        {% if not f.empresa.usuario %}
+                            <span class="badge bg-danger ms-1">Sin dueño</span>
+                        {% endif %}
+                    </div>
+                    <div class="tc-status">
+                        <label class="ios-toggle" title="Activo / Inactivo">
+                            <input type="checkbox" class="check-activo" value="{{ f.empresa.pk }}"
+                                   {% if f.empresa.activa %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                        <small>{% if f.empresa.activa %}Activo{% else %}Inactivo{% endif %}</small>
+                        <div class="dropdown d-inline-block ms-1">
+                            <button type="button" class="btn btn-sm btn-light"
+                                    data-bs-toggle="dropdown" aria-expanded="false"
+                                    title="Más acciones">
+                                <i class="fa fa-ellipsis-v"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><h6 class="dropdown-header">Cotizador</h6></li>
+                                <li>
+                                    <a class="dropdown-item" target="_blank" rel="noopener"
+                                       href="{{ f.empresa.url }}{{ puerto }}">
+                                        <i class="fas fa-external-link-alt me-2 text-primary"></i>Abrir su portal
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" target="_blank"
+                                       href="/cotimedica/admin/trazabilidad/?empresa={{ f.empresa.pk }}">
+                                        <i class="fas fa-route me-2 text-info"></i>Trazabilidad de APIs
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" target="_blank"
+                                       href="/cotimedica/admin/cotizaciones/?empresa_id={{ f.empresa.pk }}">
+                                        <i class="fas fa-file-invoice-dollar me-2 text-success"></i>Sus cotizaciones
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><h6 class="dropdown-header">Entorno</h6></li>
+                                <li>
+                                    <a class="dropdown-item" href="javascript:void(0);"
+                                       onclick="formModal({{ f.empresa.pk }}, 'Editar {{ f.empresa.nombre|escapejs }}', 'change')">
+                                        <i class="fas fa-image me-2 text-secondary"></i>Editar datos y marca
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="javascript:void(0);"
+                                       onclick="repararTenant({{ f.empresa.pk }}, '{{ f.empresa.nombre|escapejs }}')">
+                                        <i class="fas fa-screwdriver-wrench me-2 text-warning"></i>Diagnosticar / Reparar entorno
+                                    </a>
+                                </li>
+                                {% if not f.empresa.es_principal %}
+                                    <li>
+                                        <a class="dropdown-item" href="javascript:void(0);"
+                                           onclick="marcarPrincipal({{ f.empresa.pk }}, '{{ f.empresa.nombre|escapejs }}')">
+                                            <i class="fas fa-star me-2 text-warning"></i>Marcar como tenant por defecto
+                                        </a>
+                                    </li>
+                                {% endif %}
+                                <li><hr class="dropdown-divider"></li>
+                                <li><h6 class="dropdown-header">Asistente IA</h6></li>
+                                <li>
+                                    <a class="dropdown-item" target="_blank"
+                                       href="/ia/admin/consumo/?empresa_id={{ f.empresa.pk }}">
+                                        <i class="fas fa-coins me-2 text-success"></i>Su consumo y gasto de IA
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" target="_blank"
+                                       href="/ia/admin/configuracion/?criterio={{ f.empresa.nombre|urlencode }}">
+                                        <i class="fas fa-sliders me-2 text-secondary"></i>Credencial y límites
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <a class="dropdown-item text-danger" href="javascript:void(0);"
+                                       onclick="eliminarTenant({{ f.empresa.pk }}, '{{ f.empresa.nombre|escapejs }}')">
+                                        <i class="fas fa-trash me-2"></i>Eliminar tenant
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tc-urls">
+                    <a href="{{ f.empresa.url }}{{ puerto }}" target="_blank" rel="noopener"
+                       class="tc-url" title="Cotizador de asistencia médica">
+                        <i class="fa fa-heart-pulse"></i>
+                        <span>{{ f.empresa.host }}{{ puerto }}</span>
+                    </a>
+                </div>
+
+                {% if f.empresa.usuario %}
+                    <div class="tc-owner">
+                        <i class="fa fa-user-circle"></i>
+                        {{ f.empresa.usuario.get_full_name|default:f.empresa.usuario.username }}
+                        <small>· {{ f.empresa.usuario.email }}</small>
+                        {% if not f.empresa.usuario.status %}
+                            <span class="badge bg-danger ms-1"
+                                  title="El usuario dueño fue eliminado: este tenant no se puede administrar ni reparar hasta reasignarlo.">
+                                usuario eliminado
+                            </span>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                <div class="tc-ia {% if f.ia.activa %}is-on{% elif f.ia.encendida %}is-warn{% endif %}">
+                    <label class="ios-toggle" title="Asistente IA del cotizador">
+                        <input type="checkbox" class="check-ia" value="{{ f.empresa.pk }}"
+                               {% if f.ia.encendida %}checked{% endif %}>
+                        <span class="slider"></span>
+                    </label>
+                    <div class="tc-ia-texto">
+                        <strong><i class="fas fa-robot"></i>
+                            {% if f.ia.activa %}Asistente IA activo
+                            {% elif f.ia.encendida %}Asistente IA sin credencial
+                            {% else %}Asistente IA apagado{% endif %}</strong>
+                        <small>
+                            {% if f.ia.activa %}El botón flotante aparece en su cotizador · {{ f.ia.credencial }}
+                            {% elif f.ia.encendida %}Encendido, pero su credencial está incompleta: el botón no aparece
+                            {% else %}El cotizador de este bróker no muestra el asistente{% endif %}
+                        </small>
+                    </div>
+                </div>
+
+                <div class="tc-ia tc-voz {% if f.ia.voz and f.ia.activa and voz_publicada %}is-on{% elif f.ia.voz %}is-warn{% endif %}">
+                    <label class="ios-toggle" title="Voz del asistente en el cotizador">
+                        <input type="checkbox" class="check-voz" value="{{ f.empresa.pk }}"
+                               {% if f.ia.voz %}checked{% endif %}
+                               {% if not f.ia.configurada %}disabled{% endif %}>
+                        <span class="slider"></span>
+                    </label>
+                    <div class="tc-ia-texto">
+                        <strong><i class="fas fa-microphone-lines"></i>
+                            {% if f.ia.voz and f.ia.activa and voz_publicada %}Voz activa
+                            {% elif f.ia.voz %}Voz encendida sin efecto
+                            {% else %}Voz apagada{% endif %}</strong>
+                        <small>
+                            {% if not f.ia.configurada %}Encienda primero el asistente IA de este bróker
+                            {% elif f.ia.voz and not f.ia.activa %}El asistente IA está apagado: el botón "Hablar" no aparece
+                            {% elif f.ia.voz and not voz_publicada %}Falta publicar la voz en el Laboratorio de voz: el botón "Hablar" no aparece
+                            {% elif f.ia.voz %}El chat de su cotizador muestra el botón "Hablar"
+                            {% else %}El chat de este bróker no muestra el botón "Hablar"{% endif %}
+                        </small>
+                    </div>
+                </div>
+
+                <div class="tc-section">
+                    <div class="tc-section-title">
+                        <i class="fa fa-building-shield"></i> Aseguradoras que puede cotizar
+                    </div>
+                    <div class="tc-badges">
+                        {% for a in f.aseguradoras %}
+                            <span class="badge-aseg {% if a.activa %}is-on{% else %}is-off{% endif %}"
+                                  data-empresa="{{ f.empresa.pk }}" data-aseguradora="{{ a.pk }}"
+                                  title="Clic para {% if a.activa %}quitarla{% else %}habilitarla{% endif %}">
+                                {{ a.nombre }}
+                            </span>
+                        {% empty %}
+                            <small class="text-muted">
+                                No hay aseguradoras en el catálogo.
+                                <a href="/cotizador-am/aseguradoras/">Crear</a>
+                            </small>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="tc-stats">
+                    <div class="tc-stat">
+                        <a href="/cotimedica/admin/cotizaciones/?empresa_id={{ f.empresa.pk }}"
+                           title="Todas sus cotizaciones">
+                            <strong>{{ f.cot_total }}</strong>
+                            <small>Cotiz.</small>
+                        </a>
+                    </div>
+                    <div class="tc-stat">
+                        <strong>{{ f.cot_periodo }}</strong>
+                        <small>{{ dias }} días</small>
+                    </div>
+                    <div class="tc-stat">
+                        <strong>{{ f.visitas_total }}</strong>
+                        <small>Visitas</small>
+                    </div>
+                    <div class="tc-stat">
+                        <strong>{{ f.visitas_periodo }}</strong>
+                        <small>Vis. {{ dias }}d</small>
+                    </div>
+                    <div class="tc-stat">
+                        <strong>{{ f.empresa.num_emisiones }}</strong>
+                        <small>Emis.</small>
+                    </div>
+                    <div class="tc-stat">
+                        <a href="/ia/admin/consumo/?empresa_id={{ f.empresa.pk }}"
+                           title="Consumo de IA de este tenant en el mes">
+                            <strong {% if f.ia.supera %}class="text-danger"{% endif %}>${{ f.ia.usd_mes|default:0|floatformat:2 }}</strong>
+                            <small>IA mes</small>
+                        </a>
+                    </div>
+                    <div class="tc-stat tc-stat-error">
+                        <a href="/cotimedica/admin/trazabilidad/?empresa={{ f.empresa.pk }}"
+                           title="Ver su trazabilidad">
+                            <strong>{{ f.empresa.num_errores_api }}</strong>
+                            <small>Errores</small>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="tc-ultima">
+                    <i class="fa fa-clock"></i>
+                    {% if f.ultima_cot %}
+                        Última cotización: {{ f.ultima_cot|date:"d/m/Y H:i" }}
+                    {% else %}
+                        Todavía no ha cotizado
+                    {% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <div class="tenant-empty">
+                <i class="fa fa-sitemap fa-2x mb-2 d-block"></i>
+                No hay tenants con ese filtro.
+            </div>
+        {% endfor %}
+    </div>
+
+    {% include "paginacion.html" %}
+    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <form method="post" action="{{ ruta }}" class="form" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalNombre"></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body detalleProdModal"></div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=1"></script>
+    <script>
+        function postTenant(datos, alTerminar, alFallar) {
+            datos.csrfmiddlewaretoken = '{{ csrf_token }}';
+            $.ajax({
+                type: 'POST', url: '{{ request.path }}', dataType: 'json', data: datos
+            }).done(function (data) {
+                setTimeout($.unblockUI, 1);
+                var res = Array.isArray(data) ? data[0] : data;
+                if (res && res.error === false) {
+                    alTerminar(res);
+                } else {
+                    alertaDanger((res && res.message) || 'No se pudo completar.', 4000);
+                    if (alFallar) alFallar(res);
+                }
+            }).fail(function () {
+                setTimeout($.unblockUI, 1);
+                alertaDanger('Error en el servidor', 4000);
+                if (alFallar) alFallar(null);
+            });
+        }
+
+        function formModal(pk, titulo, action) {
+            pantallaespera();
+            $.ajax({
+                type: 'GET', url: '{{ ruta }}', data: {action: action, pk: pk}, dataType: 'json',
+                success: function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.result !== true) {
+                        alertaDanger(data.message || 'No se pudo abrir el formulario.', 4000);
+                        return;
+                    }
+                    $('#modalNombre').html(titulo);
+                    $('.detalleProdModal').html(data.data);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle'),
+                        {backdrop: 'static'}).show();
+                },
+                error: function () {
+                    setTimeout($.unblockUI, 1);
+                    alertaDanger('Error en el servidor', 4000);
+                }
+            });
+        }
+
+        function marcarPrincipal(pk, nombre) {
+            Swal.fire({
+                title: '¿Marcar ' + nombre + ' como tenant por defecto?',
+                text: 'Es el que atiende cuando el dominio no coincide con ningún otro.',
+                type: 'question',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Sí, marcar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (result) {
+                if (!result.value) return;
+                pantallaespera();
+                postTenant({action: 'marcar_principal', id: pk}, function () { location.reload(); });
+            });
+        }
+
+        function eliminarTenant(pk, nombre) {
+            Swal.fire({
+                title: '¿Eliminar ' + nombre + '?',
+                text: 'Si tiene cotizaciones solo se desactiva y su historial se conserva.',
+                type: 'warning',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (result) {
+                if (!result.value) return;
+                pantallaespera();
+                postTenant({action: 'delete', id: pk}, function () { location.reload(); });
+            });
+        }
+
+        function repararTenant(pk, nombre) {
+            Swal.fire({
+                title: '¿Reparar el entorno de ' + nombre + '?',
+                text: 'Se vuelven a habilitar sus aseguradoras y se le avisa al dueño.',
+                type: 'question',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Sí, reparar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (result) {
+                if (!result.value) return;
+                pantallaespera();
+                postTenant({action: 'reparar', id: pk}, function () { location.reload(); });
+            });
+        }
+
+        $(function () {
+            $('.check-activo').on('change', function () {
+                pantallaespera();
+                postTenant({action: 'activar', id: $(this).val()}, function () {
+                    location.reload();
+                });
+            });
+
+            $('.check-ia').on('change', function () {
+                var check = $(this);
+                pantallaespera();
+                postTenant({action: 'ia', id: check.val()}, function () {
+                    location.reload();
+                }, function () {
+                    check.prop('checked', !check.prop('checked'));
+                });
+            });
+
+            $('.check-voz').on('change', function () {
+                var check = $(this);
+                pantallaespera();
+                postTenant({action: 'voz', id: check.val()}, function () {
+                    location.reload();
+                }, function () {
+                    check.prop('checked', !check.prop('checked'));
+                });
+            });
+
+            $('.badge-aseg').on('click', function () {
+                var badge = $(this);
+                postTenant({
+                    action: 'aseguradora',
+                    id: badge.data('empresa'),
+                    aseguradora: badge.data('aseguradora')
+                }, function (res) {
+                    badge.toggleClass('is-on', res.habilitada)
+                         .toggleClass('is-off', !res.habilitada)
+                         .attr('title', 'Clic para ' + (res.habilitada ? 'quitarla' : 'habilitarla'));
+                    if (res.habilitada) {
+                        alertaSuccess(res.message);
+                    } else {
+                        alertaDanger(res.message, 4000);
+                    }
+                });
+            });
+        });
+    </script>
+{% endblock %}

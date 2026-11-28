@@ -1,0 +1,47 @@
+[Unit]
+Description=Gunicorn instance to serve vidasana (backcotizador)
+Requires=network.target
+After=network.target postgresql.service
+
+[Service]
+User=root
+Group=www-data
+
+# /run/gunicorn (socket) y /var/log/gunicorn (logs) los crea systemd en cada arranque
+RuntimeDirectory=gunicorn
+RuntimeDirectoryMode=0775
+LogsDirectory=gunicorn
+LogsDirectoryMode=0755
+
+WorkingDirectory=/home/vidasana/backcotizador
+Environment="PATH=/home/vidasana/backcotizador/.venv/bin"
+Environment="PYTHONUNBUFFERED=1"
+Environment="LC_ALL=C.UTF-8"
+Environment="LANG=C.UTF-8"
+
+# Aqui arranca el servicio
+ExecStart=/home/vidasana/backcotizador/.venv/bin/gunicorn \
+    --name vidasana \
+    --workers 4 \
+    --threads 2 \
+    --timeout 240 \
+    --graceful-timeout 60 \
+    --max-requests 5000 \
+    --max-requests-jitter 300 \
+    --bind unix:/run/gunicorn/vidasana.sock \
+    --umask 007 \
+    --access-logfile /var/log/gunicorn/vidasana-access.log \
+    --error-logfile /var/log/gunicorn/vidasana-error.log \
+    backcotizador.wsgi:application
+
+# Recarga sin tirar conexiones (util tras un git pull o un cambio de plantillas)
+ExecReload=/bin/kill -s HUP $MAINPID
+
+Restart=always
+RestartSec=3
+KillSignal=SIGQUIT
+Type=notify
+NotifyAccess=all
+
+[Install]
+WantedBy=multi-user.target

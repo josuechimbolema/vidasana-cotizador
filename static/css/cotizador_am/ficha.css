@@ -1,0 +1,140 @@
+.fa-cabecera {
+    border-left: 6px solid var(--fa-aseg, #1E4263);
+}
+
+.fa-logo {
+    max-height: 80px;
+    max-width: 140px;
+    padding: 8px 12px;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.fa-producto {
+    display: block;
+    color: #64748B;
+    font-size: .875rem;
+}
+
+.fa-nombre {
+    margin: 2px 0 4px;
+    color: #12293E;
+}
+
+.fa-contacto {
+    display: block;
+    margin-top: 4px;
+    color: #64748B;
+}
+
+.fa-resumen {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: #F1F5F9;
+    color: #12293E;
+}
+
+.fa-plan-nombre {
+    font-size: 1.0625rem;
+}
+
+.fa-plan-datos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1px;
+    margin: 0;
+    background: #E2E8F0;
+    border-bottom: 1px solid #E2E8F0;
+}
+
+.fa-plan-datos div {
+    padding: 10px 14px;
+    background: #fff;
+}
+
+.fa-plan-datos dt {
+    color: #64748B;
+    font-size: .875rem;
+    font-weight: 500;
+}
+
+.fa-plan-datos dd {
+    margin: 2px 0 0;
+    color: #12293E;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.fa-foto {
+    width: 100%;
+    max-height: 160px;
+    object-fit: cover;
+    border: 1px solid #D6DBE1;
+}
+
+.fa-sin-foto {
+    border: 2px dashed #D6DBE1;
+    border-radius: 8px;
+    background: #F8FAFC;
+}
+
+.fa-categoria {
+    padding: .5rem .75rem;
+    border-radius: 6px;
+    background: #F1F5F9;
+    color: #1B3A6B;
+    font-size: .875rem;
+    font-weight: 700;
+}
+
+.fa-coberturas,
+.fa-tarifas,
+.fa-reglas,
+.fa-procedimientos {
+    font-size: .875rem;
+}
+
+.fa-cob-nombre {
+    width: 55%;
+}
+
+.fa-cob-valor,
+.fa-num,
+.fa-tarifa {
+    font-variant-numeric: tabular-nums;
+}
+
+.fa-cob-acciones {
+    width: 60px;
+    white-space: nowrap;
+}
+
+.fa-th-fem {
+    background: #BE185D;
+    color: #fff;
+}
+
+.fa-th-dental {
+    font-size: .8125rem;
+}
+
+.fa-td-edad {
+    background: #F1F5F9;
+}
+
+.fa-tarifa {
+    color: #1B3A6B;
+    font-weight: 600;
+}
+
+.fa-proc-categoria {
+    margin-top: 1rem;
+    color: #1B3A6B;
+    font-size: .9375rem;
+}
+
+.fa-proc-nombre {
+    width: 70%;
+}

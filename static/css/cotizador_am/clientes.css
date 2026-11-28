@@ -1,0 +1,56 @@
+.cli-counters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.cli-counter {
+    flex: 1 1 180px; background: #fff; border: 1px solid #E2E8F0; border-radius: 8px;
+    padding: 12px 14px; box-shadow: 0 1px 4px rgba(0,0,0,.04);
+}
+.cli-counter .lbl {
+    font-size: 10.5px; color: #64748B; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .04em;
+}
+.cli-counter .val {
+    font-size: 22px; font-weight: 800; line-height: 1.1; margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+}
+.cli-counter.is-primary { border-left: 4px solid #2563EB; }
+.cli-counter.is-primary .val { color: #1B3A6B; }
+.cli-counter.is-info    { border-left: 4px solid #0EA5E9; }
+.cli-counter.is-info .val { color: #0369A1; }
+.cli-counter.is-success { border-left: 4px solid #10B981; }
+.cli-counter.is-success .val { color: #065F46; }
+.cli-counter.is-warning { border-left: 4px solid #F59E0B; }
+.cli-counter.is-warning .val { color: #92400E; }
+
+.tabla-clientes > tbody > tr > td,
+.tabla-clientes > thead > tr > th { vertical-align: top; }
+
+.tabla-clientes > thead > tr > th {
+    font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+    color: #64748B; white-space: nowrap; padding: 12px 10px;
+}
+
+.tabla-clientes > tbody > tr > td {
+    padding: 14px 10px; font-size: 13px; line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.tabla-clientes td small { display: block; line-height: 1.45; margin-top: 3px; color: #64748B; }
+.tabla-clientes td .badge { margin-top: 3px; }
+.tabla-clientes td code {
+    font-size: 12.5px; font-weight: 600; color: #1B3A6B;
+    background: #EEF2F7; padding: 2px 6px; border-radius: 5px;
+}
+.tabla-clientes .nombre-cliente { font-weight: 700; color: #12293E; }
+.tabla-clientes th:last-child, .tabla-clientes td:last-child { white-space: nowrap; width: 1%; }
+
+.cli-actividad { display: inline-flex; align-items: baseline; gap: 5px; }
+.cli-actividad .n { font-weight: 800; font-size: 15px; color: #1B3A6B; font-variant-numeric: tabular-nums; }
+.cli-actividad.is-emitido .n { color: #065F46; }
+.cli-sin-dato { color: #94A3B8; }
+
+.ficha-cliente-datos { font-size: 13px; }
+.ficha-cliente-datos dt { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: #64748B; font-weight: 700; }
+.ficha-cliente-datos dd { margin-bottom: 10px; font-weight: 600; color: #12293E; }
+
+.tabla-clientes .btn { touch-action: manipulation; }
+
+#modalDetalle .modal-body,
+#modalFicha .modal-body { overscroll-behavior: contain; }

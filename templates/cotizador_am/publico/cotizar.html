@@ -1,0 +1,569 @@
+{% extends 'public/landing/baselanding.html' %}
+
+{% block nav %}{% include 'cotizador_am/publico/_nav_cotizador.html' %}{% endblock %}
+{% block whatsapp_fab %}{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylecotam/vidasana.css?v=1">
+    <link rel="stylesheet" href="/static/css/public/cotizador_am.css?v=4">
+    <link rel="stylesheet" href="/static/css/public/cotizar_am.css?v=2">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/public/glass_am.css?v=3">
+{% endblock %}
+
+{% block content %}
+
+<section class="hero-am">
+    <div class="container">
+        <div class="hero-eyebrow"><i class="fas fa-shield-alt"></i> Paso 1 de 3</div>
+        <h1>Su salud, <span class="accent">protegida</span> en minutos</h1>
+        <p>Cotice con las principales aseguradoras del país. Solo necesita su cédula: el resto lo armamos juntos.</p>
+        <div class="hero-trust-row">
+            <span class="hero-trust-pill"><i class="fas fa-bolt"></i> Cotización en 30 segundos</span>
+            <span class="hero-trust-pill"><i class="fas fa-user-shield"></i> Datos confidenciales</span>
+            <span class="hero-trust-pill"><i class="fas fa-handshake"></i> Un asesor detrás</span>
+            <span class="hero-trust-pill"><i class="fas fa-file-pdf"></i> PDF inmediato</span>
+        </div>
+    </div>
+</section>
+
+<div class="container-am">
+
+    {% if not aseguradoras %}
+        <div class="am-card mb-4">
+            <div class="step-body text-center">
+                <i class="fas fa-triangle-exclamation fa-2x text-warning mb-2"></i>
+                <h4>No hay aseguradoras disponibles</h4>
+                <p class="text-muted">Pida al administrador que habilite las aseguradoras de este
+                    cotizador desde <code>/seguridad/tenants/</code>.</p>
+            </div>
+        </div>
+    {% else %}
+
+    <form id="frm-cotizar" novalidate>
+        <div class="am-card mb-4">
+            <div class="step-header">
+                <h3><span class="step-num">1</span>Datos del titular</h3>
+            </div>
+            <div class="step-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="cedula">Cédula o RUC *</label>
+                        <div class="d-flex gap-2">
+                            <input type="text" class="form-control" id="cedula" name="cedula"
+                                   inputmode="numeric" maxlength="13" placeholder="1712345678"
+                                   value="{{ precargar.cedula }}">
+                            <button type="button" class="btn btn-am-primary" id="btn-buscar-cedula"
+                                    title="Traer los datos con la cédula">
+                                <i class="fa fa-search"></i>
+                            </button>
+                        </div>
+                        <div id="cedula-aviso" class="small mt-1"></div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="nombres">Nombres *</label>
+                        <input type="text" class="form-control" id="nombres" name="nombres"
+                               value="{{ precargar.nombres }}">
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="apellidos">Apellidos *</label>
+                        <input type="text" class="form-control" id="apellidos" name="apellidos"
+                               value="{{ precargar.apellidos }}">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="fecha_nacimiento">Fecha de nacimiento *</label>
+                        <input type="date" class="form-control" id="fecha_nacimiento"
+                               name="fecha_nacimiento" value="{{ precargar.fecha_nacimiento }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label" for="edad">Edad</label>
+                        <input type="number" class="form-control" id="edad" readonly>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="sexo">Sexo *</label>
+                        <select class="form-select" id="sexo" name="sexo">
+                            <option value="">Seleccione</option>
+                            <option value="M" {% if precargar.sexo == 'M' %}selected{% endif %}>Masculino</option>
+                            <option value="F" {% if precargar.sexo == 'F' %}selected{% endif %}>Femenino</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label" for="telefono">Teléfono *</label>
+                        <input type="tel" class="form-control" id="telefono" name="telefono"
+                               placeholder="0991234567" value="{{ precargar.telefono }}">
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <label class="form-label" for="email">Correo *</label>
+                        <input type="email" class="form-control" id="email" name="email"
+                               placeholder="cliente@correo.com" value="{{ precargar.email }}">
+                    </div>
+                </div>
+
+                <div class="grupo-section">
+                    <div class="budget-header">
+                        <div class="budget-title">
+                            <i class="fa fa-users"></i>
+                            ¿Para quién es la cotización?
+                        </div>
+                        <div class="budget-subtitle">El titular siempre va. Si desea cotizar más
+                            personas, agréguelas aquí.</div>
+                    </div>
+                    <div class="budget-options es-tres" role="radiogroup" aria-label="Tipo de grupo">
+                        <input type="radio" name="tipo_grupo" id="tg-ind" value="INDIVIDUAL"
+                               {% if not precargar.tipo_grupo or precargar.tipo_grupo == 'INDIVIDUAL' %}checked{% endif %}>
+                        <label for="tg-ind" class="bi-card">
+                            <span class="bi-icon"><i class="fa fa-user"></i></span>
+                            <span class="bi-title">Solo titular</span>
+                            <span class="bi-desc">1 persona</span>
+                            <span class="bi-check"><i class="fa fa-check"></i></span>
+                        </label>
+
+                        <input type="radio" name="tipo_grupo" id="tg-tmu" value="TITULAR_MAS_UNO"
+                               {% if precargar.tipo_grupo == 'TITULAR_MAS_UNO' %}checked{% endif %}>
+                        <label for="tg-tmu" class="bi-card">
+                            <span class="bi-icon"><i class="fa fa-user-plus"></i></span>
+                            <span class="bi-title">Titular + 1</span>
+                            <span class="bi-desc">Cónyuge, hijo/a, etc.</span>
+                            <span class="bi-check"><i class="fa fa-check"></i></span>
+                        </label>
+
+                        <input type="radio" name="tipo_grupo" id="tg-fam" value="FAMILIA"
+                               {% if precargar.tipo_grupo == 'FAMILIA' %}checked{% endif %}>
+                        <label for="tg-fam" class="bi-card">
+                            <span class="bi-icon"><i class="fa fa-users"></i></span>
+                            <span class="bi-title">Familia</span>
+                            <span class="bi-desc">2 o más dependientes</span>
+                            <span class="bi-check"><i class="fa fa-check"></i></span>
+                        </label>
+                    </div>
+
+                    <div id="deps-wrapper" class="deps-wrapper" hidden>
+                        <div class="deps-header">
+                            <div>
+                                <strong><i class="fa fa-id-card"></i> Dependientes a cotizar</strong>
+                                <small class="text-muted d-block">Solo parentesco, edad y sexo. No
+                                    necesitan cédula.</small>
+                            </div>
+                            <div id="deps-controles" hidden>
+                                <label class="me-2" for="num_integrantes">Cantidad</label>
+                                <input type="number" id="num_integrantes"
+                                       class="form-control form-control-sm d-inline-block"
+                                       style="width:90px;" min="1" max="12" value="2">
+                                <button type="button" class="btn btn-sm btn-am-outline ms-2"
+                                        id="btn-aplicar-num">
+                                    <i class="fa fa-rotate"></i> Aplicar
+                                </button>
+                            </div>
+                        </div>
+                        <div id="deps-list" class="deps-list"></div>
+                        <button type="button" class="btn btn-sm btn-am-outline mt-2" id="btn-agregar-dep">
+                            <i class="fa fa-user-plus"></i> Agregar persona
+                        </button>
+                    </div>
+                </div>
+
+                <div class="budget-section">
+                    <div class="budget-header">
+                        <div class="budget-title">
+                            <i class="fa fa-wand-magic-sparkles"></i>
+                            Personalice su cotización
+                        </div>
+                        <div class="budget-subtitle">¿Qué tipo de plan está buscando? Le ayudamos a
+                            encontrar el indicado.</div>
+                    </div>
+                    <div class="budget-options" role="radiogroup" aria-label="Tipo de plan">
+                        <input type="radio" name="budget_intent" id="bi-todos" value="todos"
+                               {% if precargar.budget_intent != 'economico' and precargar.budget_intent != 'equilibrio' and precargar.budget_intent != 'alta_proteccion' %}checked{% endif %}>
+                        <label for="bi-todos" class="bi-card">
+                            <span class="bi-icon"><i class="fa fa-table-cells-large"></i></span>
+                            <span class="bi-title">Mostrar todos</span>
+                            <span class="bi-desc">Compare todas las opciones</span>
+                            <span class="bi-check"><i class="fa fa-check"></i></span>
+                        </label>
+
+                        <input type="radio" name="budget_intent" id="bi-eco" value="economico"
+                               {% if precargar.budget_intent == 'economico' %}checked{% endif %}>
+                        <label for="bi-eco" class="bi-card bi-eco">
+                            <span class="bi-icon"><i class="fa fa-piggy-bank"></i></span>
+                            <span class="bi-title">Económico</span>
+                            <span class="bi-desc">La prima más baja</span>
+                            <span class="bi-check"><i class="fa fa-check"></i></span>
+                        </label>
+
+                        <input type="radio" name="budget_intent" id="bi-eq" value="equilibrio"
+                               {% if precargar.budget_intent == 'equilibrio' %}checked{% endif %}>
+                        <label for="bi-eq" class="bi-card bi-eq">
+                            <span class="bi-icon"><i class="fa fa-scale-balanced"></i></span>
+                            <span class="bi-title">Equilibrio</span>
+                            <span class="bi-desc">Precio y cobertura</span>
+                            <span class="bi-check"><i class="fa fa-check"></i></span>
+                        </label>
+
+                        <input type="radio" name="budget_intent" id="bi-alta" value="alta_proteccion"
+                               {% if precargar.budget_intent == 'alta_proteccion' %}checked{% endif %}>
+                        <label for="bi-alta" class="bi-card bi-alta">
+                            <span class="bi-icon"><i class="fa fa-shield-heart"></i></span>
+                            <span class="bi-title">Alta protección</span>
+                            <span class="bi-desc">La mayor cobertura</span>
+                            <span class="bi-check"><i class="fa fa-check"></i></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="alert alert-danger d-none mt-4" id="error-form"></div>
+
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-am-primary btn-lg" id="btn-enviar">
+                        Ver planes <i class="fa fa-arrow-right ms-1"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    {% endif %}
+</div>
+
+<template id="tpl-dependiente">
+    <div class="dep-row">
+        <span class="dep-num">1</span>
+        <div class="dep-fields">
+            <div class="dep-name-line" hidden></div>
+            <div class="dep-main-line">
+                <div class="dep-ced-line">
+                    <input type="text" class="form-control form-control-sm dep-cedula"
+                           inputmode="numeric" maxlength="13" placeholder="Cédula (opcional)">
+                    <button type="button" class="btn btn-sm btn-am-outline dep-buscar"
+                            title="Traer los datos con la cédula">
+                        <i class="fa fa-search"></i>
+                    </button>
+                </div>
+                <select class="form-select form-select-sm dep-parentesco">
+                    <option value="CONYUGE">Cónyuge</option>
+                    <option value="HIJO">Hijo/a</option>
+                    <option value="PADRE">Padre</option>
+                    <option value="MADRE">Madre</option>
+                    <option value="OTRO">Otro</option>
+                </select>
+                <input type="number" class="form-control form-control-sm dep-edad"
+                       min="0" max="120" placeholder="Edad">
+                <select class="form-select form-select-sm dep-sexo">
+                    <option value="M">Masculino</option>
+                    <option value="F">Femenino</option>
+                </select>
+            </div>
+        </div>
+        <button type="button" class="btn btn-sm dep-del dep-quitar" aria-label="Quitar">
+            <i class="fa fa-trash"></i>
+        </button>
+    </div>
+</template>
+
+{% if ia_am_activa %}
+    {% include 'ia/_widget_chat_am.html' %}
+{% endif %}
+{% endblock %}
+
+{% block jscript %}
+<script>
+(function () {
+    var form = document.getElementById('frm-cotizar');
+    if (!form) return;
+
+    var lista = document.getElementById('deps-list');
+    var wrapper = document.getElementById('deps-wrapper');
+    var controles = document.getElementById('deps-controles');
+    var plantilla = document.getElementById('tpl-dependiente');
+    var error = document.getElementById('error-form');
+    var boton = document.getElementById('btn-enviar');
+    var botonAgregar = document.getElementById('btn-agregar-dep');
+    var nacimiento = document.getElementById('fecha_nacimiento');
+    var edad = document.getElementById('edad');
+    var MAXIMOS = {INDIVIDUAL: 0, TITULAR_MAS_UNO: 1, FAMILIA: 12};
+
+    function tipoGrupo() {
+        var elegido = form.querySelector('input[name="tipo_grupo"]:checked');
+        return elegido ? elegido.value : 'INDIVIDUAL';
+    }
+
+    function maximo() {
+        return MAXIMOS[tipoGrupo()] || 0;
+    }
+
+    function renumerar() {
+        Array.prototype.forEach.call(lista.children, function (fila, i) {
+            fila.querySelector('.dep-num').textContent = i + 1;
+        });
+    }
+
+    // `agregar` vuelve a llamar a `sincronizar`: sin esta bandera el relleno
+    // automatico se llamaria a si mismo.
+    var rellenando = false;
+
+    function minimoInicial() {
+        if (tipoGrupo() !== 'FAMILIA') return 1;
+        var pedidos = parseInt(document.getElementById('num_integrantes').value, 10) || 2;
+        return Math.min(Math.max(pedidos, 1), MAXIMOS.FAMILIA);
+    }
+
+    function sincronizar() {
+        var tope = maximo();
+        wrapper.hidden = tope === 0;
+        controles.hidden = tipoGrupo() !== 'FAMILIA';
+        while (lista.children.length > tope) {
+            lista.removeChild(lista.lastElementChild);
+        }
+        // Elegir "Titular + 1" o "Familia" y encontrar la lista vacia obliga a
+        // un clic extra en "Agregar persona" que nadie espera.
+        if (!rellenando && tope > 0 && lista.children.length === 0) {
+            rellenando = true;
+            var faltan = Math.min(minimoInicial(), tope);
+            while (lista.children.length < faltan) { agregar(); }
+            rellenando = false;
+        }
+        botonAgregar.disabled = lista.children.length >= tope;
+        renumerar();
+    }
+
+    function agregar(datos) {
+        if (lista.children.length >= maximo()) return;
+        var fila = plantilla.content.firstElementChild.cloneNode(true);
+        if (datos) {
+            fila.querySelector('.dep-parentesco').value = datos.parentesco || 'CONYUGE';
+            fila.querySelector('.dep-edad').value = datos.edad != null ? datos.edad : '';
+            fila.querySelector('.dep-sexo').value = datos.sexo || 'M';
+            fila.querySelector('.dep-cedula').value = datos.cedula || '';
+        }
+        fila.querySelector('.dep-quitar').addEventListener('click', function () {
+            fila.remove();
+            sincronizar();
+        });
+        fila.querySelector('.dep-buscar').addEventListener('click', function () {
+            buscarDependiente(fila);
+        });
+        lista.appendChild(fila);
+        sincronizar();
+    }
+
+    form.querySelectorAll('input[name="tipo_grupo"]').forEach(function (radio) {
+        radio.addEventListener('change', sincronizar);
+    });
+    botonAgregar.addEventListener('click', function () { agregar(); });
+
+    document.getElementById('btn-aplicar-num').addEventListener('click', function () {
+        var cuantos = parseInt(document.getElementById('num_integrantes').value, 10) || 0;
+        cuantos = Math.min(Math.max(cuantos, 1), MAXIMOS.FAMILIA);
+        while (lista.children.length > cuantos) { lista.removeChild(lista.lastElementChild); }
+        while (lista.children.length < cuantos) { agregar(); }
+        sincronizar();
+    });
+
+    // La edad se calcula sola: es la que decide el tramo de la tarifa, y verla
+    // ahi evita el error mas comun, escribir mal el año de nacimiento.
+    function calcularEdad() {
+        if (!nacimiento.value) { edad.value = ''; return; }
+        var d = new Date(nacimiento.value + 'T00:00:00');
+        if (isNaN(d)) { edad.value = ''; return; }
+        var hoy = new Date();
+        var anios = hoy.getFullYear() - d.getFullYear();
+        var m = hoy.getMonth() - d.getMonth();
+        if (m < 0 || (m === 0 && hoy.getDate() < d.getDate())) { anios--; }
+        edad.value = anios >= 0 ? anios : '';
+    }
+    nacimiento.addEventListener('change', calcularEdad);
+    calcularEdad();
+
+    // ─── Autollenado por cedula ───────────────────────────────────────────
+    // La consulta la hace el servidor (?action=consulta_cedula): las credenciales
+    // del servicio nunca llegan al navegador.
+    function consultar(cedula) {
+        return fetch(window.location.pathname + '?action=consulta_cedula&cedula=' +
+                     encodeURIComponent(cedula))
+            .then(function (r) { return r.json(); });
+    }
+
+    function edadDesde(fecha) {
+        if (!fecha) return null;
+        var d = new Date(fecha + 'T00:00:00');
+        if (isNaN(d)) return null;
+        var hoy = new Date();
+        var anios = hoy.getFullYear() - d.getFullYear();
+        var m = hoy.getMonth() - d.getMonth();
+        if (m < 0 || (m === 0 && hoy.getDate() < d.getDate())) { anios--; }
+        return anios >= 0 ? anios : null;
+    }
+
+    var aviso = document.getElementById('cedula-aviso');
+    var cedula = document.getElementById('cedula');
+    var botonCedula = document.getElementById('btn-buscar-cedula');
+    var ultimaConsultada = '';
+
+    function buscarTitular() {
+        var valor = (cedula.value || '').trim();
+        if (!/^[0-9]{10}$|^[0-9]{13}$/.test(valor)) {
+            aviso.className = 'small mt-1 text-danger';
+            aviso.textContent = 'Escriba una cédula de 10 dígitos o un RUC de 13.';
+            return;
+        }
+        ultimaConsultada = valor;
+        botonCedula.disabled = true;
+        aviso.className = 'small mt-1 text-muted';
+        aviso.textContent = 'Consultando…';
+        bloquearPantalla('Buscando sus datos', [
+            'Consultando el registro con su cédula…',
+            'Un momento, por favor…',
+        ]);
+        consultar(valor).then(function (d) {
+            desbloquearPantalla();
+            botonCedula.disabled = false;
+            if (!d.ok) {
+                aviso.className = 'small mt-1 text-danger';
+                aviso.textContent = d.error || 'No se encontraron datos.';
+                return;
+            }
+            document.getElementById('nombres').value = d.nombres || '';
+            document.getElementById('apellidos').value = d.apellidos || '';
+            if (d.fecha_nacimiento) {
+                document.getElementById('fecha_nacimiento').value = d.fecha_nacimiento;
+                calcularEdad();
+            }
+            if (d.sexo) { document.getElementById('sexo').value = d.sexo; }
+            // El correo y el telefono no se pisan: el cliente puede haber puesto
+            // los suyos y los de la consulta suelen venir vacios o viejos.
+            var email = document.getElementById('email');
+            var telefono = document.getElementById('telefono');
+            if (!email.value && d.email) { email.value = d.email; }
+            if (!telefono.value && d.telefono) { telefono.value = d.telefono; }
+            aviso.className = 'small mt-1 text-success';
+            aviso.textContent = 'Datos encontrados. Revíselos antes de continuar.';
+        }).catch(function () {
+            desbloquearPantalla();
+            botonCedula.disabled = false;
+            aviso.className = 'small mt-1 text-danger';
+            aviso.textContent = 'No se pudo consultar. Escriba los datos.';
+        });
+    }
+
+    botonCedula.addEventListener('click', buscarTitular);
+    cedula.addEventListener('blur', function () {
+        var valor = (cedula.value || '').trim();
+        if (valor && valor !== ultimaConsultada && /^[0-9]{10}$|^[0-9]{13}$/.test(valor)) {
+            buscarTitular();
+        }
+    });
+
+    function buscarDependiente(fila) {
+        var campo = fila.querySelector('.dep-cedula');
+        var nombre = fila.querySelector('.dep-name-line');
+        var valor = (campo.value || '').trim();
+        if (!/^[0-9]{10}$|^[0-9]{13}$/.test(valor)) {
+            nombre.hidden = false;
+            nombre.textContent = 'Escriba una cédula de 10 dígitos.';
+            return;
+        }
+        nombre.hidden = false;
+        nombre.textContent = 'Consultando…';
+        bloquearPantalla('Buscando a su acompañante', [
+            'Consultando el registro con su cédula…',
+            'Un momento, por favor…',
+        ]);
+        consultar(valor).then(function (d) {
+            desbloquearPantalla();
+            if (!d.ok) {
+                nombre.textContent = d.error || 'No se encontraron datos.';
+                return;
+            }
+            var anios = edadDesde(d.fecha_nacimiento);
+            if (anios !== null) { fila.querySelector('.dep-edad').value = anios; }
+            if (d.sexo) { fila.querySelector('.dep-sexo').value = d.sexo; }
+            nombre.textContent = (d.nombres + ' ' + d.apellidos).trim();
+        }).catch(function () {
+            desbloquearPantalla();
+            nombre.textContent = 'No se pudo consultar.';
+        });
+    }
+
+    var previos = {{ dependientes_json|safe }};
+    previos.forEach(function (d) { agregar(d); });
+    sincronizar();
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        error.classList.add('d-none');
+        boton.disabled = true;
+        bloquearPantalla('Preparando su cotización', [
+            'Revisando los datos del grupo…',
+            'Consultando las aseguradoras disponibles…',
+            'Calculando las primas por edad y sexo…',
+        ]);
+
+        var cuerpo = {action: 'ir_a_planes'};
+        ['cedula', 'nombres', 'apellidos', 'fecha_nacimiento', 'sexo', 'telefono',
+         'email', 'budget_intent', 'tipo_grupo'].forEach(function (campo) {
+            cuerpo[campo] = (form.elements[campo].value || '').trim();
+        });
+        cuerpo.dependientes = Array.prototype.map.call(lista.children, function (fila) {
+            return {
+                parentesco: fila.querySelector('.dep-parentesco').value,
+                edad: parseInt(fila.querySelector('.dep-edad').value, 10),
+                sexo: fila.querySelector('.dep-sexo').value,
+                cedula: fila.querySelector('.dep-cedula').value.trim()
+            };
+        });
+
+        fetch(window.location.pathname, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF},
+            body: JSON.stringify(cuerpo)
+        }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d.ok && d.redirect_url) {
+                window.location = d.redirect_url;
+                return;
+            }
+            desbloquearPantalla();
+            error.textContent = d.error || 'No se pudo continuar.';
+            error.classList.remove('d-none');
+            boton.disabled = false;
+        }).catch(function () {
+            desbloquearPantalla();
+            error.textContent = 'Error de conexión.';
+            error.classList.remove('d-none');
+            boton.disabled = false;
+        });
+    });
+})();
+</script>
+<script>
+/* Solo un cónyuge por grupo familiar (cotizar y emitir) */
+(function () {
+    function regla(selector, valorConyuge, valorAlterno) {
+        function alterno(sel) {
+            if (sel.querySelector('option[value="' + valorAlterno + '"]')) return valorAlterno;
+            var otra = Array.prototype.find.call(sel.options, function (o) { return o.value !== valorConyuge; });
+            return otra ? otra.value : '';
+        }
+        function aplicar() {
+            var selects = Array.prototype.slice.call(document.querySelectorAll(selector));
+            if (!selects.length) return;
+            var dueno = selects.find(function (s) { return s.value === valorConyuge; }) || null;
+            selects.forEach(function (s) {
+                if (s !== dueno && s.value === valorConyuge) s.value = alterno(s);
+                var opt = s.querySelector('option[value="' + valorConyuge + '"]');
+                if (!opt) return;
+                var bloquear = !!dueno && s !== dueno;
+                opt.disabled = bloquear;
+                var texto = bloquear ? 'Cónyuge (ya registrado)' : 'Cónyuge';
+                if (opt.textContent !== texto) opt.textContent = texto;
+            });
+        }
+        document.addEventListener('change', function (e) {
+            if (e.target.matches && e.target.matches(selector)) aplicar();
+        });
+        new MutationObserver(aplicar).observe(document.body, { childList: true, subtree: true });
+        aplicar();
+    }
+    regla('.dep-parentesco', 'CONYUGE', 'HIJO');                 // cotizar.html
+    regla('select[name="dep_relationship[]"]', 'SP', 'S');      // emitir_cliente.html
+})();
+</script>
+{% endblock %}

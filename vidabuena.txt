@@ -1,0 +1,548 @@
+﻿===== api_classes.py
+"""Wrappers ligeros de la respuesta de la API de Vida Buena.
+
+Todos los catÃ¡logos (planes/enfermedades/bancos) devuelven ``{id, text}``. Las
+enfermedades vienen agrupadas por categorÃ­a (``children``); ``EnfermedadVB``
+representa la hoja ya aplanada, con la categorÃ­a de origen para mostrarla.
+"""
+import re
+
+# El catÃ¡logo CIE10 llega con los saltos de lÃ­nea del PDF original dentro del
+# nombre ("...COMPLICA EL EMBARAZO, EL PARTO Y\nEL PUERPERIO"), lo que parte
+# la opciÃ³n en el Select2 de preexistencias. Se normaliza el espaciado al leerlo.
+_ESPACIOS = re.compile(r'\s+')
+
+
+class ItemVB:
+    """Ãtem genÃ©rico {id, text} de un catÃ¡logo Vida Buena."""
+
+    def __init__(self, data):
+        data = data or {}
+        self.id = '' if data.get('id') is None else str(data.get('id'))
+        self.text = _ESPACIOS.sub(' ', data.get('text') or '').strip()
+
+    def as_select2(self):
+        return {'id': self.id, 'text': self.text}
+
+
+class PlanVB(ItemVB):
+    pass
+
+
+class BancoVB(ItemVB):
+    pass
+
+
+class EnfermedadVB(ItemVB):
+    def __init__(self, data, categoria=''):
+        super().__init__(data)
+        self.categoria = categoria or ''
+
+    def as_select2(self):
+        # Select2 usa 'text' para el label; aÃ±adimos la categorÃ­a como grupo.
+        return {'id': self.id, 'text': self.text, 'categoria': self.categoria}
+===== api_requests.py
+"""Clientes HTTP contra la API de Vida Buena (emisiÃ³n en lÃ­nea AM).
+
+PatrÃ³n anÃ¡logo a ``aseguradora_del_sur/api_requests.py``: una clase por endpoint.
+El host y el token se resuelven POR TENANT (``urls_de_api``). Cada llamada se
+registra en la trazabilidad AM (``registrar_traza_emision_am``).
+
+Auth: Bearer token en el header ``Authorization``.
+"""
+import logging
+
+import requests
+from django.core.cache import caches
+
+from cotizador_am.vidabuena.api_classes import PlanVB, EnfermedadVB, BancoVB, ItemVB
+from cotizador_am.vidabuena.trazabilidad import registrar_traza_emision_am, MAX_LEN
+from cotizador_am.vidabuena import urls_de_api as u
+
+logger = logging.getLogger('django.request')
+
+TIMEOUT = 120
+
+
+class RequestVidaBuena:
+    """Base: headers con Bearer + GET/POST con logging de trazabilidad."""
+
+    def __init__(self, empresa=None):
+        self.empresa = empresa if empresa is not None else u.empresa_actual()
+
+    @property
+    def _headers(self):
+        return {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer {}'.format(u.token_vidabuena(self.empresa) or ''),
+        }
+
+    def _get(self, url, params=None, accion=None):
+        accion = accion or 'GET {}'.format(url)
+        try:
+            r = requests.get(url, headers=self._headers, params=params, timeout=TIMEOUT)
+        except requests.RequestException as ex:
+            logger.exception('Vida Buena GET %s fallÃ³: %s', url, ex)
+            registrar_traza_emision_am(url=url, accion=accion, datos=params,
+                                       respuesta='EXCEPCIÃ“N: {}'.format(ex),
+                                       con_error=True, empresa=self.empresa)
+            return {}
+        con_error = not (200 <= r.status_code < 300)
+        registrar_traza_emision_am(
+            url=url, accion=accion, datos=params,
+            respuesta='[HTTP {}] {}'.format(r.status_code, (r.text or '')[:MAX_LEN]),
+            con_error=con_error, empresa=self.empresa)
+        if con_error:
+            return {}
+        try:
+            return r.json()
+        except ValueError:
+            logger.exception('Vida Buena GET %s respuesta no-JSON', url)
+            return {}
+
+    def _post_multipart(self, url, data, files=None, accion=None,
+                        emision_id=None, cotizacion_am_id=None):
+        """POST multipart/form-data. ``data`` ya viene aplanado a claves tipo
+        ``contractor[name]``. ``files`` = lista de (clave, (nombre, fileobj, mime))."""
+        accion = accion or 'POST {}'.format(url)
+        try:
+            r = requests.post(url, headers=self._headers, data=data,
+                              files=files or None, timeout=TIMEOUT)
+        except requests.RequestException as ex:
+            logger.exception('Vida Buena POST %s fallÃ³: %s', url, ex)
+            registrar_traza_emision_am(url=url, accion=accion, datos=data,
+                                       respuesta='EXCEPCIÃ“N: {}'.format(ex), con_error=True,
+                                       empresa=self.empresa, emision_id=emision_id,
+                                       cotizacion_am_id=cotizacion_am_id)
+            return {'ok': False, 'status_code': 0, 'json': {}, 'text': str(ex)}
+        con_error = not (200 <= r.status_code < 300)
+        registrar_traza_emision_am(
+            url=url, accion=accion, datos=data,
+            respuesta='[HTTP {}] {}'.format(r.status_code, (r.text or '')[:MAX_LEN]),
+            con_error=con_error, empresa=self.empresa, emision_id=emision_id,
+            cotizacion_am_id=cotizacion_am_id)
+        try:
+            body = r.json()
+        except ValueError:
+            body = {}
+        return {'ok': not con_error, 'status_code': r.status_code,
+                'json': body, 'text': r.text or ''}
+
+
+class RequestPlanesVB(RequestVidaBuena):
+    """GET /online-issuance/plans â†’ [{id, text}]. Cacheado por empresa."""
+
+    def _cache_key(self):
+        tid = getattr(self.empresa, 'pk', None) or getattr(self.empresa, 'id', None)
+        return 'vidabuena:planes:t{}'.format(tid or 'x')
+
+    def get_list(self):
+        cache = caches['catalogos']
+        data = cache.get(self._cache_key())
+        if data is None:
+            data = (self._get(u.url_planes(self.empresa), accion='PLANES') or {}).get('data') or []
+            cache.set(self._cache_key(), data)
+        return data
+
+    def get(self):
+        return [PlanVB(x) for x in self.get_list()]
+
+
+class RequestBancosVB(RequestVidaBuena):
+    """GET /online-issuance/banks â†’ [{id, text}]. Cacheado por empresa."""
+
+    def _cache_key(self):
+        tid = getattr(self.empresa, 'pk', None) or getattr(self.empresa, 'id', None)
+        return 'vidabuena:bancos:t{}'.format(tid or 'x')
+
+    def get_list(self):
+        cache = caches['catalogos']
+        data = cache.get(self._cache_key())
+        if data is None:
+            data = (self._get(u.url_bancos(self.empresa), accion='BANCOS') or {}).get('data') or []
+            cache.set(self._cache_key(), data)
+        return data
+
+    def get(self):
+        return [BancoVB(x) for x in self.get_list()]
+
+
+class RequestEnfermedadesVB(RequestVidaBuena):
+    """GET /online-issuance/disease?filter[search]=... â†’ grupos con children.
+
+    Devuelve la lista YA APLANADA de hojas (``EnfermedadVB``). No se cachea:
+    depende del tÃ©rmino de bÃºsqueda (autocomplete).
+    """
+
+    def __init__(self, search, empresa=None):
+        super().__init__(empresa=empresa)
+        self.search = search or ''
+
+    def get_list(self):
+        params = {'filter[search]': self.search} if self.search else None
+        data = (self._get(u.url_enfermedades(self.empresa), params=params,
+                          accion='ENFERMEDADES') or {}).get('data') or []
+        hojas = []
+        for grupo in data:
+            categoria = grupo.get('text') or ''
+            for hijo in (grupo.get('children') or []):
+                hojas.append(EnfermedadVB(hijo, categoria=categoria))
+        return hojas
+
+    def get(self):
+        return self.get_list()
+
+
+class RequestCrearEmisionVB(RequestVidaBuena):
+    """POST de creaciÃ³n de emisiÃ³n (multipart). ``data`` ya aplanado a claves
+    ``contractor[...]`` / ``dependents[0][...]`` / ``plan[...]`` / ``payment[...]``.
+    """
+
+    def __init__(self, data, files=None, empresa=None, emision_id=None, cotizacion_am_id=None):
+        super().__init__(empresa=empresa)
+        self.data = data or {}
+        self.files = files or []
+        self.emision_id = emision_id
+        self.cotizacion_am_id = cotizacion_am_id
+
+    def crear(self):
+        return self._post_multipart(
+            u.url_emision(self.empresa), data=self.data, files=self.files,
+            accion='CREAR EMISION', emision_id=self.emision_id,
+            cotizacion_am_id=self.cotizacion_am_id)
+===== servicio_emision.py
+"""Servicio de emisiÃ³n Vida Buena: arma el multipart, llama a la API y persiste
+la ``EmisionAM`` con su respuesta. Es el punto Ãºnico que usa la vista de emisiÃ³n.
+
+``secciones`` es el payload ANIDADO (tal como lo piensa el negocio):
+
+    {
+        'contractor': {'identification_type': 'C', 'identification_number': '...', ...},
+        'insured':    {'identification_type': 'C', ..., 'preexistences': [{'disease_id': 1869, ...}]},
+        'dependents': [{'identification_type': 'C', ..., 'preexistences': [...]}, ...],
+        'plan':       {'plan_id': '1701', 'dental_plan': 'B', 'telemedicina': True},
+        'payment':    {'payment_type': 'CASH', 'bank_financial': '1', ...},
+        'refund_data':{...},
+        'accept_terms': True, 'accept_lack': True,
+    }
+
+``aplanar_payload`` lo convierte a las claves con corchetes que espera la API
+(``contractor[name]``, ``dependents[0][preexistences][0][disease_id]``, â€¦).
+"""
+import json
+
+from cotizador_am.vidabuena.api_requests import RequestCrearEmisionVB
+from cotizador_am.vidabuena.trazabilidad import TrazaEmisionAM
+
+
+def _flatten(prefix, value, out):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _flatten('{}[{}]'.format(prefix, k) if prefix else str(k), v, out)
+    elif isinstance(value, (list, tuple)):
+        for i, v in enumerate(value):
+            _flatten('{}[{}]'.format(prefix, i), v, out)
+    else:
+        if value is None:
+            value = ''
+        elif isinstance(value, bool):
+            value = 'true' if value else 'false'
+        out[prefix] = value
+
+
+def aplanar_payload(secciones):
+    """Dict anidado â†’ dict plano con claves ``a[b][0][c]`` (multipart form-data)."""
+    out = {}
+    _flatten('', secciones or {}, out)
+    return out
+
+
+SIN_RESPUESTA_ASEGURADORA = 'La aseguradora no devolviÃ³ ningÃºn detalle del error.'
+
+MAX_DETALLE = 1500
+
+
+def _detalle_tecnico(cuerpo, resp):
+    """Mensaje crudo de la aseguradora: ``[HTTP nnn] message`` + clase y archivo:lÃ­nea.
+
+    El stack completo (decenas de frames) NO entra acÃ¡: sigue entero en
+    ``EmisionAM.respuesta_cruda`` y en la traza. AcÃ¡ va lo que identifica la
+    falla para reportÃ¡rsela a la aseguradora.
+
+    Sale en la pantalla del cliente (``/cotizar/emitir/``, pÃºblica y sin login):
+    es una decisiÃ³n tomada a propÃ³sito para no quedar a ciegas cuando la API de
+    ellos falla. El template escapa el HTML antes de pintarlo.
+    """
+    cuerpo = cuerpo or {}
+    resp = resp or {}
+    status = resp.get('status_code') or 0
+    mensaje = (cuerpo.get('message') or (resp.get('text') or '').strip()
+               or SIN_RESPUESTA_ASEGURADORA)
+    partes = ['{}{}'.format('[HTTP {}] '.format(status) if status else '',
+                            mensaje[:MAX_DETALLE])]
+    if cuerpo.get('exception'):
+        partes.append(str(cuerpo['exception']))
+    if cuerpo.get('file'):
+        partes.append('{}:{}'.format(cuerpo.get('file'), cuerpo.get('line') or ''))
+    return '\n'.join(partes)
+
+
+def _detallar_error(cuerpo, resp):
+    """Arma un mensaje legible con TODOS los errores de validaciÃ³n de la API.
+
+    La aseguradora (Laravel) responde ``{'message': '...(and N more errors)',
+    'errors': {'campo': ['msg', ...], ...}}``. AquÃ­ desplegamos cada campo con
+    sus mensajes para no ocultar el "(and 1 more error)".
+
+    Cuando el fallo es interno de ellos (5xx / excepciÃ³n de Laravel) se devuelve
+    el detalle tÃ©cnico crudo en vez de un texto genÃ©rico: sin eso, un 500 de la
+    aseguradora es indistinguible de cualquier otra falla desde la pantalla.
+    """
+    errores = (cuerpo or {}).get('errors')
+    if isinstance(errores, dict) and errores:
+        partes = []
+        for campo, msgs in errores.items():
+            if isinstance(msgs, (list, tuple)):
+                txt = '; '.join(str(m) for m in msgs)
+            else:
+                txt = str(msgs)
+            partes.append('â€¢ {}: {}'.format(campo, txt))
+        cab = (cuerpo.get('message') or 'La aseguradora rechazÃ³ la emisiÃ³n').split('(and')[0].strip()
+        return '{}\n{}'.format(cab, '\n'.join(partes))
+    return _detalle_tecnico(cuerpo, resp)
+
+
+def _snapshot(emision, secciones):
+    """Copia campos clave del contratante/pago al EmisionAM (para listado/bÃºsqueda)."""
+    c = (secciones or {}).get('contractor') or {}
+    p = (secciones or {}).get('payment') or {}
+    plan = (secciones or {}).get('plan') or {}
+    emision.contratante_identificacion = str(c.get('identification_number') or '')[:20]
+    emision.contratante_nombre = ('{} {}'.format(c.get('name') or '', c.get('lastname') or '')).strip()[:300]
+    emision.contratante_email = str(c.get('email') or '')[:200]
+    emision.contratante_telefono = str(c.get('phone') or '')[:50]
+    emision.payment_type = str(p.get('payment_type') or '')[:20]
+    emision.payment_method = str(p.get('payment_method') or '')[:30]
+    emision.payment_period = str(p.get('payment_period') or '')[:20]
+    emision.bank_financial = str(p.get('bank_financial') or '')[:20]
+    emision.plan_id_vidabuena = str(plan.get('plan_id') or '')[:50]
+
+
+def emitir_vida_buena(*, empresa, secciones, files=None, aseguradora,
+                      cotizacion=None, plan_cotizado=None, plan=None, request=None):
+    """Crea la emisiÃ³n en Vida Buena y persiste la ``EmisionAM``.
+
+    Devuelve la ``EmisionAM`` (con ``estado`` CREADA o ERROR y la respuesta cruda).
+    Nunca lanza por errores de la API: los deja registrados en la emisiÃ³n.
+    """
+    from cotizador_am.models import EmisionAM
+
+    emision = EmisionAM(
+        empresa=empresa, aseguradora=aseguradora, cotizacion=cotizacion,
+        cliente=getattr(cotizacion, 'cliente', None),
+        plan_cotizado=plan_cotizado, plan=plan, estado='PENDIENTE',
+    )
+    _snapshot(emision, secciones)
+    data = aplanar_payload(secciones)
+    emision.request_payload = json.dumps(data, ensure_ascii=False, default=str)[:30000]
+    emision.save(request=request) if request is not None else emision.save()
+
+    cot_id = getattr(cotizacion, 'pk', None)
+    with TrazaEmisionAM(empresa=empresa, cotizacion_am_id=cot_id, emision_id=emision.pk):
+        resp = RequestCrearEmisionVB(
+            data=data, files=files, empresa=empresa,
+            emision_id=emision.pk, cotizacion_am_id=cot_id).crear()
+
+    emision.respuesta_cruda = (resp.get('text') or '')[:30000]
+    cuerpo = resp.get('json') or {}
+    datos = cuerpo.get('data') or {}
+    emision.issuance_id = str(datos.get('issuance_id') or '')[:50]
+    emision.quote_id = str(datos.get('quote_id') or '')[:50]
+    emision.policy_id = str(datos.get('policy_id') or '')[:50]
+    emision.policy_number = str(datos.get('policy_number') or '')[:80]
+    emision.status_api = str(datos.get('status') or '')[:80]
+
+    if resp.get('ok') and emision.issuance_id:
+        emision.estado = 'CREADA'
+        emision.con_error = False
+    else:
+        emision.estado = 'ERROR'
+        emision.con_error = True
+        emision.mensaje_error = _detallar_error(cuerpo, resp)[:2000]
+    emision.save(request=request) if request is not None else emision.save()
+
+    # Al crear la pÃ³liza, la cotizaciÃ³n de origen pasa a EMITIDA.
+    if emision.estado == 'CREADA' and cotizacion is not None and cotizacion.estado != 'EMITIDA':
+        cotizacion.estado = 'EMITIDA'
+        cotizacion.save(update_fields=['estado'])
+
+    return emision
+===== trazabilidad.py
+"""Trazabilidad de las llamadas a la API de Vida Buena (emisiÃ³n AM).
+
+Espejo reducido de ``cotizador_api/trazabilidad.py`` pero para asistencia mÃ©dica:
+cada request/response se guarda en ``EmisionApiRequestAM`` ligado al empresa, a la
+emisiÃ³n y a la cotizaciÃ³n AM en curso.
+
+A diferencia de vehÃ­culos, aquÃ­ NO parcheamos ``requests`` globalmente: cada
+cliente de ``api_requests`` llama a ``registrar_traza_emision_am`` de forma
+explÃ­cita. El context manager ``TrazaEmisionAM`` solo fija (en un stack
+thread-local) el empresa/emisiÃ³n/cotizaciÃ³n activos para no pasarlos a mano.
+"""
+import json
+import threading
+from contextlib import contextmanager
+
+MAX_LEN = 30000
+
+_local = threading.local()
+
+
+def _stack():
+    s = getattr(_local, 'stack', None)
+    if s is None:
+        s = _local.stack = []
+    return s
+
+
+def traza_actual():
+    s = _stack()
+    return s[-1] if s else None
+
+
+def _tid(empresa):
+    if empresa is None:
+        return None
+    if isinstance(empresa, int):
+        return empresa
+    return getattr(empresa, 'pk', None) or getattr(empresa, 'id', None)
+
+
+def _to_text(value):
+    if value is None:
+        return None
+    if isinstance(value, (dict, list)):
+        try:
+            value = json.dumps(value, default=str, ensure_ascii=False)
+        except Exception:
+            value = str(value)
+    elif not isinstance(value, str):
+        value = str(value)
+    return value[:MAX_LEN]
+
+
+def registrar_traza_emision_am(*, url, accion=None, datos=None, respuesta=None,
+                               con_error=False, empresa=None, emision_id=None,
+                               cotizacion_am_id=None):
+    """Crea un ``EmisionApiRequestAM``. Nunca lanza hacia el flujo de emisiÃ³n.
+
+    Para no llenar la traza con las bÃºsquedas de catÃ¡logo del formulario
+    (autocompletar CIE10/bancos disparan una llamada por tecla), solo se
+    registra cuando hay un contexto de emisiÃ³n activo (``TrazaEmisionAM``) o
+    cuando la llamada fallÃ³. AsÃ­ la trazabilidad queda por cotizaciÃ³n/emisiÃ³n.
+    """
+    from cotizador_am.models import EmisionApiRequestAM
+    ctx = traza_actual()
+    if ctx is None and not con_error:
+        return
+    ctx = ctx or {}
+    try:
+        EmisionApiRequestAM.objects.create(
+            empresa_id=_tid(empresa) if empresa is not None else ctx.get('empresa_id'),
+            emision_id=emision_id or ctx.get('emision_id'),
+            cotizacion_am_id=cotizacion_am_id or ctx.get('cotizacion_am_id'),
+            nombre_api='VIDA BUENA',
+            accion=(accion or url or '')[:255],
+            url=(url or '')[:MAX_LEN],
+            datos=_to_text(datos),
+            respuesta=_to_text(respuesta),
+            con_error=bool(con_error),
+        )
+    except Exception:
+        # La trazabilidad jamÃ¡s debe romper la emisiÃ³n.
+        pass
+
+
+@contextmanager
+def TrazaEmisionAM(empresa=None, cotizacion_am_id=None, emision_id=None):
+    """Fija empresa/cotizaciÃ³n/emisiÃ³n activos durante el bloque de llamadas."""
+    ctx = {
+        'empresa_id': _tid(empresa),
+        'cotizacion_am_id': cotizacion_am_id,
+        'emision_id': emision_id,
+    }
+    _stack().append(ctx)
+    try:
+        yield ctx
+    finally:
+        try:
+            _stack().pop()
+        except Exception:
+            pass
+===== urls_de_api.py
+"""Endpoints de la API de Vida Buena y resolucion de credenciales por empresa."""
+from core.custom_middleware import get_empresa_actual
+
+from seguridad.funciones_credenciales_api import get_credencial
+
+# NOTA (ambigÃ¼edad DEV): la doc que enviÃ³ Vida Buena apunta el POST de creaciÃ³n a
+# ``/api/v1/online-issuance`` (misma familia que plans/disease/banks). La colecciÃ³n
+# Postman en cambio usÃ³ ``/api/v1/issuances`` (ese fue el que devolviÃ³ 201). Dejamos
+# el de la doc como default y el otro documentado para conmutar si hiciera falta.
+RUTA_EMISION_DOC = 'online-issuance'      # doc oficial del correo
+RUTA_EMISION_POSTMAN = 'issuances'        # visto en la colecciÃ³n Postman (201)
+
+
+def empresa_actual():
+    """Empresa del request en curso, o None fuera de un request."""
+    return get_empresa_actual()
+
+
+def host_vidabuena(empresa=None):
+    """URL base sin barra final, ej. ``https://portaltest.vidasana.ec``."""
+    t = empresa if empresa is not None else empresa_actual()
+    return (get_credencial('VIDA_BUENA_AM.Host', None, empresa=t) or '').rstrip('/')
+
+
+def token_vidabuena(empresa=None):
+    t = empresa if empresa is not None else empresa_actual()
+    return get_credencial('VIDA_BUENA_AM.Token', None, empresa=t)
+
+
+def _base(empresa=None):
+    return '{}/api/v1'.format(host_vidabuena(empresa))
+
+
+def url_planes(empresa=None):
+    return '{}/online-issuance/plans'.format(_base(empresa))
+
+
+def url_enfermedades(empresa=None):
+    return '{}/online-issuance/disease'.format(_base(empresa))
+
+
+def url_bancos(empresa=None):
+    return '{}/online-issuance/banks'.format(_base(empresa))
+
+
+def url_emision(empresa=None, ruta=RUTA_EMISION_DOC):
+    return '{}/{}'.format(_base(empresa), ruta)
+
+
+def credenciales_listas(empresa=None):
+    """True si el empresa tiene host y token configurados (para gatear el flujo)."""
+    return bool(host_vidabuena(empresa) and token_vidabuena(empresa))
+===== __init__.py
+"""IntegraciÃ³n con la API de Vida Buena (emisiÃ³n en lÃ­nea de asistencia mÃ©dica).
+
+Vive DENTRO de ``cotizador_am`` (no es una app aparte): asÃ­ no se registra una
+app nueva y los modelos siguen en ``cotizador_am/models.py``. Este subpaquete
+lleva solo el cliente HTTP, la trazabilidad y el servicio de emisiÃ³n.
+
+Piezas:
+  * ``urls_de_api``  â€” host/token POR TENANT (credencial) + builders de endpoint.
+  * ``api_classes``  â€” wrappers ligeros de la respuesta ({id, text}).
+  * ``api_requests`` â€” clientes HTTP (planes/enfermedades/bancos/insured/emisiÃ³n).
+  * ``trazabilidad`` â€” TrazaEmisionAM + registro requestâ†”response (EmisionApiRequestAM).
+  * ``servicio_emision`` â€” arma el multipart y persiste la EmisionAM.
+"""

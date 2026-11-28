@@ -1,0 +1,10 @@
+<div>
+    <label class="vsl-label" for="vslChatbot">Cerebro de la prueba <small class="text-muted">(quién responde)</small></label>
+    <select id="vslChatbot" class="form-control form-control-sm" aria-describedby="vslChatbotAyuda">
+        <option value="">{% if credencial_chatbot %}Llave global del chatbot · {{ credencial_chatbot }}{% else %}— Elegir: no hay llave global del chatbot —{% endif %}</option>
+        {% for c in credenciales_chatbot %}
+            <option value="{{ c.pk }}" data-nombre="{{ c.nombre }}" data-modelo="{{ c.modelo }}">Probar con otra · {{ c.nombre }} · {{ c.modelo }}</option>
+        {% endfor %}
+    </select>
+    <small class="vsl-ayuda" id="vslChatbotAyuda">Elegir otra solo cambia esta prueba; abajo se ve qué usa cada parte.</small>
+</div>

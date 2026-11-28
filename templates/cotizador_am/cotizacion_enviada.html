@@ -1,0 +1,353 @@
+{% extends 'public/landing/baselanding.html' %}
+{% load presentacion_am templatefunctions %}
+
+{% block nav %}{% include 'cotizador_am/publico/_nav_cotizador.html' %}{% endblock %}
+{% block whatsapp_fab %}{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylecotam/vidasana.css?v=1">
+    <link rel="stylesheet" href="/static/css/public/cotizador_am.css?v=4">
+    <link rel="stylesheet" href="/static/cotiam/cotizacion_enviada.css?v=14">
+    <link rel="stylesheet" href="/static/css/public/ficha_plan_am.css?v=1">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.blockUI/2.70/jquery.blockUI.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="/static/js/public/cotizador_am.js?v=2"></script>
+    <link rel="stylesheet" href="/static/css/public/glass_am.css?v=3">
+{% endblock %}
+
+{% block content %}
+
+<section class="hero-am">
+    <div class="container">
+        <div class="hero-eyebrow">
+            {% if pagada %}<i class="fas fa-shield-heart"></i> Póliza activa
+            {% elif emision and emision.estado == 'CREADA' %}<i class="fas fa-file-shield"></i> Póliza emitida
+            {% elif emision %}<i class="fas fa-clock"></i> Emisión en proceso
+            {% else %}<i class="fas fa-circle-check"></i> Paso 3 de 3 · Cotización lista{% endif %}
+        </div>
+        {% if error %}
+            <h1>No pudimos abrir <span class="accent">su cotización</span></h1>
+            <p>Hubo un problema con el enlace de su cotización.</p>
+        {% elif grupo_plan and pagada %}
+            <h1>Su plan está <span class="accent">activo</span></h1>
+            <p>Recibimos su pago. Su póliza Nº {{ emision.policy_number }} ya está vigente.</p>
+        {% elif grupo_plan and emision and emision.estado == 'CREADA' %}
+            <h1>Su póliza fue <span class="accent">emitida</span></h1>
+            <p>Solo falta completar el pago para activarla. También le enviamos el detalle a su correo.</p>
+        {% elif grupo_plan %}
+            <h1>Su plan está <span class="accent">elegido</span></h1>
+            <p>
+                {% if grupo_plan.es_api %}
+                    Lo que sigue es emitir su póliza en línea. También le enviamos la cotización a su correo.
+                {% else %}
+                    Le enviamos la cotización a su correo. Su asesor le contactará para completar la emisión.
+                {% endif %}
+            </p>
+        {% else %}
+            <h1>Su cotización está <span class="accent">lista</span></h1>
+            <p>Revise los planes propuestos para cada persona y elija uno para cada una.</p>
+        {% endif %}
+        {% if not error %}
+        <div class="hero-trust-row">
+            <span class="hero-trust-pill"><i class="fas fa-envelope-open-text"></i> Correo enviado</span>
+            <span class="hero-trust-pill"><i class="fas fa-file-pdf"></i> PDF adjunto</span>
+            <span class="hero-trust-pill"><i class="fas fa-headset"></i> Asesor en contacto</span>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<div class="container-am">
+
+{% if error %}
+    <div class="alerta-error">
+        <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+        <h4 style="color:#991B1B;">{{ error }}</h4>
+        <a href="/cotizar/" class="btn btn-am-primary mt-3"><i class="fas fa-arrow-left"></i> Volver al cotizador</a>
+    </div>
+{% else %}
+
+    {% if grupo_plan %}
+    <section class="card-cot eleccion-grupo" aria-labelledby="plan-elegido-titulo">
+        <div class="eg-head">
+            {% if grupo_plan.aseguradora.logo %}
+                <img src="{{ grupo_plan.aseguradora.logo.url }}" alt="{{ grupo_plan.aseguradora.nombre }}" class="eg-logo">
+            {% endif %}
+            <div class="eg-titulo">
+                <span class="eg-badge"><i class="fas fa-check"></i> Plan elegido</span>
+                <h2 class="eg-plan" id="plan-elegido-titulo">{{ grupo_plan.aseguradora.nombre }} · {{ grupo_plan.plan.nombre }}</h2>
+                <div class="eg-numero">Cotización {{ cotizacion.numero_cotizacion }} · {{ tipo_grupo_label }}{% if es_grupo %} · {{ cantidad_miembros }} personas{% endif %}</div>
+            </div>
+            <div class="eg-total total-grupo">
+                <span class="lbl">Total mensual{% if es_grupo %} · {{ cantidad_miembros }} personas{% endif %}</span>
+                <span class="val">{{ grupo_plan.total|dinero }}</span>
+            </div>
+        </div>
+
+        {% include 'cotizador_am/publico/_ficha_plan.html' with plan=grupo_plan.plan plan_dental=grupo_plan.plan_dental %}
+
+        {% if es_grupo %}
+            <div class="ficha-titulo">Prima mensual por persona</div>
+            <ul class="personas-prima">
+                {% for p in grupo_plan.personas %}
+                    <li>
+                        <span class="quien">
+                            <strong>{{ p.etiqueta }}</strong>
+                            <span>{% if p.nombre_real %}{{ p.nombre_real }} · {% endif %}{{ p.asegurado.edad_calculada }} años · {{ p.asegurado.get_sexo_display }}</span>
+                        </span>
+                        <span class="monto">{{ p.prima_mensual|dinero }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <button type="button" class="btn btn-light btn-ver-detalle mt-3"
+                data-clave="{{ grupo_plan.clave }}"
+                data-titulo="{{ grupo_plan.aseguradora.nombre }} · {{ grupo_plan.plan.nombre }}">
+            <i class="fas fa-list-check"></i> Ver todas las coberturas
+        </button>
+    </section>
+
+    <div class="acciones-paso3">
+        {% if emision and emision.estado == 'CREADA' %}
+            {% if pagada %}
+                <p class="acciones-nota"><i class="fas fa-circle-check" style="color:#198754"></i>
+                    <b>Plan pagado.</b> Su póliza Nº <b>{{ emision.policy_number }}</b> está activa.</p>
+            {% else %}
+                <p class="acciones-nota"><i class="fas fa-circle-info"></i>
+                    Su póliza Nº <b>{{ emision.policy_number }}</b> ya fue emitida. Complete el pago para activarla.</p>
+                {% if emision.payment_link %}
+                    <a class="btn btn-am-success btn-lg btn-cta-emitir" href="{{ emision.payment_link }}" target="_blank" rel="noopener">
+                        <i class="fas fa-credit-card"></i> Pagar mi plan adquirido
+                    </a>
+                {% else %}
+                    <p class="acciones-nota"><i class="fas fa-circle-info"></i> Su asesor le enviará el enlace de pago.</p>
+                {% endif %}
+            {% endif %}
+            <a href="/cotizar/emitir/?id={{ request.GET.id|urlencode }}&cp={{ emision.plan_cotizado_id|default:grupo_plan.cp_titular.pk }}" class="btn btn-am-primary btn-lg">
+                <i class="fas fa-file-shield"></i> Ver mi póliza
+            </a>
+
+        {% elif emision %}
+            <p class="acciones-nota"><i class="fas fa-clock"></i> Su emisión está en proceso con {{ emision.aseguradora.nombre }}. Le avisaremos por correo.</p>
+
+        {% else %}
+            {% if grupo_plan.es_api %}
+                {% if es_grupo %}
+                    <p class="acciones-nota"><i class="fas fa-circle-info"></i> Se emite <b>una sola póliza</b> para su grupo: el titular como asegurado y las demás personas como dependientes. Podrá revisar sus datos antes de emitir.</p>
+                {% endif %}
+                <a class="btn btn-am-success btn-lg btn-cta-emitir"
+                   href="/cotizar/emitir/?id={{ request.GET.id|urlencode }}&cp={{ grupo_plan.cp_titular.pk }}">
+                    <i class="fas fa-file-signature"></i> Emitir mi póliza con {{ grupo_plan.aseguradora.nombre }}
+                </a>
+            {% else %}
+                <p class="acciones-nota"><i class="fas fa-circle-info"></i> Este plan no se emite en línea: su asesor le contactará para completar la emisión.</p>
+            {% endif %}
+            <a href="?action=pdf&id={{ cotizacion.pk|encrypt_id }}" target="_blank" rel="noopener" class="btn btn-am-primary btn-lg">
+                <i class="fas fa-file-pdf"></i> Descargar cotización (PDF)
+            </a>
+        {% endif %}
+    </div>
+
+    {% else %}
+
+    <section class="card-cot resumen-cot" aria-labelledby="resumen-cot-titulo">
+        <h2 class="resumen-cot-titulo" id="resumen-cot-titulo">Cotización {{ cotizacion.numero_cotizacion }} · {{ tipo_grupo_label }}{% if es_grupo %} · {{ cantidad_miembros }} personas{% endif %}</h2>
+        {% if todos_eligieron and total_mes %}
+            <div class="total-grupo">
+                <span class="lbl">Total mensual{% if es_grupo %} · {{ cantidad_miembros }} personas{% endif %}</span>
+                <span class="val">{{ total_mes|dinero }}</span>
+            </div>
+            {% if es_grupo %}<p class="resumen-cot-nota">Suma de los planes elegidos para cada persona.</p>{% endif %}
+            {% if motivo_no_emitible %}
+                <p class="resumen-cot-aviso" role="status"><i class="fas fa-circle-info" aria-hidden="true"></i> {{ motivo_no_emitible }}</p>
+            {% endif %}
+        {% elif total_mes_min %}
+            <div class="total-grupo">
+                <span class="lbl">Desde{% if es_grupo %}, con un mismo plan para todos{% endif %}</span>
+                <span class="val">{{ total_mes_min|dinero }} <small>al mes</small></span>
+            </div>
+        {% endif %}
+        <a href="?action=pdf&id={{ cotizacion.pk|encrypt_id }}" target="_blank" rel="noopener" class="btn btn-am-primary mt-3">
+            <i class="fas fa-file-pdf"></i> Descargar cotización (PDF)
+        </a>
+    </section>
+
+    {% for m in miembros %}
+        <section class="card-cot miembro-block {% if m.es_titular %}is-titular{% endif %}">
+            <div class="miembro-head">
+                <span class="rol-badge {% if m.es_titular %}rol-titular{% else %}rol-dep{% endif %}">
+                    <i class="fas {% if m.es_titular %}fa-user-tie{% else %}fa-user-friends{% endif %}"></i>
+                    {{ m.etiqueta }}
+                </span>
+                <div class="miembro-titulo">
+                    {% if m.nombre_real %}<div class="nombre">{{ m.nombre_real }}</div>{% endif %}
+                    <small class="meta">{{ m.edad }} años · {{ m.sexo_display }}</small>
+                </div>
+                <span class="num-cot">{{ m.n_opciones }} opci{{ m.n_opciones|pluralize:"ón,ones" }}</span>
+            </div>
+
+            {% for cp in m.planes_cotizados %}
+                <div class="plan-card {% if cp.seleccionado %}is-selected{% endif %}" id="plan-{{ cp.pk }}">
+                    {% if cp.seleccionado %}
+                        <span class="badge-selected"><i class="fas fa-check"></i> Plan elegido</span>
+                    {% endif %}
+                    {% if cp.aseguradora.logo %}
+                        <img src="{{ cp.aseguradora.logo.url }}" alt="{{ cp.aseguradora.nombre }}" class="plan-aseg-logo">
+                    {% endif %}
+                    <div class="plan-info">
+                        <div class="aseg">{{ cp.aseguradora.nombre }}</div>
+                        <div class="nombre">{{ cp.plan.nombre }}</div>
+                        <small>Dental: {{ cp.plan_dental.nombre }} · Suma asegurada {{ cp.plan.monto_cobertura|dinero0 }}</small>
+                    </div>
+                    <div class="plan-prima">
+                        <div class="lbl">Prima mensual</div>
+                        <div class="val">{{ cp.prima_mensual|dinero }}</div>
+                    </div>
+                    <div class="plan-actions">
+                        <button type="button" class="btn btn-light btn-ver-detalle"
+                                data-clave="{{ cp.clave_producto }}"
+                                data-titulo="{{ cp.aseguradora.nombre }} · {{ cp.plan.nombre }}">
+                            <i class="fas fa-list-check"></i> Ver detalle
+                        </button>
+                        <a href="?action=pdf-plan&id={{ cp.pk|encrypt_id }}" target="_blank" rel="noopener" class="btn btn-pdf">
+                            <i class="fas fa-file-pdf"></i> PDF
+                        </a>
+                        {% if not cp.seleccionado %}
+                            <button type="button" class="btn btn-elegir" data-cp-pk="{{ cp.pk }}">
+                                <i class="fas fa-check"></i> Elegir este
+                            </button>
+                        {% elif m.es_titular and not motivo_no_emitible and cp.aseguradora.modo_cotizacion == 'API' and cp.plan.plan_id_vidabuena %}
+                            <a class="btn btn-am-success"
+                               href="/cotizar/emitir/?id={{ request.GET.id|urlencode }}&cp={{ cp.pk }}">
+                                <i class="fas fa-file-signature"></i> Emitir con {{ cp.aseguradora.nombre }}
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </section>
+    {% endfor %}
+    {% endif %}
+
+    <section class="card-cot">
+        <h4 class="mb-3"><i class="fas fa-user-circle"></i> Datos del titular</h4>
+        <div class="data-row"><span class="lbl">Nombre completo</span><span class="val">{{ titular.nombres }} {{ titular.apellidos }}</span></div>
+        <div class="data-row"><span class="lbl">Cédula</span><span class="val">{{ titular.cedula|default:"—" }}</span></div>
+        <div class="data-row"><span class="lbl">Fecha de nacimiento</span><span class="val">{{ titular.fecha_nacimiento|date:"d/m/Y" }} ({{ titular.edad_calculada }} años)</span></div>
+        <div class="data-row"><span class="lbl">Sexo</span><span class="val">{{ titular.get_sexo_display }}</span></div>
+    </section>
+
+    <div class="acciones-bottom">
+        <a href="/cotizar/" class="btn btn-light">
+            <i class="fas fa-redo"></i> Hacer otra cotización
+        </a>
+    </div>
+
+    {% for cp in productos %}
+        <template id="ficha-{{ cp.clave_producto }}">
+            {% include 'cotizador_am/publico/_ficha_plan.html' with plan=cp.plan plan_dental=cp.plan_dental %}
+        </template>
+    {% endfor %}
+    {{ coberturas_json|json_script:"coberturas-data" }}
+
+{% endif %}
+</div>
+
+{% if ia_am_activa %}
+    {% include 'ia/_widget_chat_am.html' %}
+{% endif %}
+{% endblock %}
+
+{% block jscript %}
+{% if not error %}
+<script>
+(function() {
+'use strict';
+
+const nodoDatos = document.getElementById('coberturas-data');
+const COBERTURAS = nodoDatos ? JSON.parse(nodoDatos.textContent) : {};
+
+function texto(valor) {
+    const nodo = document.createElement('span');
+    nodo.textContent = valor == null ? '' : valor;
+    return nodo.innerHTML;
+}
+
+document.querySelectorAll('.btn-ver-detalle').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const clave = this.dataset.clave;
+        const grupos = COBERTURAS[clave] || [];
+        const ficha = document.getElementById('ficha-' + clave);
+
+        let html = '<div class="detalle-plan">';
+        html += '<div class="detalle-plan-nombre">' + texto(this.dataset.titulo) + '</div>';
+        if (ficha) { html += ficha.innerHTML; }
+        if (grupos.length === 0) {
+            html += '<p class="detalle-vacio">Este plan todavía no tiene el detalle de coberturas cargado.</p>';
+        } else {
+            grupos.forEach(g => {
+                html += '<h6 class="detalle-cat">' + texto(g.titulo) + '</h6>';
+                html += '<table class="table table-sm detalle-tabla mb-0"><tbody>';
+                g.items.forEach(it => {
+                    html += '<tr><td>' + texto(it.nombre) + '</td><td' + (it.no_aplica ? ' class="no-aplica"' : '') + '>' +
+                            (it.valor ? texto(it.valor) : '—') + '</td></tr>';
+                });
+                html += '</tbody></table>';
+            });
+        }
+        html += '</div>';
+
+        Swal.fire({
+            title: 'Coberturas del plan',
+            html: html,
+            width: '780px',
+            showCloseButton: true,
+            showConfirmButton: false,
+            customClass: { popup: 'swal-detalle-cobs' },
+        });
+    });
+});
+
+document.querySelectorAll('.btn-elegir[data-cp-pk]').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        const cpPk = this.dataset.cpPk;
+        const result = await Swal.fire({
+            icon: 'question', title: '¿Elige este plan para esta persona?',
+            html: 'Quedará registrado y reemplazará la elección anterior de esta persona.',
+            showCancelButton: true, confirmButtonText: 'Sí, lo elijo', cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#10B981', cancelButtonColor: '#94A3B8',
+        });
+        if (!result.isConfirmed) return;
+
+        bloquearProcesando('Registrando su elección…', '');
+        try {
+            const r = await fetch('/cotizar/cotienviada/' + window.location.search, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json', 'X-CSRFToken': window.CSRF},
+                body: JSON.stringify({action: 'seleccionar', cotizacion_plan_id: cpPk}),
+            });
+            const j = await r.json();
+            desbloquear();
+            if (j.ok) {
+                swalSuccess('Listo', j.data && j.data.todos_eligieron
+                    ? 'Todas las personas tienen un plan elegido. Su asesor recibirá su selección.'
+                    : 'Elección registrada para esta persona.');
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                swalError('No se pudo registrar', j.error || 'Intente nuevamente.');
+            }
+        } catch (e) {
+            desbloquear();
+            swalError('Error de conexión', 'Revise su conexión e intente nuevamente.');
+        }
+    });
+});
+
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'public/landing/baselanding.html' %}
+
+{% block content %}
+<section class="lnd-page-head">
+    <div class="lnd-wrap">
+        <p class="lnd-eyebrow">Acerca de</p>
+        <h1>Un portal de cotización hecho para brókers</h1>
+        <p>Cotizar asistencia médica, emitir y hacer seguimiento de la cartera, sin planillas sueltas ni tarifas desactualizadas.</p>
+    </div>
+</section>
+
+<section class="lnd-seccion">
+    <div class="lnd-wrap">
+        <div class="lnd-prose">
+            <h2>Qué es</h2>
+            <p>{{ nombreempresa|default:confi.nombre_empresa|default:"La plataforma" }} es el portal donde tu equipo
+            cotiza los planes de asistencia médica de las aseguradoras con las que trabajás, emite en línea y lleva el
+            control de lo vendido. Todo con las tarifas vigentes, sin depender de archivos que alguien tiene que
+            actualizar a mano.</p>
+
+            <h2>Cómo trabaja</h2>
+            <ul>
+                <li><strong>Cotización.</strong> Cargue al titular y a su grupo familiar y el sistema arma la
+                comparación con los planes habilitados para tu empresa, con el detalle de coberturas y el valor final.</li>
+                <li><strong>Emisión.</strong> Desde la cotización aceptada se emite en línea y se genera la
+                documentación de respaldo, lista para enviar al cliente.</li>
+                <li><strong>Seguimiento.</strong> El panel administrativo muestra en qué estado está cada cotización,
+                qué se emitió y qué toca renovar.</li>
+            </ul>
+
+            <h2>Cada bróker, su propio portal</h2>
+            <p>La plataforma atiende a varias empresas a la vez. Cada una entra por su propio dominio, con su logo y
+            sus colores, y administra a sus asesores. Las cotizaciones, los clientes y la configuración de una empresa
+            no se cruzan con los de otra: un asesor solo ve lo de la empresa en la que opera.</p>
+
+            <h2>Tus datos</h2>
+            <p>Los datos de tus clientes se guardan asociados a tu empresa y no se comparten con otros brókers. Las
+            credenciales de las aseguradoras se guardan del lado del servidor y nunca llegan al navegador. Puede
+            solicitar el detalle de accesos a la información cuando lo necesites.</p>
+
+            <p>Consultá también los <a href="/terminosycondiciones/">términos y condiciones</a>.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

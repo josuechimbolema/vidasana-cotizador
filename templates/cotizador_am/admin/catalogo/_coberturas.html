@@ -1,0 +1,117 @@
+{% load presentacion_am %}
+{% include 'cotizador_am/admin/catalogo/_contexto_plan.html' %}
+
+<p class="cat-nota" id="cat-nota-tarjeta" data-limite="{{ limite_tarjeta }}">
+    <i class="fa fa-star" aria-hidden="true"></i>
+    <span data-nota-tarjeta>{% if tarjeta_automatica %}Ninguna cobertura está destacada: la tarjeta del plan toma sola la primera con valor de cada categoría. Marcá con la estrella las que querés mostrar.{% else %}{{ n_destacadas }} destacada{{ n_destacadas|pluralize }}. La tarjeta del plan muestra hasta {{ limite_tarjeta }}, en el orden de esta lista, con su etiqueta corta.{% endif %}</span>
+</p>
+
+<div class="cat-barra" data-filtros="#cat-coberturas">
+    <div class="cat-buscador">
+        <label class="form-label" for="cat-filtro-coberturas">Buscar cobertura</label>
+        <div class="input-group">
+            <span class="input-group-text"><i class="fa fa-search" aria-hidden="true"></i></span>
+            <input type="search" class="form-control" id="cat-filtro-coberturas" data-filtro-texto value="{{ criterio }}"
+                   placeholder="Nombre, valor o etiqueta corta…" autocomplete="off" spellcheck="false">
+        </div>
+    </div>
+    <div>
+        <label class="form-label" for="cat-filtro-categoria">Categoría</label>
+        <select class="form-select" id="cat-filtro-categoria" data-filtro-campo="categoria">
+            <option value="">Todas ({{ total_coberturas }})</option>
+            {% for g in grupos %}<option value="{{ g.clave }}" {% if categoria == g.clave %}selected{% endif %}>{{ g.titulo }} ({{ g.items|length }})</option>{% endfor %}
+        </select>
+    </div>
+    <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="cat-solo-destacadas" data-filtro-destacadas {% if solo_destacadas %}checked{% endif %}>
+        <label class="form-check-label" for="cat-solo-destacadas">Solo destacadas</label>
+    </div>
+    <div class="cat-barra-fin">
+        <button type="button" class="btn btn-success" onclick="formModal(0, 'Nueva cobertura', 'add')">
+            <i class="fas fa-plus-circle me-1" aria-hidden="true"></i>Nueva cobertura
+        </button>
+    </div>
+</div>
+<p class="cat-resumen-filtro" aria-live="polite"><span data-contador>{{ total_coberturas }}</span> de {{ total_coberturas }} cobertura{{ total_coberturas|pluralize }}</p>
+
+<div id="cat-coberturas" data-coberturas>
+    {% for g in grupos %}
+        <section class="card cat-tarjeta cat-grupo" data-bloque aria-labelledby="grupo-{{ g.clave }}">
+            <div class="cat-grupo-cabecera">
+                <h3 class="cat-grupo-titulo" id="grupo-{{ g.clave }}">{{ g.titulo }}</h3>
+                <span class="cat-grupo-meta">{{ g.items|length }} cobertura{{ g.items|length|pluralize }}{% if g.n_destacadas %} · {{ g.n_destacadas }} destacada{{ g.n_destacadas|pluralize }}{% endif %}</span>
+            </div>
+            <ul class="cat-lista">
+                {% for c in g.items %}
+                    <li class="cat-fila{% if c.destacada %} is-destacada{% endif %}" data-item data-id="{{ c.pk }}"
+                        data-texto="{{ c.nombre }} {{ c.valor_interpretado }} {{ c.valor_texto }} {{ c.etiqueta_corta }}"
+                        data-categoria="{{ g.clave }}" data-destacada="{% if c.destacada %}1{% else %}0{% endif %}"
+                        data-etiqueta="{{ c.etiqueta_corta }}" data-nombre="{{ c.nombre }}" data-valor-editable="{{ c.valor_editable }}" data-valor-vista="{{ c.valor_interpretado }}">
+                        <div class="cat-fila-nombre min-w-0">
+                            {{ c.nombre }}
+                            <div class="cat-fila-tarjeta" data-tarjeta>
+                                {% if c.en_tarjeta %}
+                                    <span class="cat-etiqueta cat-etiqueta--destacada"><i class="fa fa-star" aria-hidden="true"></i>{% if tarjeta_automatica %}En la tarjeta, elegida sola{% else %}En la tarjeta{% endif %}{% if c.etiqueta_corta %}: {{ c.etiqueta_corta }}{% endif %}</span>
+                                {% elif c.destacada %}
+                                    <span class="cat-etiqueta cat-etiqueta--aviso"><i class="fa fa-circle-info" aria-hidden="true"></i>Destacada, pero no entra en la tarjeta</span>
+                                {% elif c.etiqueta_corta %}
+                                    <span class="cat-etiqueta cat-etiqueta--neutra">Etiqueta corta: {{ c.etiqueta_corta }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="cat-valor{% if c.no_aplica %} is-no-aplica{% endif %}" data-valor>{{ c.valor_interpretado|default:"—" }}</div>
+                        <div class="cat-fila-acciones">
+                            <button type="button" class="cat-estrella" data-accion="destacar"
+                                    aria-pressed="{% if c.destacada %}true{% else %}false{% endif %}"
+                                    aria-label="Destacar en la tarjeta: {{ c.nombre|truncatechars:60 }}"
+                                    title="{% if c.destacada %}Quitar de destacadas{% else %}Destacar en la tarjeta{% endif %}">
+                                <i class="fa fa-star" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light" data-accion="editar-rapido"
+                                    aria-expanded="false">
+                                <i class="fa fa-pen me-1" aria-hidden="true"></i>Editar
+                            </button>
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-light cat-menu-boton" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones">
+                                    <i class="fas fa-ellipsis-v" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><button type="button" class="dropdown-item" onclick="formModal({{ c.pk }}, 'Editar cobertura', 'change')"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Editar todos los campos</button></li>
+                                    <li><button type="button" class="dropdown-item" onclick="eliminarajax({{ c.pk }}, 'esta cobertura', 'coberturas')"><i class="fas fa-trash me-2 text-danger" aria-hidden="true"></i>Eliminar</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% empty %}
+        <p class="cat-vacio">Este plan todavía no tiene coberturas. Cargá la primera con «Nueva cobertura».</p>
+    {% endfor %}
+    {% if grupos %}<p class="cat-vacio" data-sin-resultados hidden>Ninguna cobertura coincide con los filtros.</p>{% endif %}
+</div>
+
+<template id="cat-rapida-plantilla">
+    <form class="cat-rapida" data-rapida novalidate>
+        <div>
+            <label class="form-label" data-para="valor">Valor</label>
+            <input type="text" class="form-control" name="valor" autocomplete="off" data-campo="valor" data-describe="vista">
+            <div class="form-text" data-ident="vista">Se ve así: <span class="cat-rapida-vista" data-vista></span>. Un porcentaje como 80%, un monto como 1.200 o un texto.</div>
+        </div>
+        <div>
+            <label class="form-label" data-para="etiqueta">Etiqueta corta para la tarjeta</label>
+            <input type="text" class="form-control" name="etiqueta_corta" maxlength="80" autocomplete="off" placeholder="Ej.: Maternidad…" data-campo="etiqueta" data-describe="cuenta">
+            <div class="form-text" data-ident="cuenta"><span data-cuenta></span> de 80. Vacía, la tarjeta usa el nombre completo.</div>
+        </div>
+        <div class="cat-rapida-pie">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" name="destacada" data-campo="destacada">
+                <label class="form-check-label" data-para="destacada">Destacada en la tarjeta</label>
+            </div>
+            <div class="cat-rapida-botones">
+                <button type="button" class="btn btn-light" data-accion="cancelar-rapido">Cancelar</button>
+                <button type="submit" class="btn btn-primary"><i class="fa fa-check me-1" aria-hidden="true"></i>Guardar</button>
+            </div>
+        </div>
+    </form>
+</template>

@@ -1,0 +1,418 @@
+{% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/ia/consumo.css?v={{ version_css }}">
+{% endblock %}
+{% block content %}
+    {% if credencial_filtrada %}
+        <div class="alert alert-primary d-flex align-items-center justify-content-between gap-2 py-2 mb-3">
+            <div>
+                <i class="fas fa-key me-1"></i>
+                Trazabilidad de la ApiKey <b>{{ credencial_filtrada.nombre }}</b>
+                ({{ credencial_filtrada.get_proveedor_display }} · {{ credencial_filtrada.modelo_efectivo }}).
+                Cada fila es una llamada real hecha con esa llave.
+            </div>
+            <a href="/ia/admin/credenciales/" class="btn btn-sm btn-light">
+                <i class="fas fa-arrow-left me-1"></i>Volver a ApiKeys
+            </a>
+        </div>
+    {% endif %}
+    <div class="alert alert-info py-2 mb-3">
+        <i class="fas fa-info-circle me-1"></i>
+        <b>Toda la actividad del asistente IA, por tenant y fechas.</b>
+        Cada respuesta del chat, construcción de RAG y aprendizaje por 👍 queda aquí con sus
+        tokens y costo estimado en USD (lo paga la API Key de cada tenant; los embeddings, la
+        key central). <b>Ver detalle</b> abre la metadata completa del turno: pregunta, respuesta,
+        prompt de sistema con el que trabajó, RAGs consultados y latencia.
+    </div>
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" id="formFiltros" class="mb-0" autocomplete="off">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">ApiKey</label>
+                        <select name="credencial_id" class="form-select jselect2" style="width:100%">
+                            <option value="">— Todas —</option>
+                            {% for k in credenciales %}
+                                <option value="{{ k.pk }}" {% if credencial_id == k.pk %}selected{% endif %}>
+                                    {{ k.nombre }}{% if k.modelo_efectivo %} · {{ k.modelo_efectivo }}{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Tenant / Cotizador</label>
+                        <select name="empresa_id" class="form-select jselect2" style="width:100%">
+                            <option value="">— Todos —</option>
+                            {% for t in empresas %}
+                                <option value="{{ t.pk }}" {% if empresa_id == t.pk %}selected{% endif %}>{{ t.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Desde</label>
+                        <input type="date" name="desde" class="form-control" value="{{ desde|date:'Y-m-d' }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Hasta</label>
+                        <input type="date" name="hasta" class="form-control" value="{{ hasta|date:'Y-m-d' }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Origen</label>
+                        <select name="origen" class="form-select jselect2" style="width:100%">
+                            <option value="">— Todos —</option>
+                            <option value="chat" {% if origen == 'chat' %}selected{% endif %}>Chat</option>
+                            <option value="embedding" {% if origen == 'embedding' %}selected{% endif %}>Construcción RAG</option>
+                            <option value="feedback_rag" {% if origen == 'feedback_rag' %}selected{% endif %}>Aprendizaje</option>
+                            <option value="resumen" {% if origen == 'resumen' %}selected{% endif %}>Resumen de historial</option>
+                            <option value="prueba_rag" {% if origen == 'prueba_rag' %}selected{% endif %}>Prueba de conocimiento</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Acciones</label>
+                        <div class="d-flex gap-2 align-items-center">
+                            <button class="btn btn-primary" type="submit"><i class="fa fa-search"></i></button>
+                            <a title="Limpiar" href="{{ ruta }}" class="btn btn-default"><i class="fas fa-sync-alt"></i></a>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="chkAutoRefresh">
+                                <label class="form-check-label small" for="chkAutoRefresh">Auto 30s</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row mt-3">
+        <div class="col-md-3">
+            <div class="card text-center h-100">
+                <div class="card-body py-2">
+                    <h4 class="mb-0">{{ totales.tokens|default:0 }}</h4>
+                    <small class="text-muted">Tokens totales</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center h-100">
+                <div class="card-body py-2">
+                    <h4 class="mb-0">{{ totales.entrada|default:0 }} / {{ totales.salida|default:0 }}</h4>
+                    <small class="text-muted">Entrada / Salida</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center h-100">
+                <div class="card-body py-2">
+                    <h4 class="mb-0">${{ totales.costo|default:0|floatformat:4 }}</h4>
+                    <small class="text-muted">Costo estimado (USD)</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center h-100">
+                <div class="card-body py-2">
+                    <h4 class="mb-0">{{ totales.llamadas|default:0 }}</h4>
+                    <small class="text-muted">Llamadas</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-3 mb-3">
+        <div class="card-body">
+            <h6 class="mb-3"><b>Lectura del período</b></h6>
+            {% if lectura.llamadas %}
+                <div class="row g-2">
+                    <div class="col-6 col-lg-3">
+                        <div class="lectura-dato">
+                            <div class="rotulo">Cuesta cada respuesta</div>
+                            <div class="valor">${{ lectura.costo_por_llamada|floatformat:6 }}</div>
+                            <div class="pie">{{ lectura.tokens_por_llamada }} tokens de promedio</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="lectura-dato">
+                            <div class="rotulo">Tarda en contestar</div>
+                            {% if lectura.latencias_medidas %}
+                                <div class="valor">{{ lectura.latencia_promedio }} ms</div>
+                                <div class="pie">p95 {{ lectura.latencia_p95 }} ms · {{ lectura.latencias_medidas }} medidas</div>
+                            {% else %}
+                                <div class="valor text-muted">—</div>
+                                <div class="pie">Ninguna llamada registró latencia</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="lectura-dato">
+                            <div class="rotulo">Se va en andamiaje</div>
+                            <div class="valor {% if lectura.pct_andamiaje > 40 %}text-warning{% endif %}">{{ lectura.pct_andamiaje }}%</div>
+                            <div class="pie">${{ lectura.costo_andamiaje|floatformat:4 }} de ${{ lectura.costo|floatformat:4 }} — indexar y resumir, no conversar</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="lectura-dato">
+                            <div class="rotulo">Si sigue este ritmo</div>
+                            <div class="valor">${{ lectura.proyeccion_mensual|floatformat:2 }}</div>
+                            <div class="pie">al mes · {{ lectura.dias_con_actividad }} día{{ lectura.dias_con_actividad|pluralize:"s" }} con actividad</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-2 mt-1">
+                    <div class="col-md-4">
+                        <div class="lectura-nota">
+                            <i class="fas fa-bolt me-1 text-success"></i>
+                            {% if lectura.tokens_cacheados %}
+                                El caché del proveedor sirvió <b>{{ lectura.tokens_cacheados }}</b> tokens de entrada
+                                y ahorró <b>${{ lectura.ahorro_cache|floatformat:6 }}</b>.
+                            {% else %}
+                                Ninguna llamada aprovechó el caché del proveedor en este período.
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="lectura-nota">
+                            <i class="fas fa-rotate-left me-1 {% if lectura.respuestas_respaldo %}text-danger{% else %}text-muted{% endif %}"></i>
+                            {% if lectura.respuestas_respaldo %}
+                                <b>{{ lectura.respuestas_respaldo }}</b> respuesta{{ lectura.respuestas_respaldo|pluralize:"s" }} salieron por el camino de respaldo:
+                                el motor falló y contestó igual. Revisá las ApiKeys.
+                            {% else %}
+                                Ninguna respuesta necesitó el camino de respaldo.
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="lectura-nota">
+                            <i class="fas fa-tags me-1 {% if modelos_sin_tarifa %}text-warning{% else %}text-muted{% endif %}"></i>
+                            {% if modelos_sin_tarifa %}
+                                <b>{{ modelos_sin_tarifa }}</b> modelo{{ modelos_sin_tarifa|pluralize:"s" }} en uso sin tarifa en el
+                                <a href="/ia/admin/catalogo-llm/">Catálogo LLM</a>: ese gasto es estimado.
+                            {% else %}
+                                Todos los modelos usados tienen su tarifa cargada en el catálogo.
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                {% if brokers_en_riesgo %}
+                    <div class="alert alert-warning mt-3 mb-0 py-2 small">
+                        <i class="fas fa-gauge-high me-1"></i>
+                        <b>Brókers cerca de su límite:</b>
+                        {% for b in brokers_en_riesgo %}
+                            <a href="{{ ruta }}?empresa_id={{ b.empresa_id }}">{{ b.empresa }}</a>
+                            ({{ b.aviso }}){% if not forloop.last %} · {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% else %}
+                <p class="text-muted small mb-0">
+                    Sin llamadas en el período: no hay nada que interpretar todavía.
+                    Ampliá el rango de fechas o revisá que el asistente esté encendido para algún bróker.
+                </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row mt-3">
+        <div class="col-md-7">
+            <div class="card h-100 mb-3">
+                <div class="card-body">
+                    <h6><b>Consumo por tenant (filtro actual)</b></h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover table-striped">
+                            <thead class="table-light">
+                            <tr>
+                                <th>Tenant</th>
+                                <th class="text-end">Llamadas</th>
+                                <th class="text-end">Tokens</th>
+                                <th class="text-end">Costo USD</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {% for r in resumen_por_tenant %}
+                                <tr>
+                                    <td>{{ r.empresa__nombre|default:'(global)' }}</td>
+                                    <td class="text-end">{{ r.llamadas }}</td>
+                                    <td class="text-end">{{ r.tokens }}</td>
+                                    <td class="text-end">${{ r.costo|floatformat:4 }}</td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="4" class="text-center text-muted">Sin consumo en el período.</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-5">
+            <div class="card h-100 mb-3">
+                <div class="card-body">
+                    <h6><b>Estado de RAGs</b></h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover table-striped">
+                            <thead class="table-light">
+                            <tr>
+                                <th>RAG</th>
+                                <th class="text-center">¿Existe?</th>
+                                <th class="text-end">Fragmentos</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {% for r in rags %}
+                                <tr>
+                                    <td>{% if r.es_general %}General (aprendizaje){% else %}{{ r.aseguradora.nombre }}{% endif %}</td>
+                                    <td class="text-center">
+                                        {% if r.tiene_rag %}<span class="badge bg-success">SÍ</span>
+                                        {% else %}<span class="badge bg-danger">NO</span>{% endif %}
+                                    </td>
+                                    <td class="text-end">{{ r.total_fragmentos }}</td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="3" class="text-center text-muted">No hay RAGs creados.</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h6><b>Consumo por proveedor · modelo (filtro actual)</b></h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover table-striped">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Proveedor</th>
+                        <th>Modelo</th>
+                        <th class="text-end">Llamadas</th>
+                        <th class="text-end">Tokens</th>
+                        <th class="text-end">Costo USD</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for r in resumen_por_modelo %}
+                        <tr>
+                            <td>{{ r.proveedor|default:'—' }}</td>
+                            <td>
+                                {{ r.modelo|default:'—' }}
+                                {% if not r.en_catalogo %}
+                                    <a href="/ia/admin/catalogo-llm/" class="badge bg-warning text-dark text-decoration-none"
+                                       title="Sin tarifa en el Catálogo LLM: este gasto se estimó con el precio genérico">Tarifa estimada</a>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">{{ r.llamadas }}</td>
+                            <td class="text-end">{{ r.tokens }}</td>
+                            <td class="text-end">${{ r.costo|floatformat:6 }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted">Sin consumo en el período.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h6><b>Consumo por API Key / credencial (filtro actual)</b></h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover table-striped">
+                    <thead class="table-light">
+                    <tr>
+                        <th>API Key</th>
+                        <th class="text-end">Llamadas</th>
+                        <th class="text-end">Tokens</th>
+                        <th class="text-end">Costo USD</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for r in resumen_por_credencial %}
+                        <tr>
+                            <td>{{ r.credencial__nombre|default:'(llave propia del tenant)' }}</td>
+                            <td class="text-end">{{ r.llamadas }}</td>
+                            <td class="text-end">{{ r.tokens }}</td>
+                            <td class="text-end">${{ r.costo|floatformat:6 }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted">Sin consumo en el período.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <small class="text-muted">Detalle completo por llave (por fecha y tenant) en
+                <b>IA Cotizaciones → API Keys</b> → botón de consumo de cada una.</small>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h6><b>Log de consumo ({{ list_count }})</b></h6>
+            <div class="table-responsive">
+                <table id="tabla" class="table table-hover table-striped align-middle">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Tenant</th>
+                        <th>Origen</th>
+                        <th>Proveedor</th>
+                        <th>Modelo</th>
+                        <th class="text-end">Entrada</th>
+                        <th class="text-end">Salida</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Costo USD</th>
+                        <th class="text-center">Acción</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for l in listado %}
+                        <tr>
+                            <td>{{ l.fecha|date:'Y-m-d H:i:s' }}</td>
+                            <td>{{ l.empresa.nombre|default:'(global)' }}</td>
+                            <td>{{ l.get_origen_display }}</td>
+                            <td>{{ l.proveedor }}</td>
+                            <td>{{ l.modelo }}</td>
+                            <td class="text-end">{{ l.tokens_entrada }}</td>
+                            <td class="text-end">{{ l.tokens_salida }}</td>
+                            <td class="text-end"><b>{{ l.tokens_total }}</b></td>
+                            <td class="text-end">${{ l.costo_usd|floatformat:6 }}</td>
+                            <td class="text-center">
+                                <a class="btn btn-sm btn-info" title="Ver detalle (metadata completa)"
+                                   onclick="verDetalleConsumo({{ l.pk }})" href="javascript:void(0);">
+                                    <i class="fas fa-eye"></i></a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% include 'paginacion.html' %}
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalDetalleConsumo">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title m-0"><b>Detalle de la llamada IA</b></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <table class="table table-sm table-hover" id="tablaDetalleConsumo"></table>
+                    <h6><b>Metadata completa</b></h6>
+                    <pre id="preMetadatos"
+                         style="max-height:400px;overflow:auto;background:#f8f9fa;padding:12px;border-radius:6px;font-size:.8rem;"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=9.2"></script>
+    <script src="/static/ia/admin_consumo.js?v=1"></script>
+{% endblock %}

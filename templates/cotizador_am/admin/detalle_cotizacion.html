@@ -1,0 +1,211 @@
+{% load presentacion_am %}
+<div class="dc">
+    <div class="dc-cabecera">
+        <div class="dc-cabecera-datos">
+            <span class="badge bg-info text-dark">{{ cotizacion.get_estado_display }}</span>
+            {% if n_personas > 1 %}<span>{{ n_personas }} personas</span>{% endif %}
+            <span>Empresa <code>{{ cotizacion.empresa.host }}</code></span>
+            {% if emitida %}<span class="badge bg-success"><i class="fa fa-file-circle-check me-1" aria-hidden="true"></i>Emitida</span>{% endif %}
+        </div>
+        <div class="dc-cabecera-monto">
+            {% if plan_grupo %}
+                <strong>{{ total_elegido|dinero }} al mes</strong>
+                <span>(plan elegido)</span>
+            {% elif not hay_seleccion and desde %}
+                <span>Desde</span>
+                <strong>{{ desde|dinero }} al mes</strong>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if plan_grupo %}
+        <section class="dc-plan" aria-label="Plan elegido">
+            <header class="dc-plan-cabecera">
+                <span class="dc-plan-aseg">{{ plan_grupo.aseguradora.nombre }}</span>
+                <h6 class="dc-plan-nombre">{{ plan_grupo.plan.nombre }}</h6>
+                {% if plan_grupo.plan_dental %}<span class="dc-plan-dental">Dental: {{ plan_grupo.plan_dental.nombre }}</span>{% endif %}
+            </header>
+            <dl class="dc-plan-datos">
+                <div><dt>Suma asegurada</dt><dd>{{ plan_grupo.plan.monto_cobertura|dinero0 }}</dd></div>
+                <div><dt>Deducible anual por persona</dt><dd>{{ plan_grupo.plan.deducible_anual|deducible }}</dd></div>
+                <div><dt>Modalidad</dt><dd>{{ plan_grupo.plan.get_modalidad_display }}</dd></div>
+            </dl>
+            <div class="table-responsive">
+                <table class="table table-sm dc-tabla mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Persona</th>
+                            <th scope="col">Edad</th>
+                            <th scope="col" class="text-end">Prima mensual</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for p in personas %}
+                        <tr>
+                            <td>
+                                <strong>{{ p.etiqueta }}</strong>
+                                {% if p.nombre_real %}<span class="dc-nombre">{{ p.nombre_real }}</span>{% endif %}
+                            </td>
+                            <td>{{ p.asegurado.edad_calculada }} años</td>
+                            <td class="text-end dc-num">{{ p.plan_cotizado.prima_mensual|dinero }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="dc-fila-total">
+                            <th scope="row" colspan="2">Total mensual{% if n_personas > 1 %} · {{ n_personas }} personas{% endif %}</th>
+                            <td class="text-end dc-num">{{ total_elegido|dinero }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <footer class="dc-plan-pie">
+                <a href="{{ ruta }}?action=pdf&id={{ cotizacion.pk }}" target="_blank" rel="noopener" class="btn btn-success">
+                    <i class="fa fa-file-pdf me-1" aria-hidden="true"></i>Descargar PDF{% if n_personas > 1 %} del grupo{% endif %}
+                </a>
+            </footer>
+        </section>
+    {% elif mezclado %}
+        <section class="dc-bloque" aria-label="Lo elegido por persona">
+            <h6 class="dc-titulo">Planes distintos por persona</h6>
+            <div class="table-responsive">
+                <table class="table table-sm dc-tabla mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Persona</th>
+                            <th scope="col">Edad</th>
+                            <th scope="col">Plan</th>
+                            <th scope="col">Dental</th>
+                            <th scope="col" class="text-end">Prima mensual</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for p in personas %}
+                        <tr>
+                            <td>
+                                <strong>{{ p.etiqueta }}</strong>
+                                {% if p.nombre_real %}<span class="dc-nombre">{{ p.nombre_real }}</span>{% endif %}
+                            </td>
+                            <td>{{ p.asegurado.edad_calculada }} años</td>
+                            {% if p.plan_cotizado %}
+                                <td><span class="dc-aseg">{{ p.plan_cotizado.aseguradora.nombre }}</span> {{ p.plan_cotizado.plan.nombre }}</td>
+                                <td>{{ p.plan_cotizado.plan_dental.nombre|default:"—" }}</td>
+                                <td class="text-end dc-num">{{ p.plan_cotizado.prima_mensual|dinero }}</td>
+                            {% else %}
+                                <td colspan="2" class="text-muted">Sin elegir</td>
+                                <td class="text-end">—</td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="dc-fila-total">
+                            <th scope="row" colspan="4">Suma de lo elegido</th>
+                            <td class="text-end dc-num">{{ total_elegido|dinero }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+    {% endif %}
+
+    {% if ver_historico %}
+        <section class="dc-bloque" aria-label="Opciones cotizadas">
+            <h6 class="dc-titulo">Opciones cotizadas</h6>
+            <p class="dc-ayuda">Cada fila es un producto. {% if hay_seleccion %}Resaltado, lo que eligió cada persona.{% endif %}</p>
+            <div class="table-responsive">
+                <table class="table table-sm dc-tabla dc-historico mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Producto</th>
+                            {% for a in miembros %}<th scope="col" class="text-end">{{ a.etiqueta }}</th>{% endfor %}
+                            {% if n_personas > 1 %}<th scope="col" class="text-end">Total mensual</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for o in opciones %}
+                        <tr>
+                            <th scope="row">
+                                <span class="dc-aseg">{{ o.aseguradora.nombre }}</span>
+                                <span class="d-block">{{ o.plan.nombre }}</span>
+                                {% if o.plan_dental %}<span class="dc-nombre">Dental: {{ o.plan_dental.nombre }}</span>{% endif %}
+                            </th>
+                            {% for celda in o.celdas %}
+                                {% if celda %}
+                                    <td class="text-end dc-num{% if celda.plan_cotizado.seleccionado %} dc-celda-elegida{% endif %}">
+                                        {{ celda.prima_mensual|dinero }}
+                                        {% if celda.plan_cotizado.seleccionado %}<span class="visually-hidden">(elegido)</span>{% endif %}
+                                    </td>
+                                {% else %}
+                                    <td class="text-end text-muted">—</td>
+                                {% endif %}
+                            {% endfor %}
+                            {% if n_personas > 1 %}
+                                <td class="text-end dc-num">{% if o.completa %}<strong>{{ o.total_mensual|dinero }}</strong>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% endif %}
+
+    {% if planes_elegibles %}
+        <div class="elegir-plan-aviso">
+            <i class="fa fa-list-check" aria-hidden="true"></i>
+            <span>
+                {% if mezclado %}Para emitir, el grupo necesita un mismo plan. Elegí uno para todas las personas: se crea una cotización nueva en «Cotizaciones Listas» y esta se archiva.
+                {% else %}Elegí un plan y su opción dental{% if n_personas > 1 %} para todo el grupo{% endif %}. Es lo mismo que hace el cliente en el cotizador: la cotización pasa a «Cotizaciones Listas».{% endif %}
+            </span>
+        </div>
+        <div class="elegir-plan-grilla">
+            {% for p in planes_elegibles %}
+                <article class="elegir-plan-card" data-plan="{{ p.plan_id }}">
+                    <header class="elegir-plan-head">
+                        <div>
+                            <span class="elegir-plan-aseg">{{ p.aseguradora }}</span>
+                            <h6 class="elegir-plan-nombre">{{ p.nombre }}</h6>
+                        </div>
+                        <span class="badge bg-light text-dark">{{ p.tipo_plan_label }}</span>
+                    </header>
+                    <dl class="elegir-plan-datos">
+                        <div><dt>Suma asegurada</dt><dd>{{ p.monto_cobertura|dinero0 }}</dd></div>
+                        <div><dt>Deducible anual por persona</dt><dd>{{ p.deducible_anual|deducible }}</dd></div>
+                        <div><dt>Modalidad</dt><dd>{{ p.modalidad }}</dd></div>
+                    </dl>
+                    <fieldset class="elegir-plan-dental">
+                        <legend>Opción dental</legend>
+                        {% for o in p.opciones_dental %}
+                            <label class="elegir-plan-opcion">
+                                <input type="radio" name="dental-{{ cotizacion.pk }}-{{ p.plan_id }}" value="{{ o.plan_dental_id }}" {% if forloop.first %}checked{% endif %}>
+                                <span class="elegir-plan-opcion-texto">Dental: {{ o.plan_dental_nombre }}</span>
+                                <strong>{{ o.total_mensual|dinero }} al mes</strong>
+                            </label>
+                        {% endfor %}
+                    </fieldset>
+                    {% if n_personas > 1 %}
+                        {% for o in p.opciones_dental %}
+                            <dl class="elegir-plan-desglose" data-opcion="{{ o.plan_dental_id }}" {% if not forloop.first %}hidden{% endif %}>
+                                {% for d in o.desglose %}
+                                    <div>
+                                        <dt>{{ d.etiqueta }}{% if d.nombre_real %} <span>{{ d.nombre_real }}</span>{% endif %}</dt>
+                                        <dd>{{ d.prima_mensual|dinero }}</dd>
+                                    </div>
+                                {% endfor %}
+                            </dl>
+                        {% endfor %}
+                    {% endif %}
+                    <button type="button" class="btn btn-success w-100 btn-elegir-plan"
+                            data-cot="{{ cotizacion.pk }}" data-plan="{{ p.plan_id }}"
+                            data-nombre="{{ p.aseguradora }} · {{ p.nombre }}"
+                            data-grupo="{% if n_personas > 1 %}1{% endif %}">
+                        <i class="fa fa-check me-1" aria-hidden="true"></i>Elegir este plan
+                    </button>
+                </article>
+            {% endfor %}
+        </div>
+    {% elif not plan_grupo and not opciones %}
+        <p class="dc-ayuda">Esta cotización no tiene planes cotizados.</p>
+    {% endif %}
+</div>

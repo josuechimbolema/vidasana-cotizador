@@ -1,0 +1,13 @@
+{% if empresa %}
+    {% if empresa.es_principal %}
+        <span class="badge bg-dark {{ clase }}" title="{{ empresa.nombre }} — entorno principal">
+            <i class="fa fa-house me-1" aria-hidden="true"></i>Principal
+        </span>
+    {% else %}
+        <span class="badge bg-secondary {{ clase }}" title="{{ empresa.nombre }}">
+            {{ empresa.subdominio|default:empresa.siglas|default:empresa.nombre }}
+        </span>
+    {% endif %}
+{% else %}
+    <span class="badge bg-light text-muted border {{ clase }}">Sin entorno</span>
+{% endif %}

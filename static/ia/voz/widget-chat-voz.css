@@ -1,0 +1,96 @@
+/* Voz Live en el chat del cotizador: botón "Hablar", capa a pantalla completa
+   y burbuja pequeña a un costado ("Seguir en el chat"). */
+.vsw-btn-hablar {
+    flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; margin-right: 6px;
+    background: #0E9F7E; color: #FFFFFF; font-size: 16px; cursor: pointer;
+    box-shadow: 0 4px 10px rgba(14, 159, 126, .35); animation: vsw-invita 2.6s ease-in-out 3;
+}
+.vsw-btn-hablar:hover { background: #0A7A61; }
+.vsw-btn-hablar:focus-visible { outline: 3px solid rgba(14, 159, 126, .45); outline-offset: 2px; }
+
+/* ── Grande ─────────────────────────────────────────────────────────── */
+.vsw-capa {
+    position: fixed; inset: 0; z-index: 100000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: radial-gradient(circle at 50% 30%, rgba(14, 159, 126, .35), rgba(10, 37, 64, .82) 70%);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.vsw-capa[hidden] { display: none !important; }
+.vsw-capa > div { width: 100%; max-width: 440px; min-height: 0; display: flex; }
+.vsw-capa .vsv { max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px); }
+.vsw-barra { flex: none; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.vsw-accion {
+    display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 99px;
+    padding: 8px 16px; background: #FFFFFF; color: #10243A; font-weight: 700; font-size: 14px; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(10, 37, 64, .25);
+}
+.vsw-mini-acciones { display: none; }
+.vsw-accion:focus-visible, .vsw-mini-btn:focus-visible { outline: 3px solid rgba(14, 159, 126, .55); outline-offset: 2px; }
+html.vsw-bloqueo, html.vsw-bloqueo body { overflow: hidden; }
+/* Voz y chat nunca a la vez: con la voz abierta se ocultan el chat y su botón. */
+html.vsw-voz-activa #cotiaPanel, html.vsw-voz-activa #cotiaWidget { display: none !important; }
+
+/* ── Pequeño, a un costado: la llamada sigue ───────────────────────────
+   Una sola tarjeta: arriba el asistente con lo último que dijo y los
+   controles de la llamada; abajo una barra con "Ampliar" y "Volver al chat". */
+.vsw-capa.vsw-mini {
+    inset: auto auto calc(16px + env(safe-area-inset-bottom, 0px)) 16px;
+    width: 320px; max-width: calc(100vw - 32px); padding: 0; gap: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: #FFFFFF; backdrop-filter: none; -webkit-backdrop-filter: none;
+    border-radius: 20px; box-shadow: 0 14px 34px rgba(10, 37, 64, .28);
+}
+.vsw-mini .vsw-barra { display: none; }
+.vsw-mini > div { max-width: none; }
+.vsw-mini .vsv {
+    display: grid; grid-template-columns: 72px minmax(0, 1fr); grid-template-areas: "avatar cuerpo" "avatar controles";
+    gap: 6px 12px; padding: 12px 14px 10px; border-radius: 0; max-height: none; box-shadow: none; background: none;
+}
+.vsw-mini .vsv-top, .vsw-mini .vsv-aviso, .vsw-mini .vsv-sugerencias, .vsw-mini .vsv-tarjetas,
+.vsw-mini .vsv-texto, .vsw-mini .vsa-estado, .vsw-mini .vsa-pensando { display: none !important; }
+.vsw-mini .vsv-burbuja-cliente { max-width: none; padding: 2px 0 0; border: 0; background: none; text-align: left; }
+.vsw-mini .vsv-burbuja-cliente b { display: inline; font-size: 12px; margin-right: 4px; color: #0E7C66; }
+.vsw-mini .vsv-burbuja-cliente span {
+    display: inline; font-size: 12px; line-height: 1.3; color: #475569; font-style: italic;
+}
+.vsw-mini .vsv-alerta { font-size: 12px; padding: 6px 8px; margin: 4px 0 0; border-radius: 8px; }
+.vsw-mini .vsv-avatar { grid-area: avatar; padding: 0; cursor: pointer; align-self: center; }
+.vsw-mini .vsa-escena { width: 72px; }
+.vsw-mini .vsv-cuerpo { grid-area: cuerpo; overflow: hidden; min-height: 36px; }
+.vsw-mini .vsv-burbuja-bot { max-width: none; padding: 0; border: 0; background: none; }
+.vsw-mini .vsv-burbuja-bot b { display: none; }
+.vsw-mini .vsv-cargando { font-size: 12px; }
+.vsw-mini .vsv-burbuja-bot span {
+    font-size: 13px; line-height: 1.35; color: #1E293B; max-height: none; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.vsw-mini .vsv-controles { grid-area: controles; justify-content: flex-start; gap: 8px; padding: 0; }
+.vsw-mini .vsv-ctl { width: 38px; height: 38px; font-size: 14px; box-shadow: none; background: #F1F5F9; }
+.vsw-mini .vsv-ctl.vsv-activo { background: var(--vsv-tinta, #0E7C66); color: #FFFFFF; }
+.vsw-mini .vsv-ctl-colgar { background: #FDECEE; color: #C23347; margin-left: auto; }
+.vsw-mini .vsv-ctl-texto { display: none; }
+.vsw-mini .vsv-enviar { height: 38px; padding: 0 12px; font-size: 13px; }
+.vsw-mini .vsw-mini-acciones {
+    display: flex; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid #EEF2F6; background: #F8FAFC;
+}
+.vsw-mini-btn {
+    flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; cursor: pointer;
+    font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; background: #E6F6F0; color: #0A7A61; transition: background .15s, transform .1s;
+}
+.vsw-mini-btn:hover { background: #D2EFE4; }
+.vsw-mini-btn:active { transform: scale(.97); }
+.vsw-mini-btn + .vsw-mini-btn { background: #0E9F7E; color: #FFFFFF; }
+.vsw-mini-btn + .vsw-mini-btn:hover { background: #0B8A6D; }
+
+@media (max-width: 480px) {
+    .vsw-capa.vsw-mini { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; max-width: none; }
+}
+@keyframes vsw-invita { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .vsw-btn-hablar { animation: none; } }
+/* Llamada en pequeño del mismo lado que el botón del chat (Parámetros IA). */
+html.cotia-derecha .vsw-capa.vsw-mini { inset: auto 16px calc(16px + env(safe-area-inset-bottom, 0px)) auto; }
+@media (max-width: 480px) {
+    html.cotia-derecha .vsw-capa.vsw-mini { left: 12px; right: 12px; }
+}

@@ -1,0 +1,29 @@
+<header class="lnd-nav">
+    <div class="lnd-wrap lnd-nav-inner">
+        <a href="/" class="lnd-brand" title="Volver al inicio">
+            {% if logo %}
+                <img src="{{ logo }}" alt="{{ nombreempresa|default:'Cotizador' }}" width="180" height="40">
+            {% else %}
+                <span>{{ nombreempresa|default:"VidaSana" }}</span>
+            {% endif %}
+        </a>
+        <div class="lnd-nav-actions">
+            <a href="/cotizar/mis-cotizaciones/" class="lnd-btn lnd-btn-ghost" title="Ver mis cotizaciones y pólizas">
+                <i class="fas fa-folder-open"></i> Mis cotizaciones
+            </a>
+            {% if whatsappempresa %}
+                <a href="https://api.whatsapp.com/send?phone={{ whatsappempresa }}&text={{ 'Hola, estoy cotizando asistencia medica y necesito ayuda.'|urlencode }}"
+                   target="_blank" rel="noopener noreferrer"
+                   class="lnd-btn lnd-btn-ghost d-none d-lg-inline-flex"
+                   title="Escribir por WhatsApp a {{ asesorempresa|default:nombreempresa }}">
+                    Hablar con un asesor
+                </a>
+            {% endif %}
+            {% if request.user.is_authenticated %}
+                <a href="/panel/" class="lnd-btn lnd-btn-primary">Ir al panel</a>
+            {% else %}
+                <a href="/login/" class="lnd-btn lnd-btn-cta">Acceder</a>
+            {% endif %}
+        </div>
+    </div>
+</header>

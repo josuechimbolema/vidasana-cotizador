@@ -1,0 +1,11 @@
+{% if color_primario or color_secundario %}
+    <style>
+        :root {
+            {% if color_primario %}--primary: {{ color_primario }};
+            --vs-marino: {{ color_primario }};{% endif %}
+            {% if color_secundario %}--accent: {{ color_secundario }};
+            --gold: {{ color_secundario }};
+            --vs-naranja: {{ color_secundario }};{% endif %}
+        }
+    </style>
+{% endif %}

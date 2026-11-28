@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+{% load templatefunctions %}
+
+{% block head %}
+    <style>
+        .row [class*='col-'] {
+            background-clip: content-box;
+        }
+    </style>
+{% endblock %}
+
+{% block atras %}{{ request.path }}{% endblock %}
+
+{% block content %}
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header py-2">
+                    <div class="row align-items-center">
+                        <div class="col">
+                            <h5 class="card-title mb-0">
+Configuración del sistema
+                            </h5>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-body py-2">
+                    <form method="post" enctype="multipart/form-data" action="{{ ruta }}" class="form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="change"/>
+
+                        {% for field in form %}{% if field.is_hidden %}{{ field }}{% endif %}{% endfor %}
+
+                        <ul class="nav nav-tabs mb-3" role="tablist">
+                            {% for tab in tabs_config %}
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link {% if forloop.first %}active{% endif %}" id="tabcfg-{{ tab.clave }}-btn"
+                                            data-bs-toggle="tab" data-bs-target="#tabcfg-{{ tab.clave }}" type="button" role="tab">
+                                        <i class="fa {{ tab.icono }} me-1"></i>{{ tab.titulo }}
+                                    </button>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        <div class="tab-content">
+                            {% for tab in tabs_config %}
+                                <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" id="tabcfg-{{ tab.clave }}" role="tabpanel">
+                                    <div class="row g-1">
+                                        {% for field in form %}
+                                            {% if not field.is_hidden and field.name in tab.campos %}
+                                                <div class="col-lg-{{ field.field.widget.attrs.col }}">
+                                                    <div class="mb-2">
+                                                        <label class="form-label small mb-1" for="id_{{ field.name }}">{{ field.label }}</label><br>
+                                                        {{ field }}
+                                                        <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+                                                    </div>
+                                                </div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% endfor %}
+
+                        </div>
+
+                        <div class="row mt-2">
+                            <div class="col-12">
+                                <a class="btn btn-danger btn-sm me-1" href="{{ ruta }}">
+                                    <i class="fa fa-window-close me-1"></i> Cancelar
+                                </a>
+                                <button {% if action != 'ver' %}type="submit" id="submit"{% else %}disabled{% endif %} class="btn btn-success btn-sm">
+                                    <i class="fa fa-save me-1"></i> Guardar
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=1"></script>
+    <script>
+        (function () {
+            var form = document.querySelector('form.form');
+            if (!form) return;
+            form.setAttribute('novalidate', 'novalidate');
+            $(form).on('submit', function (e) {
+                var pane = form.querySelector('.tab-pane.active');
+                if (!pane) return;
+                var malo = null;
+                pane.querySelectorAll('input, select, textarea').forEach(function (el) {
+                    if (el.willValidate && !el.checkValidity() && !malo) malo = el;
+                });
+                if (malo) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    malo.classList.add('is-invalid');
+                    malo.reportValidity();
+                }
+            });
+        })();
+    </script>
+    <link href="/static/assets/plugins/summernote/dist/summernote.css" rel="stylesheet"/>
+    <script src="/static/assets/plugins/summernote/dist/summernote.min.js"></script>
+    <script>
+        var handleSummernote = function () {
+            $('#id_sobrenosotros').summernote({
+                placeholder: 'Ingrese Términos y Condiciones',
+                height: '200px'
+            });
+        };
+
+        var FormSummernote = function () {
+            "use strict";
+            return {
+                init: function () {
+                    handleSummernote();
+                }
+            };
+        }();
+
+        $(document).ready(function () {
+            FormSummernote.init();
+        });
+
+        $(function () {
+            $('.dropify').dropify({
+                messages: {
+                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    remove: 'Eliminar',
+                },
+                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "webp"]
+            });
+            var ico = $('#id_ico').dropify({
+                messages: {
+                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    remove: 'Eliminar',
+                },
+                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "webp"]
+            });
+            var logo = $('#id_logo_sistema').dropify({
+                messages: {
+                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    remove: 'Eliminar',
+                },
+                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "webp"]
+            });
+            var logo_sistema_white = $('#id_logo_sistema_white').dropify({
+                messages: {
+                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    remove: 'Eliminar',
+                },
+                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "webp"]
+            });
+            var imagen_sidebar = $('#id_imagen_sidebar').dropify({
+                messages: {
+                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    remove: 'Eliminar',
+                },
+                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "webp"]
+            });
+            var imagen_landing = $('#id_imagen_landing').dropify({
+                messages: {
+                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    remove: 'Eliminar',
+                },
+                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "webp"]
+            });
+            var hojamembretada = $('#id_hojamembretada').dropify({
+                messages: {
+                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    remove: 'Eliminar',
+                },
+                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "webp"]
+            });
+            var token = $('#id_token').dropify({
+                messages: {
+                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
+                    remove: 'Eliminar',
+                },
+                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "webp"]
+            });
+        });
+    </script>
+    {{ form.media }}
+{% endblock %}

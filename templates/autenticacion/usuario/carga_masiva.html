@@ -1,0 +1,357 @@
+{% extends 'base.html' %}
+{% block content %}
+    <div class="container-fluid mt-3">
+
+        <div class="d-flex align-items-center mb-3">
+            <a href="{{ ruta }}" class="btn btn-sm btn-light me-3">
+                <i class="fas fa-arrow-left me-1"></i> Volver
+            </a>
+            <h4 class="mb-0">
+                <i class="fas fa-file-excel me-2 text-success"></i>
+                Carga masiva de clientes
+            </h4>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">
+                    <span class="badge bg-primary me-2">1</span> Descargue la plantilla
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-2">
+                    El archivo trae todas las columnas necesarias, una fila de ejemplo, la hoja
+                    <b>Instrucciones</b> y la hoja de catálogo <b>Roles</b> con los valores válidos. La columna <b>USA COTIZADOR</b> en SI le genera su entorno al asesor.
+                </p>
+                <p class="text-muted small mb-3">
+                    Si el usuario <b>ya existe</b> no se vuelve a crear ni se modifica: esa fila
+                    se omite y se informa en el resumen.
+                </p>
+                <a href="{{ ruta }}?action=plantilla_clientes" class="btn btn-success">
+                    <i class="fas fa-download me-2"></i> Descargar plantilla
+                </a>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">
+                    <span class="badge bg-primary me-2">2</span> Suba el archivo lleno
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-end g-2">
+                    <div class="col-md-7">
+                        <label class="form-label mb-1">Archivo Excel (.xlsx)</label>
+                        <input type="file" id="archivoExcel" class="form-control"
+                               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+                    </div>
+                    <div class="col-md-5">
+                        <button type="button" id="btnLeer" class="btn btn-primary">
+                            <i class="fas fa-eye me-2"></i> Leer y revisar
+                        </button>
+                    </div>
+                </div>
+                <div id="msgLectura" class="mt-2"></div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3" id="cardRevision" style="display:none">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="card-title mb-0">
+                    <span class="badge bg-primary me-2">3</span> Esto leímos del archivo
+                </h5>
+                <div>
+                    <span class="badge bg-success" id="badgeValidas">0 se crearán</span>
+                    <span class="badge bg-info text-dark ms-1" id="badgeExistentes">0 ya existen</span>
+                    <span class="badge bg-danger ms-1" id="badgeErrores">0 con error</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info py-2">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Se crean sólo las filas marcadas como <b>Se creará</b>. Las filas de usuarios que
+                    <b>ya existen</b> no se tocan. Las filas con error también se omiten: corrija el
+                    Excel y vuelva a subirlo.
+                </div>
+                <div class="table-responsive" style="max-height: 460px; overflow-y: auto;">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Username</th>
+                            <th>Nombre</th>
+                            <th>Documento</th>
+                            <th>Email</th>
+                                <th>Roles</th>
+                            <th class="text-center">Entorno</th>
+                            <th>Estado</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tbodyRevision"></tbody>
+                    </table>
+                </div>
+
+                <div class="mt-3 d-flex align-items-center flex-wrap gap-2">
+                    <button type="button" id="btnCrear" class="btn btn-success">
+                        <i class="fas fa-play me-2"></i> Procesar <span id="cantCrear">0</span> fila(s)
+                    </button>
+                    <span class="text-muted small">Se procesan una por una, mostrando cuál va en curso.</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3" id="cardProgreso" style="display:none">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0"><i class="fas fa-spinner fa-spin me-2"></i> Procesando…</h5>
+            </div>
+            <div class="card-body">
+                <div class="progress" style="height: 22px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+                         id="barra" role="progressbar" style="width: 0;">0%</div>
+                </div>
+                <p class="mt-2 mb-1" id="textoProgreso">Preparando…</p>
+                <p class="mb-0 text-muted small" id="textoUltimo"></p>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm" id="cardResumen" style="display:none">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0"><i class="fas fa-flag-checkered me-2"></i> Resultado</h5>
+            </div>
+            <div class="card-body">
+                <div id="resumenTexto" class="mb-3"></div>
+                <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Username</th>
+                            <th>Nombre</th>
+                            <th>Entorno</th>
+                            <th>Resultado</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tbodyResumen"></tbody>
+                    </table>
+                </div>
+                <a href="{{ ruta }}" class="btn btn-primary mt-3">
+                    <i class="fas fa-list me-2"></i> Ir al listado de usuarios
+                </a>
+            </div>
+        </div>
+
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script>
+        var RUTA = '{{ ruta }}';
+        var CSRF = '{{ csrf_token }}';
+        var CARGA = {token: null, filas: []};
+
+        function esc(t) {
+            return $('<div>').text(t === null || t === undefined ? '' : t).html();
+        }
+
+        function estadoFila(f) {
+            if (f.errores.length) {
+                return '<span class="badge bg-danger">Con error</span>' +
+                    '<div class="small text-danger mt-1">' + esc(f.errores.join(' · ')) + '</div>';
+            }
+            if (f.existe) {
+                return '<span class="badge bg-info text-dark">Ya existe · se omite</span>' +
+                    '<div class="small text-muted mt-1">' + esc(f.motivo) + '</div>';
+            }
+            return '<span class="badge bg-success">Se creará</span>';
+        }
+
+        function pintarRevision(d) {
+            CARGA.token = d.token;
+            CARGA.filas = d.filas;
+            var body = $('#tbodyRevision').empty();
+            d.filas.forEach(function (f, i) {
+                body.append(
+                    '<tr id="filaRev' + i + '" class="' + (f.errores.length ? 'table-danger' : '') + '">' +
+                    '<td>' + f.fila + '</td>' +
+                    '<td><b>' + esc(f.username) + '</b></td>' +
+                    '<td>' + esc(f.nombre) + '</td>' +
+                    '<td>' + esc(f.documento) + '</td>' +
+                    '<td>' + esc(f.email) + '</td>' +
+                    '<td class="small">' + esc(f.roles) + '</td>' +
+                    '<td class="text-center">' + (f.usa_cotizador === 'SI'
+                        ? '<span class="badge bg-primary">Sí</span>'
+                        : '<span class="text-muted">—</span>') + '</td>' +
+                    '<td class="estado-fila">' + estadoFila(f) + '</td>' +
+                    '</tr>'
+                );
+            });
+            var porProcesar = d.validas + d.existentes;
+            $('#badgeValidas').text(d.validas + ' se crearán');
+            $('#badgeExistentes').text(d.existentes + ' ya existen');
+            $('#badgeErrores').text(d.con_error + ' con error');
+            $('#cantCrear').text(porProcesar);
+            $('#btnCrear').prop('disabled', porProcesar === 0);
+            $('#cardRevision').show();
+            $('#cardProgreso').hide();
+            $('#cardResumen').hide();
+        }
+
+        $('#btnLeer').on('click', function () {
+            var input = document.getElementById('archivoExcel');
+            if (!input.files.length) {
+                $('#msgLectura').html('<div class="alert alert-warning py-2 mb-0">Seleccione un archivo .xlsx.</div>');
+                return;
+            }
+            var fd = new FormData();
+            fd.append('action', 'previsualizar_carga_clientes');
+            fd.append('archivo_excel', input.files[0]);
+            fd.append('csrfmiddlewaretoken', CSRF);
+            var $btn = $(this).prop('disabled', true);
+            $('#msgLectura').html('<span class="spinner-border spinner-border-sm me-2"></span> Leyendo el archivo…');
+            $.ajax({
+                type: 'POST', url: RUTA, data: fd, processData: false, contentType: false, dataType: 'json'
+            }).done(function (d) {
+                $btn.prop('disabled', false);
+                if (d.error) {
+                    $('#msgLectura').html('<div class="alert alert-danger py-2 mb-0">' + esc(d.message) + '</div>');
+                    $('#cardRevision').hide();
+                    return;
+                }
+                $('#msgLectura').html(
+                    '<div class="alert alert-success py-2 mb-0">Leímos <b>' + d.total +
+                    '</b> fila(s): <b>' + d.validas + '</b> para crear, <b>' + d.existentes +
+                    '</b> ya registrada(s) y <b>' +
+                    d.con_error + '</b> con error.</div>'
+                );
+                pintarRevision(d);
+            }).fail(function () {
+                $btn.prop('disabled', false);
+                $('#msgLectura').html('<div class="alert alert-danger py-2 mb-0">Error de conexión.</div>');
+            });
+        });
+
+        $('#btnCrear').on('click', function () {
+            var pendientes = [];
+            CARGA.filas.forEach(function (f, i) {
+                if (!f.errores.length) pendientes.push(i);
+            });
+            if (!pendientes.length) return;
+
+            $(this).prop('disabled', true);
+            $('#cardProgreso').show();
+            $('#tbodyResumen').empty();
+            $('#cardResumen').hide();
+            $('#textoUltimo').text('');
+
+            var total = pendientes.length, hechos = 0,
+                creados = 0, revisados = 0, fallidos = 0;
+
+            function avanzar() {
+                var pct = Math.round(hechos * 100 / total);
+                $('#barra').css('width', pct + '%').text(pct + '%');
+            }
+
+            function badgeResultado(r) {
+                if (!r.ok) {
+                    return '<span class="badge bg-danger">Error</span>' +
+                        '<div class="small text-danger">' + esc(r.mensaje) + '</div>';
+                }
+                if (r.accion === 'sin_cambios') {
+                    return '<span class="badge bg-info text-dark">Ya existía · omitido</span>' +
+                        '<div class="small text-muted">' + esc(r.mensaje) + '</div>';
+                }
+                return '<span class="badge bg-success">Creado</span>';
+            }
+
+            function siguiente(k) {
+                if (k >= pendientes.length) {
+                    $('#cardProgreso').hide();
+                    $('#resumenTexto').html(
+                        '<div class="alert alert-' + (fallidos ? 'warning' : 'success') + ' mb-0">' +
+                        'Se procesaron <b>' + total + '</b> fila(s): <b>' + creados +
+                        '</b> usuario(s) creado(s), <b>' +
+                        revisados + '</b> ya existente(s) omitido(s)' +
+                        (fallidos ? ' · <b>' + fallidos + '</b> con problema.' : '.') + '</div>'
+                    );
+                    $('#cardResumen').show();
+                    return;
+                }
+                var idx = pendientes[k];
+                var fila = CARGA.filas[idx];
+                var $filaRev = $('#filaRev' + idx);
+
+                $('.fila-en-proceso').removeClass('fila-en-proceso table-warning');
+                $filaRev.addClass('fila-en-proceso table-warning');
+                if ($filaRev.length) {
+                    $filaRev.find('.estado-fila').html(
+                        '<span class="spinner-border spinner-border-sm me-1"></span>' +
+                        (fila.existe ? 'Revisando…' : 'Creando…')
+                    );
+                }
+                $('#textoProgreso').html(
+                    (fila.existe ? 'Revisando ' : 'Creando ') + '<b>' + esc(fila.username) + '</b>' +
+                    (fila.nombre ? ' — ' + esc(fila.nombre) : '') +
+                    ' <span class="text-muted">(' + (k + 1) + ' de ' + total + ')</span>'
+                );
+
+                $.ajax({
+                    type: 'POST', url: RUTA, dataType: 'json',
+                    data: {
+                        action: 'crear_cliente_masivo',
+                        token: CARGA.token,
+                        indice: idx,
+                        csrfmiddlewaretoken: CSRF
+                    }
+                }).done(function (d) {
+                    var r = (d && d.resultado) || {ok: false, mensaje: (d && d.message) || 'Error'};
+                    if (!r.ok) {
+                        fallidos++;
+                    } else if (r.accion === 'sin_cambios') {
+                        revisados++;
+                    } else {
+                        creados++;
+                    }
+                    var badge = badgeResultado(r);
+                    if ($filaRev.length) {
+                        $filaRev.removeClass('table-warning fila-en-proceso')
+                            .addClass(r.ok ? '' : 'table-danger')
+                            .find('.estado-fila').html(badge);
+                    }
+                    $('#textoUltimo').html(
+                        'Última: <b>' + esc(r.username || fila.username) + '</b> — ' +
+                        esc(r.ok ? (r.mensaje || 'Creado') : ('Error: ' + (r.mensaje || '')))
+                    );
+                    $('#tbodyResumen').append(
+                        '<tr class="' + (r.ok ? '' : 'table-danger') + '">' +
+                        '<td>' + fila.fila + '</td>' +
+                        '<td><b>' + esc(r.username || fila.username) + '</b></td>' +
+                        '<td>' + esc(r.nombre || fila.nombre) + '</td>' +
+                        '<td class="small">' + (r.link
+                            ? '<span class="badge bg-success">' + esc(r.link) + '</span>'
+                            : '<span class="text-muted">—</span>') + '</td>' +
+                        '<td>' + badge + '</td></tr>'
+                    );
+                }).fail(function () {
+                    fallidos++;
+                    if ($filaRev.length) {
+                        $filaRev.removeClass('table-warning fila-en-proceso').addClass('table-danger')
+                            .find('.estado-fila').html('<span class="badge bg-danger">Error de conexión</span>');
+                    }
+                    $('#tbodyResumen').append(
+                        '<tr class="table-danger"><td>' + fila.fila + '</td><td><b>' +
+                        esc(fila.username) + '</b></td><td>' + esc(fila.nombre) +
+                        '</td><td>—</td><td><span class="badge bg-danger">Error de conexión</span></td></tr>'
+                    );
+                }).always(function () {
+                    hechos++;
+                    avanzar();
+                    siguiente(k + 1);
+                });
+            }
+
+            avanzar();
+            siguiente(0);
+        });
+    </script>
+{% endblock %}

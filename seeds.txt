@@ -1,0 +1,294 @@
+﻿===== seed_catalogo_am.py
+# -*- coding: utf-8 -*-
+"""Siembra el catalogo de asistencia medica desde el export de produccion.
+
+Origen: seed_data/catalogo_am_produccion.json, sacado en modo solo-lectura de la base
+`broktech` (esquema public). Solo trae CATALOGO: aseguradoras, planes, coberturas,
+tarifas, plan dental, procedimientos y reglas del motor. Las cotizaciones y emisiones NO
+se traen: de esas se porto el modelo, no los datos.
+
+Conserva los ids de origen, asi que las FKs entre tablas del catalogo se resuelven solas y
+el archivo se puede reejecutar sin duplicar.
+
+Columnas que se descartan a proposito:
+  - schema_origen_id: era la FK al `tenant.Schema` de mgaseguros. El catalogo es GLOBAL,
+    asi que aca no corresponde a ninguna empresa.
+  - usuario_creacion_id / usuario_modificacion_id: apuntan a usuarios de la otra base.
+  - hora_registro: en este repo `fecha_registro` ya es DateTimeField.
+  - logo / logo_blanco / foto: son rutas a archivos que viven en el media de produccion.
+    Se informan al final para que se suban a mano.
+
+Uso:
+===== seed_catalogo_llm.py
+# -*- coding: utf-8 -*-
+"""Siembra el catÃ¡logo de modelos LLM (tabla `ia.ModeloLLM`).
+
+Es el arranque de la pantalla /ia/admin/catalogo-llm/: deja cargados los modelos de
+cada proveedor con su tarifa, para que el reporte de consumo cotice bien desde el
+primer dÃ­a y el formulario de ApiKeys tenga quÃ© ofrecer. De ahÃ­ en adelante el
+mantenimiento se hace en la pantalla, no acÃ¡.
+
+Los precios van en USD por 1M de tokens. La lista de precios de casi todos los
+proveedores se publica por 1.000 tokens: acÃ¡ ya estÃ¡n multiplicados por mil.
+
+Uso:
+    .venv/Scripts/python.exe scripts/seed_catalogo_llm.py             # crea lo que falta
+    .venv/Scripts/python.exe scripts/seed_catalogo_llm.py --pisar     # ademÃ¡s pisa lo editado
+
+Idempotente. Sin --pisar respeta lo que ya se corrigiÃ³ en la pantalla: solo crea las
+filas que faltan y completa las que quedaron sin tarifa.
+
+Nota: MiniMax no estÃ¡ en el catÃ¡logo porque este proyecto no lo tiene como proveedor
+(`ia/constantes/proveedores.py`). Si se agrega el proveedor, sus modelos entran acÃ¡.
+===== seed_configuracion_vidasana.py
+# -*- coding: utf-8 -*-
+"""Deja la Configuracion del sitio con la identidad de VidaSana.
+
+La fila venia del producto anterior ("MOODLE ASSISTANT AI" / Exducere). VidaSana es un
+sistema para brokers de asistencia medica: cotizacion, emision y seguimiento de cartera.
+
+Los textos alimentan el <title>, las meta del sitio publico, la marca del panel y el pie de
+los correos. Solo pisa los campos de identidad; no toca logos, favicon ni parametros tecnicos.
+
+Idempotente. Uso:
+    python scripts/seed_configuracion_vidasana.py --dry-run
+    python scripts/seed_configuracion_vidasana.py
+"""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+import django
+
+===== seed_datos_prueba.py
+"""Siembra datos para probar a mano: asesores con entorno y cotizaciones en varios estados.
+
+Idempotente: se puede correr varias veces. Los usuarios llevan el prefijo `demo_`
+para poder borrarlos despues sin tocar nada real.
+
+    python scripts/seed_datos_prueba.py            siembra
+    python scripts/seed_datos_prueba.py --borrar   borra TODO lo sembrado
+"""
+import argparse
+import os
+import random
+import sys
+from datetime import date, timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backcotizador.settings')
+
+import django
+django.setup()
+
+===== seed_ecuador_geo.py
+"""Carga Ecuador con sus 24 provincias y todos sus cantones (ciudades) en
+`area_geografica.Pais` / `Provincia` / `Ciudad`.
+
+Los formularios que piden provincia y ciudad arman sus selects desde estas tablas; sin la
+data de Ecuador cargada, esos combos salen vacÃ­os. `seed_paises.py` solo cargaba la capital de cada
+paÃ­s â€” este script completa Ecuador entero.
+
+Idempotente: `get_or_create` por nombre en MAYÃšSCULAS (asÃ­ lo normaliza `Pais.save()` /
+`Provincia.save()` / `Ciudad.save()`), se puede correr varias veces sin duplicar. `timezone` usa un
+valor vÃ¡lido de `core.constantes.TIMEZONE_CHOICES` (hay un CheckConstraint en BD que lo exige).
+
+Uso (desde la raÃ­z del repo):
+    python scripts/seed_ecuador_geo.py
+    python scripts/seed_ecuador_geo.py --dry-run
+"""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+===== seed_empresa_principal.py
+"""Crea (o actualiza) la empresa por defecto del sistema.
+
+Es la empresa que atiende cuando el host no coincide con ninguna otra: desarrollo en
+`localhost`, acceso por IP, o cualquier dominio no registrado. Sin ella, `request.empresa`
+queda en `None` y nada se sella con `tenant_origen`.
+
+El dominio NO se guarda entero en la fila: se arma sobre `DOMINIO_GENERAL`
+(credenciales.json) mÃ¡s el subdominio de la empresa. Cambiar el dominio del sistema no
+obliga a tocar la base.
+
+Idempotente: `update_or_create` por `subdominio`. Reejecutarlo no duplica.
+
+Uso:
+    python scripts/seed_empresa_principal.py
+    python scripts/seed_empresa_principal.py --nombre "MGA Seguros" --subdominio mga
+    python scripts/seed_empresa_principal.py --dry-run
+"""
+import argparse
+import os
+import sys
+===== seed_iconos_modulos.py
+"""Pone el icono de los modulos del sidebar que no lo tienen.
+
+Los que ya tienen uno cargado no se tocan: esto solo llena los vacios. Sin icono
+propio el panel y el sidebar caen al ico del sitio, que se ve igual en todos.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backcotizador.settings')
+
+import django
+django.setup()
+
+from seguridad.models import Modulo
+
+ICONOS = {
+    '/area-geografica/pais/':            'fas fa-earth-americas',
+    '/area-geografica/provincia/':       'fas fa-map',
+    '/area-geografica/ciudad/':          'fas fa-city',
+===== seed_latam_geo.py
+"""Carga los paÃ­ses de LatinoamÃ©rica (menos Ecuador, que tiene su propio
+`seed_ecuador_geo.py` con TODOS los cantones) en `area_geografica.Pais` /
+`Provincia` / `Ciudad`.
+
+Cobertura: las divisiones de primer nivel COMPLETAS de cada paÃ­s (estados,
+departamentos, regiones o provincias segÃºn el paÃ­s) y las ciudades principales
+de cada divisiÃ³n (la capital de la divisiÃ³n va primera). No es el catÃ¡logo
+municipal completo (MÃ©xico solo tiene 2.469 municipios y Brasil 5.570); para
+eso harÃ­a falta importar un dataset externo tipo GeoNames.
+
+Idempotente igual que el seed de Ecuador: `get_or_create` por nombre en
+MAYÃšSCULAS (asÃ­ lo normaliza `Pais.save()` / `Provincia.save()` /
+`Ciudad.save()`), se puede correr varias veces sin duplicar. `timezone` usa
+valores vÃ¡lidos de `core.constantes.TIMEZONE_CHOICES` (CheckConstraint en BD).
+
+Uso (desde la raÃ­z del repo):
+    python scripts/seed_latam_geo.py
+    python scripts/seed_latam_geo.py --dry-run
+    python scripts/seed_latam_geo.py --pais PE      # solo un paÃ­s (cÃ³digo ISO)
+"""
+===== seed_modulos_am.py
+# -*- coding: utf-8 -*-
+"""Registra en el sidebar las URLs de asistencia medica.
+
+Crea (o actualiza) los `Modulo` de /cotizador-am/, los agrupa en una seccion propia
+`ModuloGrupo` y se los asigna al rol Administrador. Idempotente: se identifica por `url`,
+asi que reejecutarlo no duplica nada.
+
+Uso:
+    python scripts/seed_modulos_am.py --dry-run
+    python scripts/seed_modulos_am.py
+"""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+import django
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE_DIR))
+===== seed_modulos_asesor.py
+# -*- coding: utf-8 -*-
+"""MenÃº y permisos del ASESOR (el usuario dueÃ±o de un brÃ³ker).
+
+El grupo `Asesor` ya existÃ­a pero estaba vacÃ­o y nadie asignado, asÃ­ que el dueÃ±o
+de un tenant entraba al panel y no veÃ­a absolutamente nada.
+
+No se crean pantallas nuevas para Ã©l: las de Cotizaciones y Emisiones AM ya se
+acotan solas por tenant (`cotizador_am/admin_views/_alcance.py`, que devuelve el
+manager por empresa para todo el que no sea superusuario). Lo que faltaba era
+dejarlas entrar:
+
+  1. Un `ModuloGrupo` propio, Â«Mi cotizadorÂ», para que le aparezcan en SU menÃº y
+     no colgando del Ã¡rbol administrativo. Los `Modulo` son los mismos objetos:
+     `ModuloGrupo.modulos` es M2M, asÃ­ que una pantalla puede vivir en los dos
+     menÃºs sin duplicarse.
+  2. El `GroupModulo` del grupo `Asesor` recibe esos mÃ³dulos (es lo que mira
+     `secure_module` para autorizar la URL).
+  3. Los usuarios dueÃ±os de tenants NO principales entran al grupo.
+
+Idempotente: se puede correr todas las veces que haga falta.
+===== seed_modulos_ia.py
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backcotizador.settings')
+
+import django
+django.setup()
+
+from django.contrib.auth.models import Group
+from django.db.models import F
+
+from seguridad.models import GroupModulo, Modulo, ModuloGrupo
+
+SECCIONES = (
+    ({'nombre': 'Asistente IA', 'icono': 'fas fa-robot', 'prioridad': 60}, (
+        ('Conversaciones IA', '/ia/admin/conversaciones/', 'fas fa-comments', 0),
+        ('Consumo y gasto', '/ia/admin/consumo/', 'fas fa-coins', 1),
+    )),
+    ({'nombre': 'AdministraciÃ³n IA', 'icono': 'fas fa-brain', 'prioridad': 61}, (
+===== seed_modulo_clientes.py
+# -*- coding: utf-8 -*-
+"""Registra en el sidebar el mantenimiento de clientes de asistencia medica.
+
+Crea (o actualiza) el `Modulo` de /cotimedica/admin/clientes/, lo mete en la
+seccion Â«Asistencia MedicaÂ» y se lo asigna a los roles que ya manejan
+cotizaciones. El asesor entra tambien: dentro de su dominio la vista se acota
+sola por `tenant_origen`, asi que ve unicamente a los clientes que entraron por
+su portal.
+
+Idempotente: se identifica por `url`, reejecutarlo no duplica nada.
+
+Uso:
+    python scripts/seed_modulo_clientes.py --dry-run
+    python scripts/seed_modulo_clientes.py
+"""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+===== seed_modulo_tenants.py
+# -*- coding: utf-8 -*-
+"""Registra /seguridad/tenants/ en el sidebar, junto a Empresas.
+
+Idempotente: se identifica por `url`, asi que reejecutarlo no duplica nada.
+"""
+import os
+import sys
+from pathlib import Path
+
+import django
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE_DIR))
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backcotizador.settings')
+django.setup()
+
+from django.contrib.auth.models import Group
+from django.db import transaction
+
+from seguridad.models import GroupModulo, Modulo, ModuloGrupo
+===== seed_paises.py
+"""Carga los principales paÃ­ses de AmÃ©rica y Europa en `area_geografica.Pais`,
+junto con una provincia y ciudad capital por paÃ­s (`Provincia`, `Ciudad`).
+
+Enfoque internacional de la plataforma (no solo Ecuador) -- script de
+ejecucion manual (no se corre via manage.py).
+
+Idempotente (get_or_create por `nombre`, en mayusculas -- asi lo normaliza
+`Pais.save()` / `Provincia.save()` / `Ciudad.save()`). `timezone` usa un valor
+valido de `core.constantes.TIMEZONE_CHOICES` (hay un CheckConstraint en BD que
+lo exige).
+
+Uso:
+    python scripts/seed_paises.py
+    python scripts/seed_paises.py --dry-run
+"""
+import argparse
+import os
+import sys
+from pathlib import Path
+

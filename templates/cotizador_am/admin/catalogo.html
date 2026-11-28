@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load presentacion_am %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/cotizador_am/catalogo.css?v={{ version_css }}">
+{% endblock %}
+
+{% block atras %}{% if recurso == 'coberturas' or recurso == 'tarifas' %}?recurso=planes&pk_padre={{ padre.aseguradora.pk }}{% elif recurso == 'procedimientos' %}?recurso=planes_dentales&pk_padre={{ padre.aseguradora.pk }}{% else %}/cotimedica/admin/catalogo/?recurso=aseguradoras{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 cat" id="catalogo"
+     data-ruta="{{ request.path }}" data-recurso="{{ recurso }}"
+     data-padre="{{ padre.pk|default_if_none:'' }}" data-csrf="{{ csrf_token }}">
+
+    {% if recurso == 'aseguradoras' %}
+        {% include 'cotizador_am/admin/catalogo/_aseguradoras.html' %}
+    {% elif recurso == 'planes' %}
+        {% include 'cotizador_am/admin/catalogo/_planes.html' %}
+    {% elif recurso == 'planes_dentales' %}
+        {% include 'cotizador_am/admin/catalogo/_planes_dentales.html' %}
+    {% elif recurso == 'coberturas' %}
+        {% include 'cotizador_am/admin/catalogo/_coberturas.html' %}
+    {% elif recurso == 'tarifas' %}
+        {% include 'cotizador_am/admin/catalogo/_tarifas.html' %}
+    {% elif recurso == 'procedimientos' %}
+        {% include 'cotizador_am/admin/catalogo/_procedimientos.html' %}
+    {% elif recurso == 'reglas' %}
+        {% include 'cotizador_am/admin/catalogo/_reglas.html' %}
+    {% endif %}
+
+    {% if recurso == 'aseguradoras' %}
+    <div class="modal fade" id="modalDuplicar" tabindex="-1" aria-labelledby="dupTitulo">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h6 m-0" id="dupTitulo"><i class="fas fa-copy me-2" aria-hidden="true"></i>Duplicar <b id="dupOrigen"></b></h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="cat-nota mb-3">
+                        <i class="fa fa-info-circle" aria-hidden="true"></i>
+                        <span>Se copia todo el catálogo: planes, coberturas, tarifas, planes dentales, procedimientos y reglas del motor.</span>
+                    </p>
+                    <input type="hidden" id="dup_id">
+                    <div class="mb-3">
+                        <label class="form-label" for="dup_nombre">Nombre de la nueva aseguradora <span class="text-danger">*</span></label>
+                        <input type="text" id="dup_nombre" class="form-control" maxlength="200" autocomplete="off">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="dup_producto">Producto o línea</label>
+                        <input type="text" id="dup_producto" class="form-control" maxlength="200" autocomplete="off">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="dup_vigencia">Año de vigencia</label>
+                        <input type="number" id="dup_vigencia" class="form-control" min="2000" max="2100" inputmode="numeric">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="enviarDuplicar()">
+                        <i class="fas fa-copy me-1" aria-hidden="true"></i> Duplicar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-labelledby="modalNombre">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="post" enctype="multipart/form-data" action="{{ ruta }}?recurso={{ recurso }}{% if padre.pk %}&pk_padre={{ padre.pk }}{% endif %}"
+                      class="form-horizontal form-label-left">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h2 class="modal-title h6 m-0"><b id="modalNombre"></b></h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body detalleProd"></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=9.2"></script>
+    <script src="/static/js/cotizador_am/catalogo.js?v={{ version_css }}"></script>
+{% endblock %}

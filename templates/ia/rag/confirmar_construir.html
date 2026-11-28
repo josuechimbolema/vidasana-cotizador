@@ -1,0 +1,62 @@
+{% comment %}Modal de confirmación de Construir (AM): fuentes a procesar.{% endcomment %}
+<p style="font-size:.85rem;" class="mb-2">
+    Se va a (re)construir el repositorio de
+    <b>{% if rag.es_general %}Aprendizaje General (AM){% else %}{{ rag.aseguradora.nombre }}{% endif %}</b>
+    con estas fuentes:
+</p>
+<table class="table table-sm table-hover" style="font-size:.8rem;">
+    <tbody>
+    {% if not rag.es_general %}
+        <tr>
+            <td><i class="fas fa-table text-primary me-1"></i> Catálogo del sistema</td>
+            <td><b>{{ num_planes }}</b> plan(es) con sus coberturas, tarifas y plan dental
+                (automático desde el cotizador AM)</td>
+        </tr>
+        <tr>
+            <td><i class="fas fa-shield-alt text-primary me-1"></i> Reglas del decision engine</td>
+            <td>{% if num_reglas %}<b>{{ num_reglas }}</b> regla(s) de recomendación
+                {% else %}<span class="text-muted">no incluidas / sin datos</span>{% endif %}</td>
+        </tr>
+    {% endif %}
+    <tr>
+        <td><i class="fas fa-file-pdf text-primary me-1"></i> Documentos subidos</td>
+        <td>
+            {% if documentos %}
+                <b>{{ documentos|length }}</b> documento(s) — texto extraído con Tika:
+                <ul class="mb-0" style="padding-left:18px;">
+                    {% for d in documentos|slice:':8' %}
+                        <li>{{ d.descripcion|default:d.get_tipo_display }}
+                            {% if d.archivo %}<small class="text-muted">({{ d.archivo.name|slice:'-35:' }})</small>{% endif %}
+                        </li>
+                    {% endfor %}
+                    {% if documentos|length > 8 %}<li>… y {{ documentos|length|add:'-8' }} más</li>{% endif %}
+                </ul>
+            {% else %}
+                <span class="text-muted">ninguno (puede subirlos en 📄 Documentos)</span>
+            {% endif %}
+        </td>
+    </tr>
+    <tr>
+        <td><i class="fas fa-search text-primary me-1"></i> Tipo de índice</td>
+        <td>
+            {% if con_semantica %}
+                <span class="badge bg-success">Texto + Semántico</span>
+                <small class="text-muted">— hay key de embeddings disponible (heredada); costo: centavos</small>
+            {% else %}
+                <span class="badge bg-info text-dark">Texto (BM25)</span>
+                <small class="text-muted">— gratis, sin IA; con una key de embeddings se sumaría búsqueda semántica</small>
+            {% endif %}
+        </td>
+    </tr>
+    {% if rag.total_fragmentos %}
+        <tr>
+            <td><i class="fas fa-history text-primary me-1"></i> Índice actual</td>
+            <td>{{ rag.total_fragmentos }} fragmento(s) — se reemplaza completo
+                (el aprendizaje 👍 vive en el RAG General AM, no se pierde)</td>
+        </tr>
+    {% endif %}
+    </tbody>
+</table>
+<p class="text-muted mb-0" style="font-size:.78rem;">
+    <i class="fas fa-clock me-1"></i>Puede tardar de segundos a unos minutos según la cantidad de PDFs.
+</p>

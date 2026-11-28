@@ -1,0 +1,58 @@
+{% extends 'public/seguridad/base_auth.html' %}
+
+{% block au_eyebrow %}Seguridad{% endblock %}
+{% block au_title %}Cambiar contraseña{% endblock %}
+{% block au_sub %}Por seguridad, define una nueva contraseña antes de continuar.{% endblock %}
+
+{% block auth_body %}
+    <form method="post" id="frm-restaurar">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label" for="passNew">Nueva contraseña</label>
+            <div class="au-pass">
+                <input type="password" class="form-control" name="passNew"
+                       id="passNew" placeholder="Ingresa tu nueva contraseña" required>
+                <button type="button" class="au-pass-toggle" aria-label="Mostrar u ocultar contraseña">
+                    <i class="fas fa-eye"></i>
+                </button>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">
+            Cambiar contraseña <i class="fas fa-circle-check ms-1"></i>
+        </button>
+    </form>
+{% endblock %}
+
+{% block auth_jscript %}
+    <script>
+        $('#frm-restaurar').on({
+            submit: function (e) {
+                e.preventDefault();
+                var frmData = new FormData($(this)[0]);
+                $.ajax({
+                    url: '{{ request.path }}',
+                    data: frmData,
+                    method: 'POST',
+                    dataType: 'json',
+                    cache: false,
+                    contentType: false,
+                    processData: false,
+                    beforeSend: function () {
+                        pantallaespera();
+                    }
+                }).done(function (data) {
+                    setTimeout($.unblockUI, 1);
+                    if (data.resp === true) {
+                        location = "/login/";
+                        return false;
+                    } else {
+                        mensajeDanger(data.error);
+                    }
+                }).fail(function () {
+                    setTimeout($.unblockUI, 1);
+                    mensajeDanger('Error de conexión.');
+                });
+            }
+        });
+    </script>
+{% endblock %}

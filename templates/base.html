@@ -1,0 +1,1643 @@
+{% load templatefunctions %}
+<!DOCTYPE html>
+<html lang="es" dir="ltr" data-startbar="light" data-bs-theme="light">
+<head>
+    <meta charset="utf-8"/>
+    <title>{{ titulo }} | {{ nombreempresa }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta content="{{ confi.descripcion }}" name="description"/>
+    <meta name="keywords" content="{{ nombreempresa }}">
+    <link href="{{ favicon }}" rel="shortcut icon"/>
+    <meta name="theme-color" content="#2874A6">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+    <!-- App css -->
+    <link href="/static/assets_riz/css/bootstrap.min.css?1.7" rel="stylesheet" type="text/css"/>
+    <link href="/static/assets_riz/css/app.min.css?1.6" rel="stylesheet" type="text/css"/>
+    <link href="/static/assets_riz/css/icons.min.css" rel="stylesheet" type="text/css"/>
+
+    <!-- Include Moment.js -->
+    <link rel="stylesheet" href="/static/assets/plugins/bootstrap-datetimepicker/css/bootstrap-datetimepicker.min.css">
+    <!-- Adicionales -->
+    <link href="/static/base_adicional.css?2.2" rel="stylesheet" type="text/css"/>
+    <link href="/static/base_tablas.css?1.5" rel="stylesheet" type="text/css"/>
+    <meta name="vapid-key" content="{{ vapid_key }}">
+    <meta name="islogged" content="{{ request.user.is_authenticated }}">
+    {% include 'pwa/meta_tags.html' %}
+    {% if request.path == '/panel/' %}
+        <link rel="stylesheet" href="/static/css/pwa/install_bar.css?v={{ version_css }}">
+    {% endif %}
+    <link rel="stylesheet" href="/static/css/pwa/push_optin.css?v={{ version_css }}">
+    <link rel="stylesheet" href="/static/css/core/sin_sidebar.css?v={{ version_css }}">
+    <link rel="stylesheet" href="/static/css/core/interaccion.css?v={{ version_css }}">
+    <link rel="stylesheet" href="/static/css/core/sidebar_favoritos.css?v={{ version_css }}">
+    {% block head %}{% endblock %}
+    <script>
+        {% if activar_cambio_clave %}
+            window.location.href = "/changepass/";
+        {% endif %}
+    </script>
+</head>
+<body{% if ocultar_sidebar %} class="sin-sidebar"{% endif %}>
+
+<div class="topbar d-print-none">
+    <div class="container-xxl">
+        <nav class="topbar-custom d-flex justify-content-between" id="topbar-custom">
+            <ul class="topbar-item list-unstyled d-inline-flex align-items-center mb-0">
+                <li>
+                    <button class="nav-link mobile-menu-btn nav-icon" id="togglemenu">
+                        <i class="iconoir-menu-scale"></i>
+                    </button>
+                </li>
+                <li class="mx-3 welcome-text">
+                    <h3 class="mb-0 fw-bold text-truncate">{{ titulo }}</h3>
+                    {% if descripcion %}
+                        <h6 class="mb-0 fw-normal text-muted fs-14 descripcion-pantalla">{{ descripcion }}</h6>
+                    {% endif %}
+                </li>
+            </ul>
+            <ul class="topbar-item list-unstyled d-inline-flex align-items-center mb-0">
+                <li class="hide-phone app-search">
+                    <form role="search" action="/panel/" method="get">
+                        <input type="search" name="buscar" class="form-control top-search mb-0"
+                               placeholder="Buscar módulo..." value="{{ buscar }}">
+                        <button type="submit"><i class="iconoir-search"></i></button>
+                    </form>
+                </li>
+                <li class="dropdown topbar-item">
+                    <a class="nav-link dropdown-toggle arrow-none nav-icon position-relative" data-bs-toggle="dropdown"
+                       href="#"
+                       role="button"
+                       aria-haspopup="false" aria-expanded="false">
+                        <i class="icofont-bell-alt {% if totalnot %}text-warning{% endif %}"></i>
+                        {% if totalnot %}
+                            <span class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle"
+                                  style="font-size:.6rem;">
+                                {% if totalnot > 99 %}99+{% else %}{{ totalnot }}{% endif %}
+                            </span>
+                        {% endif %}
+                    </a>
+                    <div class="dropdown-menu stop dropdown-menu-end dropdown-lg py-0"
+                         style="min-width:320px;max-width:380px;">
+                        <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+                            <strong class="fs-14">Notificaciones</strong>
+                            {% if totalnot %}
+                                <small class="text-muted">{{ totalnot }} sin leer</small>
+                            {% endif %}
+                        </div>
+                        {% for notif in listnotification %}
+                            <a href="{% if notif.url %}{{ notif.url }}{% else %}/notificaciones/{% endif %}"
+                               class="dropdown-item d-flex align-items-start py-2 border-bottom dp-notif-item"
+                               data-notif-id="{{ notif.id }}"
+                               style="white-space:normal;">
+                                <div class="me-2 flex-shrink-0">
+                                    <span class="badge rounded-circle d-inline-flex align-items-center justify-content-center"
+                                          style="width:32px;height:32px;background:{% if notif.tipo == 4 %}#dc3545{% elif notif.tipo == 3 %}#198754{% elif notif.tipo == 2 %}#0d6efd{% else %}#0dcaf0{% endif %};color:#fff;">
+                                        <i class="fa fa-{% if notif.tipo == 4 %}triangle-exclamation{% elif notif.tipo == 3 %}circle-check{% elif notif.tipo == 2 %}bullhorn{% else %}circle-info{% endif %}"></i>
+                                    </span>
+                                </div>
+                                <div class="flex-grow-1" style="min-width:0;">
+                                    <div class="fw-medium fs-13 text-dark text-truncate">{{ notif.titulo|default:'(sin título)' }}</div>
+                                    <div class="text-muted fs-12"
+                                         style="overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">{{ notif.cuerpo|striptags|truncatechars:80 }}</div>
+                                    <small class="text-muted fs-11">
+                                        <i class="fa fa-clock me-1"></i>{{ notif.fecha_registro|date:'d/m/Y H:i' }}
+                                    </small>
+                                </div>
+                            </a>
+                        {% empty %}
+                            <div class="ms-3 py-3" style="text-align: center">
+                                <img src="/static/iconos/notificacion.svg" style="width: 120px">
+                                <p class="mb-2 mt-2" style="color: #7C7C7C">Sin notificaciones nuevas</p>
+                            </div>
+                        {% endfor %}
+                        <a href="/notificaciones/" class="dropdown-item text-center text-primary fs-13 py-2 fw-medium">
+                            Ver todas las notificaciones <i class="fi-arrow-right ms-1"></i>
+                        </a>
+                    </div>
+                </li>
+                {% if request.user.is_authenticated %}
+                    <li class="dropdown topbar-item">
+                        <a class="nav-link dropdown-toggle arrow-none nav-icon" data-bs-toggle="dropdown" href="/"
+                           role="button"
+                           aria-haspopup="false" aria-expanded="false">
+                            <img src="{{ request.user.get_foto_gris }}" alt="" class="thumb-lg rounded-circle">
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-end py-0">
+                            <div class="d-flex align-items-center dropdown-item py-2 bg-secondary-subtle">
+                                <div class="flex-shrink-0">
+                                    <img src="{{ request.user.get_foto_gris }}" alt=""
+                                         class="thumb-md rounded-circle">
+                                </div>
+                                <div class="flex-grow-1 ms-2 text-truncate align-self-center">
+                                    <h6 class="my-0 fw-medium text-dark fs-13">{{ request.user.get_full_name }}</h6>
+                                    <small class="text-muted mb-0">{% if grupo_activo %}Viendo como {{ grupo_activo.name }}{% elif grupos_usuario|length > 1 %}Todos mis roles{% else %}{{ request.user.groups_str }}{% endif %}</small>
+                                </div>
+                            </div>
+                            <div class="dropdown-divider mt-0"></div>
+                            <small class="text-muted px-2 pb-1 d-block">Cuenta</small>
+                            <a class="dropdown-item" href="/perfilpanel/"><i
+                                    class="las la-user fs-18 me-1 align-text-bottom"></i> Perfil</a>
+                            {% if grupos_usuario|length > 1 %}
+                                <div class="dropdown-divider"></div>
+                                <small class="text-muted px-2 py-1 d-block">Ver como</small>
+                                <a class="dropdown-item d-flex align-items-center justify-content-between{% if not grupo_activo %} active{% endif %}"
+                                   href="{% if grupo_activo %}/seguridad/grupo-activo/todos/{% else %}javascript:void(0);{% endif %}"{% if not grupo_activo %} aria-current="true"{% endif %}>
+                                    <span><i class="las la-layer-group fs-18 me-1 align-text-bottom"></i> Todos mis roles</span>
+                                    {% if not grupo_activo %}<i class="las la-check fs-16"></i>{% endif %}
+                                </a>
+                                {% for g in grupos_usuario %}
+                                    <a class="dropdown-item d-flex align-items-center justify-content-between{% if grupo_activo.id == g.id %} active{% endif %}"
+                                       href="{% if grupo_activo.id != g.id %}/seguridad/grupo-activo/{{ g.id }}/{% else %}javascript:void(0);{% endif %}"{% if grupo_activo.id == g.id %} aria-current="true"{% endif %}>
+                                        <span><i class="las la-user-tag fs-18 me-1 align-text-bottom"></i> {{ g.name }}</span>
+                                        {% if grupo_activo.id == g.id %}<i class="las la-check fs-16"></i>{% endif %}
+                                    </a>
+                                {% endfor %}
+                            {% endif %}
+                            {% if sesion_anterior %}
+                                <a class="dropdown-item" href="/seguridad/regresar-sesion/"><i
+                                        class="las la-sign-in-alt fs-18 me-1 align-text-bottom"></i> Regresar a mi
+                                    sesión</a>
+                            {% endif %}
+                            {% if request.user.is_superuser %}
+                                <a class="dropdown-item" href="/admin"><i
+                                        class="las la-question-circle fs-18 me-1 align-text-bottom"></i> Panel de Administración</a>
+                            {% endif %}
+                            <div class="dropdown-divider mb-0"></div>
+                            <a class="dropdown-item text-danger" href="{% url 'logout_url' %}"><i
+                                    class="las la-power-off fs-18 me-1 align-text-bottom"></i> Cerrar Sesión</a>
+                        </div>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+</div>
+
+{% if not ocultar_sidebar %}
+<div class="startbar d-print-none">
+    <!--start brand-->
+    <div class="brand">
+        <a href="/" class="logo">
+            {% if imagen_sidebar %}
+                <span>
+                    <img src="{{ imagen_sidebar }}" alt="{{ alias }}" class="logo-sm">
+                </span>
+            {% endif %}
+            <span>
+            <h3 class="logo-lg logo-dark text-black">{{ alias }}</h3></span>
+        </a>
+    </div>
+    <div class="startbar-menu" id="sidebarMenu" data-csrf="{{ csrf_token }}">
+        <div class="startbar-collapse" id="startbarCollapse" data-simplebar>
+            <div class="d-flex align-items-start flex-column w-100">
+                <ul class="navbar-nav mb-auto w-100">
+                    <li class="menu-label pt-0 mt-0">
+                        <span>Menu</span>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/panel/">
+                            <i class="fa fa-home menu-icon"></i>
+                            <span>Panel</span>
+                        </a>
+                    </li>
+
+                    {% if favoritos_sidebar %}
+                        <li class="menu-label">
+                            <span>Favoritos</span>
+                        </li>
+                        {% for modulo in favoritos_sidebar %}
+                            <li class="nav-item sb-fav-item">
+                                <a class="nav-link {% if ruta_val|startswith:modulo.url %}active{% endif %}"
+                                   href="{{ modulo.url }}?{{ dict_url_vars_completo }}" title="{{ modulo.nombre }}">
+                                    <i class="{{ modulo.icono|default:'fas fa-star' }} menu-icon" aria-hidden="true"></i>
+                                    <span>{{ modulo.nombre }}</span>
+                                </a>
+                                <button type="button" class="sb-fav esta-fijado" data-modulo="{{ modulo.id }}"
+                                        aria-pressed="true" aria-label="Quitar {{ modulo.nombre }} de favoritos"
+                                        title="Quitar de favoritos">
+                                    <i class="fas fa-star" aria-hidden="true"></i>
+                                </button>
+                            </li>
+                        {% endfor %}
+                        <li class="menu-label">
+                            <span>Módulos</span>
+                        </li>
+                    {% endif %}
+
+                    {% for item in grupos_sidebar %}{% with grupo=item.grupo %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if grupo.nombre == group or request.path == '/panel/' and forloop.first %}active{% endif %}"
+                               href="#sidebar{{ grupo.nombre|cut:" " }}" data-bs-toggle="collapse" role="button"
+                               aria-expanded="{% if grupo.nombre == group or request.path == '/panel/' and forloop.first %}true{% else %}false{% endif %}"
+                               aria-controls="sidebar{{ grupo.nombre|cut:" " }}">
+                                {% if grupo.icono %}
+                                    <i class="{{ grupo.icono }} menu-icon"></i>
+                                {% elif request.config.ico %}
+                                    <img src="{{ request.config.ico.url }}" alt="" class="menu-icon menu-icon-img">
+                                {% else %}
+                                    <i class="fas fa-circle-dot menu-icon"></i>
+                                {% endif %}
+                                <span>{{ grupo.nombre }}</span>
+                            </a>
+                            <div class="collapse {% if grupo.nombre == group or request.path == '/panel/' and forloop.first %}show{% endif %}"
+                                 id="sidebar{{ grupo.nombre|cut:" " }}">
+                                <ul class="nav flex-column">
+                                    {% for modulo in item.modulos %}
+                                            <li class="nav-item sb-fav-item">
+                                                <a class="nav-link {% if ruta_val|startswith:modulo.url %}active{% endif %}"
+                                                   href="{{ modulo.url }}?{{ dict_url_vars_completo }}">{{ modulo.nombre }}</a>
+                                                <button type="button" class="sb-fav" data-modulo="{{ modulo.id }}"
+                                                        aria-pressed="false" aria-label="Agregar {{ modulo.nombre }} a favoritos"
+                                                        title="Agregar a favoritos">
+                                                    <i class="far fa-star" aria-hidden="true"></i>
+                                                </button>
+                                            </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </li>
+                    {% endwith %}{% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="startbar-overlay d-print-none"></div>
+{% endif %}
+
+<div class="page-wrapper">
+    <div class="page-content">
+        <div class="container-xxl">
+            <!-- Breadcrumb modernizado -->
+                <div class="row mb-2">
+                    <div class="col-md-8">
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb mb-0 py-2">
+                                {% for rt in ruta_lista %}
+                                    <li class="breadcrumb-item">
+                                        <a href="{{ rt.0 }}" class="text-muted">{{ rt.1 }}</a>
+                                    </li>
+                                {% endfor %}
+                            </ol>
+                        </nav>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        {% if not request.path == '/panel/' %}
+                            <a href="{% block atras %}{% if request.path == '/panel/' %}/
+
+                                {% else %}{% if not tiene_val_get %}/panel/{% else %}{{ request.path }}{% endif %}{% endif %}{% endblock %}"
+                               class="btn btn-default btn-sm">
+                                <i class="fa fa-arrow-circle-left me-1"></i>Atrás
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+            {% block content %}
+            {% endblock %}
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal Post -->
+<div class="modal fade static" id="modalPost" aria-labelledby="modalPostLabel" aria-hidden="true" role="dialog">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalPostLabel"><i class="fas fa-eye icono"></i> <strong
+                        class="accion"></strong>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="excluirFormAjax" action="{{ ruta }}" method="POST" class="form-horizontal form-modal"
+                      autocomplete="off" method="post"
+                      enctype="multipart/form-data">{% csrf_token %}
+                    <div class="tablaaqui">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Modal Get -->
+<div class="modal fade" id="modalGet" tabindex="-1" aria-labelledby="modalGetLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalGetLabel"><i class="fas fa-eye"></i> <strong class="accion"></strong>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form action="{{ ruta }}" method="GET" enctype="multipart/form-data">{% csrf_token %}
+                    <div class="tablaaqui">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Modal Post Ajax -->
+<div class="modal fade" id="modalPostAjax" tabindex="-1" aria-labelledby="modalPostAjaxLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalPostAjaxLabel"><i class="fas fa-eye icono"></i>
+                    <strong class="accion"></strong></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form action="{{ ruta }}" method="POST" enctype="multipart/form-data">{% csrf_token %}
+                    <div class="tablaaqui">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Modal Email Load -->
+<div class="modal fade" id="modalEmailLoad" tabindex="-1" aria-labelledby="modalEmailLoadLabel" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-body">
+                <div class="text-center">
+                    <img width="300" loading="lazy" class="img-fluid" src="/static/loadmail.gif"/>
+                    <strong>
+                        <h2 id="codigo" style="color: #2C3E50;"></h2>
+                    </strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Modal Consulta -->
+<div class="modal fade" id="modalConsulta" tabindex="-1" aria-labelledby="modalConsultaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="frmConsulta" method="post" enctype="multipart/form-data">{% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalConsultaLabel"><b id="nombre"></b></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body tablaaqui">
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- Modal Info -->
+<div class="modal fade" id="ModalInfo" tabindex="-1" aria-labelledby="ModalInfoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-md modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="ModalInfoLabel"><i id="icono" class="fas fa-eye"></i>
+                    <strong> Info. del dispositivo</strong></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table">
+                        <tbody>
+                        <tr>
+                            <th>
+                                Navegador:
+                            </th>
+                            <td>
+                                {{ infodispositivo }}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>
+                                Browser ID:
+                            </th>
+                            <td>
+                                {{ browserid }}
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Modal Wait Panel -->
+<div class="modal fade" id="waitpanel" tabindex="-1" aria-labelledby="waitpanelLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="waitpaneltitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p id="waitpanelbody"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Javascript  -->
+<script src="/static/assets_riz/libs/bootstrap/js/bootstrap.bundle.min.js?1"></script>
+<script src="/static/assets_riz/libs/simplebar/simplebar.min.js"></script>
+<script src="/static/assets_riz/js/app.js"></script>
+<script src="/static/assets_riz/js/sidebar-storage.js?v1.2"></script>
+<script src="/static/js/core/sidebar_favoritos.js?v={{ version_css }}"></script>
+<script src="/static/jquery-3.7.1.min.js"></script>
+
+{% include 'datatable.html' %}
+
+<!-- SweetAlert -->
+<link rel="stylesheet" href="/static/sweetalert2/sweetalert2.css">
+<script src="/static/sweetalert2/sweetalert2.js"></script>
+<!-- BlockUi -->
+<script src="/static/jquery.blockUI.js"></script>
+<!-- Select2 -->
+<link href="/static/select2/select2.min.css?1.3" rel="stylesheet">
+<script src="/static/select2/select2.min.js?1"></script>
+<script src="/static/select2/i18n/es.js"></script>
+<!-- Dropify -->
+<link rel="stylesheet" href="/static/dropify/css/dropify.min.css">
+<script src="/static/dropify/js/dropify.min.js"></script>
+<script src="/static/js/base-admin.js?v=3"></script>
+<script src="/static/js/form-controls-init.js?v=3"></script>
+<script src="/static/validaciones/funciones.js?v=2.2"></script>
+<script src="/static/js/sysend.js"></script>
+
+<script>
+    function redondear(numero, decimales = 0) {
+        var s = parseInt("1" + "0".repeat(decimales));
+        return Math.round(numero * s) / s;
+    }
+</script>
+<script>
+    function copiarTextoPortapapeles(texto, mensaje = "¡Copiado al portapapeles!") {
+        navigator.clipboard.writeText(texto).then(function () {
+            mensajeSuccess(`${texto} ${mensaje}`);
+        }, function () {
+            mensajeWarning('No se pudo copiar. Copialo a mano: ' + texto);
+        });
+    }
+
+</script>
+<script>
+
+    function debounceFunction(func, wait, immediate) {
+        var timeout;
+        return function () {
+            var context = this, args = arguments;
+            var later = function () {
+                timeout = null;
+                if (!immediate) func.apply(context, args);
+            };
+            var callNow = immediate && !timeout;
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
+            if (callNow) func.apply(context, args);
+        };
+    };
+</script>
+<script>
+    {% if request.user.is_authenticated %}
+        const logoutTimeout = setTimeout(
+            window.setInterval(() => location = window.location.href.replaceAll(window.location.origin, ""), ({{ fecha_session_expira|default:'0' }} + 2) * 1000, 500)
+        );
+    {% endif %}
+</script>
+<script>
+    function consultar(pk, nombre, accion, ocultar = false) {
+        $.ajax({
+            type: "GET",
+            url: "{{ ruta }}",
+            data: {'action': accion, 'id': pk},
+            success: function (data) {
+                if (data.result === true) {
+                    if (ocultar) {
+                        $('#modalconsultacerrar').hide();
+                    }
+                    $('.tablaaqui').html(data.data);
+                    if (typeof functionModalConsultar === "function") {
+                        functionModalConsultar();
+                    }
+                    $('#frmConsulta #nombre').html(nombre);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalConsulta'), {backdrop: 'static'}).show();
+                } else {
+                    mensajeWarning(data.mensaje);
+                }
+            },
+            error: function () {
+                mensajeWarning("Error de conexión.");
+            },
+            dataType: "json"
+        });
+    }
+
+    var msgType = '';
+
+    window.onload = function () {
+        {% if messages %}
+            {% for message in messages %}
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    type: '{% if message.tags %}{{ message.tags }}{% endif %}',
+                    title: '{{ message }}',
+                    showConfirmButton: false,
+                    timer: 6000
+                })
+                console.log('{{ message }}')
+            {% endfor %}
+        {% endif %}
+    }
+
+    function notificarEmail(action, id, titulo, ruta) {
+        Swal.fire({
+            title: titulo,
+            text: "Notificaciones por Correo Electronico",
+            type: 'warning',
+            showCancelButton: true,
+            allowOutsideClick: false,
+            confirmButtonColor: '#06B6D4',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Si, deseo hacerlo!',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.value) {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEmailLoad'), {backdrop: 'static', keyboard: false});
+                $('#codigo').html('CONECTANDO CON EL SERVIDOR');
+                $.ajax({
+                    data: {
+                        'csrfmiddlewaretoken': '{{ csrf_token }}', 'action': action, 'id': id,
+                    },
+                    url: ruta,
+                    type: "GET",
+                    success: function (data) {
+                        var object = JSON.parse(data)
+                        if (object.respuesta === true) {
+                            bootstrap.Modal.getInstance(document.getElementById('modalEmailLoad'))?.hide();
+
+                            Swal.fire({
+                                title: 'Notificación Enviada al Correo',
+                                text: "Esta acción no se puede revertir.",
+                                type: 'success',
+                                showCancelButton: false,
+                                allowOutsideClick: false,
+                                confirmButtonColor: '#06B6D4',
+                                confirmButtonText: 'Ok'
+                            }).then((result) => {
+                                if (result.value) {
+                                    location.reload();
+                                }
+                            })
+
+                        } else {
+                            bootstrap.Modal.getInstance(document.getElementById('modalEmailLoad'))?.hide();
+                            Swal.fire(object.mensaje, 'Alerta', 'error')
+                        }
+                    },
+                    error: function () {
+                        bootstrap.Modal.getInstance(document.getElementById('modalEmailLoad'))?.hide();
+                        Swal.fire(
+                            "Error de conexión.",
+                            'Alerta',
+                            'error'
+                        )
+                    },
+                });
+
+            } else {
+                Swal.fire(
+                    'Acción Anulada',
+                    '{{ nombreempresa }}',
+                    'error'
+                )
+            }
+        })
+    }
+
+    function eliminarajax(pk, nombre, accion, titulo = `Estas a punto de eliminar este registro ${nombre}`) {
+        Swal.fire({
+            title: `${titulo}`,
+            text: "Esta acción es irreversible",
+            type: 'warning',
+            showCancelButton: true,
+            allowOutsideClick: false,
+            confirmButtonColor: '#06B6D4',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Si, deseo hacerlo!',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.value) {
+                pantallaespera();
+                $.post("{{ request.path }}", {'action': accion, 'id': pk,}, function (data) {
+                    $.unblockUI();
+                    // La vista responde con una LISTA: JsonResponse(res_json, safe=False)
+                    // devuelve [{"error": false}]. `data.error` era undefined y nunca se
+                    // recargaba, aunque el borrado SI habia ocurrido en la base. El `else`
+                    // de abajo ya leia data[0], señal de que el formato siempre fue lista.
+                    var r = Array.isArray(data) ? (data[0] || {}) : (data || {});
+                    if (!r.error) {
+                        location.reload();
+                        document.querySelectorAll('.modal.show').forEach(function (m) { bootstrap.Modal.getInstance(m)?.hide(); });
+                    } else {
+                        alertaWarning(r.message);
+                    }
+                }, "json");
+            } else {
+            }
+        })
+    }
+
+    function actionSwal(pk, nombre, accion, titulo = ``) {
+        Swal.fire({
+            title: titulo,
+            text: "¿Estas seguro de realizar esta acción?",
+            type: 'warning',
+            showCancelButton: true,
+            allowOutsideClick: false,
+            confirmButtonColor: '#06B6D4',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Si, deseo hacerlo!',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.value) {
+                pantallaespera();
+                $.ajax({
+                    type: 'POST',
+                    url: '{{ reques.path }}',
+                    async: false,
+                    data: {
+                        csrfmiddlewaretoken: '{{ csrf_token }}',
+                        action: accion,
+                        id: pk,
+                    },
+                    dataType: "json",
+                    beforeSend: function () {
+                        pantallaespera();
+                    }
+                }).done(function (data) {
+                    setTimeout($.unblockUI, 1);
+                    // Idem: la respuesta es una lista, no un objeto.
+                    var r = Array.isArray(data) ? (data[0] || {}) : (data || {});
+                    if (!r.error) {
+                        location.reload();
+                    } else {
+                        mensajeDanger(r.message);
+                    }
+                }).fail(function (jqXHR, textStatus, errorThrown) {
+                    setTimeout($.unblockUI, 1);
+                    mensajeWarning('Error en el servidor');
+                }).always(function () {
+                });
+            }
+        })
+    }
+
+    const tabla = $('#tabla').DataTable({
+        responsive: true,
+        ordering: false,
+        paging: false,
+        searching: false,
+        bInfo: false,
+        dom: 'Bfrtip',
+        language: {
+            "url": '/static/js/i18n/Spanish.json'
+        },
+        buttons: []
+    });
+    tabla.buttons().container().appendTo('#tabla .col-md-6:eq(0)');
+
+    const tablaResp = $('.tabla-responsive').DataTable({
+        responsive: true,
+        ordering: false,
+        paging: false,
+        searching: false,
+        bInfo: false,
+        dom: 'Bfrtip',
+        language: {
+            "url": '/static/js/i18n/Spanish.json'
+        },
+        buttons: []
+    });
+    tablaResp.buttons().container().appendTo('.tabla-responsive .col-md-6:eq(0)');
+
+    $('.theDataTable').DataTable({
+        responsive: true,
+        bInfo: false,
+        ordering: false,
+        dom: 'Bfrtip',
+        language: {
+            "url": '/static/js/i18n/Spanish.json'
+        },
+        buttons: []
+    });
+
+    $('#tabla tbody').on('click', 'tr', function () {
+        var data = tabla.row(this).data();
+    });
+
+    $(document).ready(function () {
+
+        const tabla = $('.tabla_responsive').DataTable({
+            responsive: true,
+            ordering: false,
+            paging: false,
+            searching: false,
+            bInfo: false,
+            dom: 'Bfrtip',
+            language: {
+                "url": '/static/js/i18n/Spanish.json'
+            },
+            buttons: []
+        });
+
+        tabla.buttons().container().appendTo('.tabla_responsive .col-md-6:eq(0)');
+
+        $('.tabla_responsive tbody').on('click', 'tr', function () {
+            var data = tabla.row(this).data();
+        });
+
+        const tabla_paginada = $('.tabla_paginada').DataTable({
+            responsive: true,
+            ordering: false,
+            paging: true,
+            searching: true,
+            bInfo: true,
+            dom: "<'row'<'col-sm-12 col-lg-3'f><'col-sm-12 col-lg-3'l><'col-sm-12 col-md-4'B>>" +
+                "<'row'<'col-sm-12'tr>>" +
+                "<'row'<'col-md-5 col-sm-12'i><'col-md-7 col-sm-12'p>>",
+            language: {
+                "url": '/static/js/i18n/Spanish.json'
+            },
+            buttons: []
+        });
+        tabla_paginada.buttons().container().appendTo('.tabla_paginada .col-md-6:eq(0)');
+        $('.tabla_paginada tbody').on('click', 'tr', function () {
+            var data = tabla_paginada.row(this).data();
+        });
+
+        const tabla_busqueda = $('.tabla_busqueda').DataTable({
+            responsive: false,
+            ordering: false,
+            paging: false,
+            searching: true,
+            bInfo: false,
+            dom: 'Bfrtip',
+            language: {
+                "url": '/static/js/i18n/Spanish.json'
+            },
+            buttons: []
+        });
+        tabla_busqueda.buttons().container().appendTo('.tabla_busqueda .col-md-6:eq(0)');
+        $('.tabla_busqueda tbody').on('click', 'tr', function () {
+            var data = tabla_busqueda.row(this).data();
+        });
+
+        $(document).ready(function () {
+            const tabla_paginada_botones = $('.tabla_paginada_botones').DataTable({
+                responsive: true,
+                ordering: false,
+                dom: "<'row'<'col-sm-5'f><'col-sm-4'l><'col-sm-3'B>>" +
+                    "<'row'<'col-sm-12'tr>>" +
+                    "<'row'<'col-md-5 col-sm-12'i><'col-md-7 col-sm-12'p>>",
+                language: {
+                    "url": '/static/js/i18n/Spanish.json'
+                },
+                buttons: [{
+                    extend: 'excelHtml5',
+                    filename: '{{ titulo }} - {{ nombreempresa }}',
+                    text: '<i class="fa fa-file-excel"></i> EXCEL',
+                    exportOptions: {
+                        search: 'applied',
+                        order: 'applied'
+                    }
+                },]
+            });
+            tabla_paginada_botones.buttons().container().appendTo('.tabla_paginada_botones .col-md-6:eq(0)');
+            $('.tabla_paginada_botones tbody').on('click', 'tr', function () {
+                var data = tabla_paginada_botones.row(this).data();
+            });
+
+            $('.dtTable').DataTable({
+                responsive: false,
+                bInfo: false,
+                ordering: false,
+                searching: true,
+                dom: 'Bfrtip',
+                language: {
+                    "url": '/static/js/i18n/Spanish.json'
+                },
+                pageLength: 10,
+                buttons: []
+            });
+
+            $('.dtTable tbody').on('click', 'tr', function () {
+                var data = tabla.row(this).data();
+            });
+        });
+    });
+
+    $(document).ready(function () {
+        $('select.select2').not('.select2-hidden-accessible').select2({width: '100%'});
+    });
+
+    function getPromise(url, params) {
+        return new Promise((resolve, reject) => {
+            //$.get(url, {data: JSON.stringify(params)}, function (data) {
+            $.get(url, params, function (data) {
+                resolve(data);
+            }, 'json').fail(function (jqXHR, status, error) {
+                reject({jqXHR: jqXHR, status: status, error: error});
+            });
+        });
+    }
+
+    function postPromise(url, params) {
+        return new Promise(resolve => {
+            // $.post(url, {'csrfmiddlewaretoken': '{{ csrf_token }}', data: JSON.stringify(params)}, function (data) {
+            $.post(url, params, function (data) {
+                resolve(data);
+            }, 'json');
+        });
+    }
+
+    $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+            function getCookie(name) {
+                var cookieValue = null;
+                if (document.cookie && document.cookie != '') {
+                    var cookies = document.cookie.split(';');
+                    for (var i = 0; i < cookies.length; i++) {
+                        var cookie = jQuery.trim(cookies[i]);
+                        // Does this cookie string begin with the name we want?
+                        if (cookie.substring(0, name.length + 1) == (name + '=')) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                            break;
+                        }
+                    }
+                }
+                return cookieValue;
+            }
+
+            if (!(/^http:.*/.test(settings.url) || /^https:.*/.test(settings.url))) {
+                // Only send the token to relative URLs i.e. locally.
+                xhr.setRequestHeader("X-CSRFToken", getCookie('csrftoken'));
+            }
+        }
+    });
+
+    function pantallaespera(titulo = 'Procesando', mensaje = 'Por favor espere...') {
+        const logoUrl = '{{ logo_white }}';
+        const blockMsg = `
+        <div style="text-align:center;">
+            ${logoUrl ? `<img src="${logoUrl}" style="height:45px; margin-bottom:15px;">` : ''}
+            <div class="spinner-border text-light" style="width:1.5rem; height:1.5rem;"></div>
+            <div style="margin-top:10px; font-weight:500; color:white;">${titulo}</div>
+            <div style="margin-top:5px; font-size:14px; color:rgba(255,255,255,0.8);">${mensaje}</div>
+        </div>
+        `;
+        $.blockUI({
+            message: blockMsg,
+            css: {
+                padding: '20px',
+                backgroundColor: 'rgba(33, 37, 41, 0.85)',
+                border: 'none',
+                borderRadius: '8px',
+                width: '280px',
+                left: '50%',
+                top: '50%',
+                transform: 'translate(-50%, -50%)',
+                zIndex: 9999999
+            },
+            overlayCSS: {
+                backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                zIndex: 9999990
+            }
+        });
+    }
+
+    function alertaSuccess(mensaje) {
+        console.log(mensaje);
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            type: 'success',
+            title: mensaje,
+            showConfirmButton: false,
+            timer: 6000
+        })
+    }
+
+    function alertaInfo(mensaje) {
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            type: 'info',
+            title: mensaje,
+            showConfirmButton: false,
+            timer: 6000
+        })
+    }
+
+    function alertaWarning(mensaje) {
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            type: 'warning',
+            title: mensaje,
+            showConfirmButton: false,
+            timer: 6000
+        })
+    }
+
+    function alertaDanger(mensaje, timer = 1000) {
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            type: 'error',
+            title: mensaje,
+            showConfirmButton: false,
+            timer: timer
+        })
+    }
+
+    function mensajeSuccess(mensaje) {
+        Swal.fire(mensaje, '{{ nombreempresa }}', 'success')
+    }
+
+    function mensajeWarning(mensaje) {
+        Swal.fire(mensaje, '{{ nombreempresa }}', 'warning')
+    }
+
+    function mensajeDanger(mensaje) {
+        Swal.fire(mensaje, '{{ nombreempresa }}', 'error')
+    }
+
+    function mensajeInfo(mensaje) {
+        Swal.fire(mensaje, '{{ nombreempresa }}', 'error')
+    }
+
+    function back() {
+        history.back();
+    }
+
+    tooltips = function () {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('.tl, .tr, .tu, .tb'));
+
+        tooltipTriggerList.forEach(function (tooltipTriggerEl) {
+            var placement = 'top'; // default placement
+
+            if (tooltipTriggerEl.classList.contains('tl')) {
+                placement = 'left';
+            } else if (tooltipTriggerEl.classList.contains('tr')) {
+                placement = 'right';
+            } else if (tooltipTriggerEl.classList.contains('tb')) {
+                placement = 'bottom';
+            }
+
+            new bootstrap.Tooltip(tooltipTriggerEl, {
+                placement: placement
+            });
+        });
+    };
+
+    tooltips();
+
+    $('#contenedorOnlineClick').on('click', function () {
+        pantallaespera()
+        $.ajax({
+            type: "GET",
+            url: "/panel/",
+            data: {'action': 'consultarContectados'},
+            success: function (data) {
+                setTimeout($.unblockUI, 1);
+                if (data.result === true) {
+                    $('#contenedorOnline').html(data.data);
+                } else {
+                    mensajeDanger(data.mensaje);
+                }
+            },
+            error: function () {
+                setTimeout($.unblockUI, 1);
+                mensajeDanger("Error de conexión.");
+            },
+            dataType: "json"
+        });
+    })
+
+    $('.bloqueo_pantalla').on('click', function () {
+        pantallaespera()
+    })
+
+    showWaiting = function (titulo, mensaje, close) {
+        var panel = $("#waitpanel");
+        $("#waitpaneltitle").html(titulo);
+        $("#waitpanelbody").html(mensaje);
+        // Bootstrap 5 no expone los modales como plugin de jQuery.
+        var _panel = panel[0] || panel;
+        bootstrap.Modal.getOrCreateInstance(_panel, close ? {} : {keyboard: false, backdrop: 'static'}).show();
+    };
+
+</script>
+<script>
+    function intComma(x, cantDec = 2) {
+        var val = x.toString().replace('.', ',');
+        var n = val.split(',')[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        var numDec = '0'.repeat(cantDec);
+        var puntDec = ',';
+        if (val.split(',').length > 1) {
+            numDec = val.split(',')[1] + '0'.repeat(cantDec - val.split(',')[1].length < 0 ? 0 : cantDec - val.split(',')[1].length);
+        }
+        return `${n}${puntDec}${numDec}`
+    }
+
+    function intCommaToNum(x) {
+        var valores = x.toString().split(',');
+        return parseFloat(`${valores[0].replace('.', '')}.${valores.length > 1 ? valores[1] : '00'}`);
+    }
+</script>
+<script>
+    $(function () {
+        if (screen.width <= 720) {
+            $('#content, #pedidoContainer').addClass('px-1');
+            $('#navbarPanel').addClass('px-0');
+            $('#navbarBrandPanel').addClass('pl-2');
+        }
+
+        window.onresize = function () {
+            if (screen.width <= 720) {
+                $('#content, #pedidoContainer').addClass('px-1');
+                $('#navbarPanel').addClass('px-0');
+                $('#navbarBrandPanel').addClass('pl-2');
+            } else {
+                $('#content, #pedidoContainer').removeClass('px-1');
+                $('#navbarPanel').removeClass('px-0');
+                $('#navbarBrandPanel').removeClass('pl-2');
+            }
+        };
+    });
+</script>
+<script>
+    function getPromise(url, params) {
+        return new Promise((resolve, reject) => {
+            //$.get(url, {data: JSON.stringify(params)}, function (data) {
+            $.get(url, params, function (data) {
+                resolve(data);
+            }, 'json').fail(function (jqXHR, status, error) {
+                reject({jqXHR: jqXHR, status: status, error: error});
+            });
+        });
+    }
+
+    function getBase64File(file) {
+        var reader = new FileReaderSync();
+        return {"base64": reader.readAsDataURL(file), "filename": file.name};
+    }
+</script>
+<script>
+    async function subirArchivoTemporal(nombre_campo, file) {
+        pantallaespera();
+        let formData = new FormData();
+        formData.append('nombre_campo', nombre_campo);
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        formData.append('action', 'subir_archivo');
+        formData.append('datatype', 'json');
+        formData.append(nombre_campo, file);
+        let response = await fetch('/archivo-temporal/0/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: formData
+        });
+        $.unblockUI();
+        return await response.json();
+    }
+</script>
+<script>
+    function insertAnexoUrlSummernote(ctr, url, nombre) {
+        $(`#${ctr}`).summernote('pasteHTML', `<a target="_blank" class="custom-btn-link" href="${url}">${nombre}</a>`);
+    }
+</script>
+<script>
+    $(function (a) {
+        {% if "funcionJs" in request.GET %}
+            eval("{{ request.GET.funcionJs|get_decrypt|escapejs }}");
+        {% endif %}
+        const contentDiv = $('#content');
+        if (contentDiv.height() < $(window).height()) {
+            contentDiv.height($(window).height());
+        }
+    });
+</script>
+<script>
+    $('body').on('change', "input[type=date]", function () {
+        setDateToHumanLang(this);
+    });
+    $(function () {
+        $('input[type=date]').toArray().forEach((value, index, array) => {
+            setDateToHumanLang(value);
+        });
+    });
+
+    function setDateToHumanLang(ctr) {
+        let ctrl = $(ctr);
+        if (ctrl.hasClass('hidestring')) {
+            return;
+        }
+        $(ctrl).parent().children('.fechaEnLenguajeHumano').remove();
+        if ($(ctrl).val()) {
+            if ($(ctrl).parent().attr("class") && !($(ctrl).parent().attr("class").indexOf("input-group") >= 0)) {
+                $(ctrl).parent().append(
+                    `
+                        <div class="fechaEnLenguajeHumano">
+                            <small style="font-weight: bold;">
+                                ${new Date(Date.parse($(ctrl).val(), 'YYYY-MM-DD') + 86400 * 1000).toLocaleDateString('es-ES', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                    })}
+                            </small>
+                        </div>
+                    `
+                );
+            }
+        }
+    }
+</script>
+<script>
+    $(function () {
+        $('.normal-select2').select2();
+        $('.ajax-select2').toArray().forEach(function (val, indx) {
+            let datos = [];
+            if ($(val).attr("data-selected")) {
+                let j = JSON.parse($(val).attr("data-selected"));
+                datos = [j];
+            }
+            $(val).select2({
+                allowClear: true,
+                data: datos,
+                ajax: {
+                    url: function (params) {
+                        let camposdependientes = "";
+                        let term = "";
+                        const dataCamposDependientes = $(this).attr("data-camposdependientes");
+                        const ajaxselect2action = $(this).attr("data-ajaxselect2action") ? $(this).attr("data-ajaxselect2action") : "";
+                        if (dataCamposDependientes) {
+                            let j = JSON.parse(dataCamposDependientes);
+                            let json = {};
+                            Object.keys(j).forEach(key => {
+                                if ($(key).val()) {
+                                    json[j[key]] = $(key).val();
+                                }
+                            });
+                            camposdependientes = JSON.stringify(json);
+                        }
+                        if (typeof params.term != "undefined") {
+                            term = params.term.trim();
+                        }
+                        return `/ajaxrequest/${ajaxselect2action}?&criterio=${term}&camposdependientes=${camposdependientes}`;
+                    },
+                    dataType: 'json',
+                    delay: 500,
+                    processResults: function (data, params) {
+                        params.page = params.page || 1;
+                        return {
+                            results: data.results,
+
+                            pagination: {
+                                more: (params.page * 30) < data.total_count
+                            }
+                        };
+                    },
+                    cache: false
+                },
+                escapeMarkup: function (markup) {
+                    return markup;
+                }, // let our custom formatter work
+                minimumInputLength: 0
+            });
+        });
+    });
+
+    function select2AjaxModal() {
+        $('.normal-select2-modal').select2();
+        $('.ajax-select2-modal').toArray().forEach(function (val, indx) {
+            let datos = [];
+            if ($(val).attr("data-selected")) {
+                let j = JSON.parse($(val).attr("data-selected"));
+                datos = [j];
+            }
+            $(val).select2({
+                allowClear: true,
+                data: datos,
+                ajax: {
+                    url: function (params) {
+                        let camposdependientes = "";
+                        let term = "";
+                        const dataCamposDependientes = $(this).attr("data-camposdependientes");
+                        const ajaxselect2action = $(this).attr("data-ajaxselect2action") ? $(this).attr("data-ajaxselect2action") : "";
+                        if (dataCamposDependientes) {
+                            let j = JSON.parse(dataCamposDependientes);
+                            let json = {};
+                            Object.keys(j).forEach(key => {
+                                if ($(key).val()) {
+                                    json[j[key]] = $(key).val();
+                                }
+                            });
+                            camposdependientes = JSON.stringify(json);
+                        }
+                        if (typeof params.term != "undefined") {
+                            term = params.term.trim();
+                        }
+                        return `/ajaxrequest/${ajaxselect2action}?&criterio=${term}&camposdependientes=${camposdependientes}`;
+                    },
+                    dataType: 'json',
+                    delay: 500,
+                    processResults: function (data, params) {
+                        params.page = params.page || 1;
+                        return {
+                            results: data.results,
+
+                            pagination: {
+                                more: (params.page * 30) < data.total_count
+                            }
+                        };
+                    },
+                    cache: false
+                },
+                escapeMarkup: function (markup) {
+                    return markup;
+                }, // let our custom formatter work
+                minimumInputLength: 0
+            });
+        });
+    }
+</script>
+<script>
+    const modalPost = $('#modalPost');
+    const modalGet = $('#modalGet');
+    const modalPostAjax = $('#modalPostAjax');
+
+    function ajaxVerModal(modalElem, action, id, icon, tamanio_modal = null, ruta = null, aditionalData = {}, funtionsAfterRender = []) {
+        let dataAjax = {
+            'action': action,
+            'pk': id,
+            "dict_url_vars": '{{ dict_url_vars }}',
+            'dict_url_vars_input': '{{ dict_url_vars_input }}'
+        };
+        for (const [key, value] of Object.entries(aditionalData)) {
+            dataAjax[key] = value;
+        }
+        modalElem.find('.modal-dialog').attr("class", "modal-dialog");
+        pantallaespera()
+        $.ajax({
+            type: "GET",
+            url: ruta ? ruta : "{{ ruta }}",
+            data: dataAjax,
+            success: function (data) {
+                $.unblockUI();
+                if (data.result === true) {
+                    var dataRender = data;
+                    dataRender["idAction"] = id;
+                    console.log(data);
+                    modalElem.find('.icono').attr('class', icon);
+                    modalElem.find('.accion').text(data.titulo);
+                    modalElem.find('.tablaaqui').html(data.data);
+                    bootstrap.Modal.getOrCreateInstance(modalElem[0] || modalElem, {backdrop: 'static'}).show();
+                    if (tamanio_modal) {
+                        modalElem.find('.modal-dialog').attr("class", `modal-dialog ${tamanio_modal}`);
+                    }
+                    if (typeof data.execJs === "string") {
+                        eval(data.execJs);
+                    }
+                    for (let i = 0; i < funtionsAfterRender.length; i++) {
+                        funtionsAfterRender[i](dataRender);
+                    }
+                    select2AjaxModal();
+                } else {
+                    mensajeDanger(data.mensaje);
+                }
+            },
+            error: () => mensajeDanger("Error de conexion."),
+            dataType: "json"
+        });
+    }
+
+    function verModalPost(action, id, icon, tamanio_modal = null, ruta = null, aditionalData = {}, funtionsAfterRender = []) {
+        ajaxVerModal(modalPost, action, id, icon, tamanio_modal, ruta, aditionalData, funtionsAfterRender);
+    }
+
+    function verModalGet(action, id, icon, tamanio_modal = null, ruta = null, aditionalData = {}, funtionsAfterRender = []) {
+        ajaxVerModal(modalGet, action, id, icon, tamanio_modal, ruta, aditionalData, funtionsAfterRender);
+    }
+
+    function verModalPostAjax(action, id, icon, tamanio_modal = null, ruta = null, aditionalData = {}, funtionsAfterRender = []) {
+        ajaxVerModal(modalPostAjax, action, id, icon, tamanio_modal, ruta, aditionalData, funtionsAfterRender);
+    }
+
+    modalPost.on('hidden.bs.modal', function (e) {
+        modalPost.find('.tablaaqui').html('');
+    });
+    modalGet.on('hidden.bs.modal', function (e) {
+        modalGet.find('.tablaaqui').html('');
+    });
+    modalPostAjax.on('hidden.bs.modal', function (e) {
+        modalPostAjax.find('.tablaaqui').html('');
+    });
+</script>
+<script>
+    sysend.on('login', function (data) {
+        location = data.location;
+    });
+</script>
+<script>
+    function contactarwhatsapp(tel, nombre) {
+        if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
+            let url = `https://wa.me/${tel}?text=Hola ${nombre}`;
+            window.open(url);
+        } else {
+            let url = `https://web.whatsapp.com/send?l=en&phone=${tel}&text=Hola ${nombre}`;
+            window.open(url);
+        }
+    }
+
+    openwindow_reporte = function (url, width, height) {
+        newwindow = window.open(url, 'name', 'height=' + height + ' ,width=' + width);
+    };
+
+    openwindow = function (verb, url, data, target) {
+        var form = document.createElement("form");
+        form.action = url;
+        form.method = verb;
+        form.target = target || "_self";
+        if (data) {
+            for (var key in data) {
+                var input = document.createElement("textarea");
+                input.name = key;
+                input.value = typeof data[key] === "object" ? JSON.stringify(data[key]) : data[key];
+                form.appendChild(input);
+            }
+            var csrf = document.createElement("input");
+            csrf.name = 'csrfmiddlewaretoken';
+            csrf.value = '{{ csrf_token }}';
+            form.appendChild(csrf);
+        }
+        form.style.display = 'none';
+        document.body.appendChild(form);
+        form.submit();
+    };
+
+    function selectall() {
+        var $empresa = $('#s');
+        var todasSeleccionadas = $empresa.find('option').length === $empresa.find('option:selected').length;
+
+        if (todasSeleccionadas) {
+            $empresa.find('option').prop('selected', false);
+            $empresa.trigger('change');
+        } else {
+            $empresa.find('option').prop('selected', true);
+            $empresa.trigger('change');
+        }
+    }
+
+    function contactWS(tel, nombre) {
+        if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
+            let url = `https://wa.me/${tel}?text=Hola ${nombre}`;
+            window.open(url);
+        } else {
+            let url = `https://web.whatsapp.com/send?l=en&phone=${tel}&text=Hola ${nombre}`;
+            window.open(url);
+        }
+    }
+
+</script>
+<!-- ================== BEGIN PAGE LEVEL JS ================== -->
+<!-- ================== END PAGE LEVEL JS ================== -->
+<link rel="stylesheet" href="/static/fancyboxv4/fancybox.css?1"/>
+<link rel="stylesheet" href="/static/fancyboxv4/panzoom.css"/>
+<script src="/static/fancyboxv4/fancybox.umd.js"></script>
+<div class="modal fade" id="modalForm">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <form id="frmModal" method="post" enctype="multipart/form-data">{% csrf_token %}
+                <input type="hidden" id="id_dict_url_vars" name="dict_url_vars" value="{{ dict_url_vars|default:'' }}">
+                <input type="hidden" id="id_origen" name="origen_full_url" value="{{ full_url }}">
+                <div class="modal-header">
+                    <h5 class="modal-title"></h5>
+                    <button type="button" class="btn-close close" data-dismiss="modal" data-bs-dismiss="modal"
+                            aria-label="Close">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success"><i class="fa fa-save"></i> Guardar</button>
+                    <a href="javascript:;" class="btn btn-white" data-dismiss="modal" data-bs-dismiss="modal"><i
+                            class="fa fa-window-close"></i>
+                        Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="modalDetail">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"></h5>
+                <button type="button" class="btn-close close" data-dismiss="modal" data-bs-dismiss="modal"
+                        aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+
+            </div>
+            <div class="modal-footer">
+                <a href="javascript:;" class="btn btn-light" data-dismiss="modal" data-bs-dismiss="modal">
+                    <i class="fa fa-window-close"></i> Cerrar
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    function esqueletoModal() {
+        return '<div class="io-esqueleto"><span></span><span></span><span></span><span></span><span></span></div>';
+    }
+
+    function falloModal(titulo, detalle) {
+        return '<div class="io-fallo"><i class="fa fa-circle-xmark" aria-hidden="true"></i>' +
+               '<span><span class="io-fallo-titulo">' + titulo + '</span>' + detalle + '</span></div>';
+    }
+
+    const modalForm = document.querySelector('div#modalForm');
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelector('html').addEventListener('click', async function (e) {
+            const aTag = e.target.closest('a.formmodal');
+            if (!aTag || !aTag.classList.contains('formmodal')) return;
+            e.preventDefault();
+            aTag.classList.add('io-abriendo');
+            $(modalForm).find('form').attr('action', '');
+            $(modalForm).find('.modal-title').html('');
+            if (aTag.dataset.action) {
+                $(modalForm).find('form').attr('action', aTag.dataset.action);
+            }
+            if (aTag.dataset.modalTitle) {
+                $(modalForm).find('.modal-title').html(aTag.dataset.modalTitle);
+            } else {
+                $(modalForm).find('.modal-title').html(aTag.innerHTML);
+            }
+            document.querySelectorAll('.modal.show').forEach(function (m) { bootstrap.Modal.getInstance(m)?.hide(); });
+            $(modalForm).find('.modal-body').html(esqueletoModal());
+            bootstrap.Modal.getOrCreateInstance($(modalForm)[0], {backdrop: 'static'}).show();
+            try {
+                const response = await fetch(aTag.href);
+                if (!response.ok) {
+                    $(modalForm).find('.modal-body').html(falloModal(
+                        'No se pudo abrir el formulario',
+                        'El servidor respondió ' + response.status + '. Cerrá y volvé a intentarlo; si sigue igual, avisá a soporte.'
+                    ));
+                    return;
+                }
+                const text = await response.text();
+                $(modalForm).find('.modal-body').html(text);
+            } catch (err) {
+                $(modalForm).find('.modal-body').html(falloModal(
+                    'No se pudo abrir el formulario',
+                    'La conexión se cortó antes de recibir la respuesta. Revisá tu conexión y volvé a intentarlo.'
+                ));
+            } finally {
+                aTag.classList.remove('io-abriendo');
+            }
+        });
+    });
+    const modalDetail = document.querySelector('div#modalDetail');
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelector('html').addEventListener('click', async function (e) {
+            const aTag = e.target.closest('a.detailviewmodal');
+            if (!aTag || !aTag.classList.contains('detailviewmodal')) return;
+            e.preventDefault();
+            aTag.classList.add('io-abriendo');
+            if (aTag.dataset.modalTitle) {
+                $(modalDetail).find('.modal-title').html(aTag.dataset.modalTitle);
+            } else {
+                $(modalDetail).find('.modal-title').html(aTag.innerHTML);
+            }
+            document.querySelectorAll('.modal.show').forEach(function (m) { bootstrap.Modal.getInstance(m)?.hide(); });
+            $(modalDetail).find('.modal-body').html(esqueletoModal());
+            bootstrap.Modal.getOrCreateInstance($(modalDetail)[0]).show();
+            try {
+                const response = await fetch(aTag.href);
+                if (!response.ok) {
+                    $(modalDetail).find('.modal-body').html(falloModal(
+                        'No se pudo abrir el detalle',
+                        'El servidor respondió ' + response.status + '. Cerrá y volvé a intentarlo; si sigue igual, avisá a soporte.'
+                    ));
+                    return;
+                }
+                const text = await response.text();
+                $(modalDetail).find('.modal-body').html(text);
+            } catch (err) {
+                $(modalDetail).find('.modal-body').html(falloModal(
+                    'No se pudo abrir el detalle',
+                    'La conexión se cortó antes de recibir la respuesta. Revisá tu conexión y volvé a intentarlo.'
+                ));
+            } finally {
+                aTag.classList.remove('io-abriendo');
+            }
+        });
+    });
+</script>
+
+<style>
+    .tableRowFocus {
+        border: 2px solid !important;
+        border-color: rgb(147 196 249 / 57%) !important;
+    }
+
+    .menu-icon-img {
+        width: 16px;
+        height: 16px;
+        object-fit: contain;
+        vertical-align: -2px;
+    }
+
+</style>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelector('html').addEventListener('click', function (e) {
+            const tableHovered = e.target.closest('table.table');
+            if (!tableHovered) return;
+            const tablaTr = Array.prototype.slice.call(tableHovered.querySelectorAll('tr'));
+            tablaTr.forEach((tr, index, value) => {
+                tr.classList.remove("tableRowFocus");
+            });
+            if (tablaTr.indexOf(e.target.closest('tr')) >= 0) {
+                e.target.closest('tr').classList.add("tableRowFocus");
+            }
+        });
+    });
+</script>
+{% block jscript %}
+{% endblock %}
+
+<script>
+    // Notificaciones del topbar: al hacer click en una entry, se marca como leída
+    // en BD vía sendBeacon (fire-and-forget). El navigate al destino sigue normal,
+    // así no agrega latencia perceptible. Al recargar la siguiente vista, el
+    // contador y la lista vienen ya sin esta notificación.
+    (function () {
+        var CSRF = '{{ csrf_token }}';
+        if (!CSRF) return;
+        document.addEventListener('click', function (ev) {
+            var a = ev.target && ev.target.closest && ev.target.closest('a[data-notif-id]');
+            if (!a) return;
+            var id = a.getAttribute('data-notif-id');
+            if (!id) return;
+            var fd = new FormData();
+            fd.append('csrfmiddlewaretoken', CSRF);
+            fd.append('action', 'check');
+            fd.append('id', id);
+            try {
+                if (navigator.sendBeacon) {
+                    navigator.sendBeacon('/notificaciones/', fd);
+                } else {
+                    fetch('/notificaciones/', {
+                        method: 'POST', body: fd, credentials: 'same-origin',
+                        headers: {'X-Requested-With': 'XMLHttpRequest'},
+                        keepalive: true,
+                    });
+                }
+            } catch (e) { /* no rompemos el navigate por un error de marcado */
+            }
+            // Feedback visual inmediato (por si el usuario abre en pestaña nueva
+            // y no recarga la actual): atenúa el item y decrementa el badge.
+            a.style.opacity = '.5';
+            a.style.pointerEvents = 'none';
+            var badge = document.querySelector('.icofont-bell-alt + .badge');
+            if (badge) {
+                var n = parseInt((badge.textContent || '').replace(/\D/g, ''), 10);
+                if (!isNaN(n) && n > 0) {
+                    var nuevo = n - 1;
+                    badge.textContent = nuevo > 99 ? '99+' : String(nuevo);
+                    if (nuevo <= 0) badge.remove();
+                }
+            }
+        }, true);
+    })();
+</script>
+
+{% if request.path == '/panel/' %}
+    {% include 'pwa/install_bar.html' %}
+{% endif %}
+{% include 'pwa/push_optin.html' %}
+</body>
+</html>

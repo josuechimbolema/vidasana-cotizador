@@ -1,0 +1,489 @@
+{% extends 'base.html' %}
+{% load templatefunctions presentacion_am %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/cotizador_am/cotizaciones.css?v={{ version_css }}">
+    <link rel="stylesheet" href="/static/css/cotizador_am/elegir_plan.css?v={{ version_css }}">
+    <link rel="stylesheet" href="/static/css/cotizador_am/detalle_cotizacion.css?v={{ version_css }}">
+    <link rel="stylesheet" href="/static/css/cotizador_am/detalle_emision.css?v={{ version_css }}">
+{% endblock %}
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="am-counters">
+        <div class="am-counter is-primary">
+            <div class="lbl">Grupos</div>
+            <div class="val">{{ resumen.total_grupos|default:0|numero0 }}</div>
+        </div>
+        <div class="am-counter is-info">
+            <div class="lbl">Cotizaciones con plan elegido</div>
+            <div class="val">{{ resumen.con_plan_elegido|default:0|numero0 }}</div>
+        </div>
+        <div class="am-counter is-warning">
+            <div class="lbl">Personas cubiertas</div>
+            <div class="val">{{ resumen.personas_cubiertas|default:0|numero0 }}</div>
+        </div>
+        <div class="am-counter is-success">
+            <div class="lbl">Total mensual elegido</div>
+            <div class="val">{{ resumen.total_mensual|dinero }}</div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="mb-0">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Búsqueda general</label>
+                        <div class="input-group">
+                            <span class="input-group-text border-end-0 bg-white">
+                                <i class="fa fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0" name="criterio"
+                                   placeholder="Número, cédula, cliente o plan" value="{{ criterio }}">
+                        </div>
+                    </div>
+                    {% include 'core/_filtro_entorno.html' with col='col-md-4' %}
+                    <div class="col-md-4">
+                        <label class="form-label">Aseguradora</label>
+                        <select class="form-control select2" name="aseguradora_id" onchange="this.form.submit()">
+                            <option value="">Todas</option>
+                            {% for a in aseguradoras_disponibles %}
+                                <option value="{{ a.pk }}" {% if aseguradora_id_sel == a.pk|stringformat:"s" %}selected{% endif %}>
+                                    {{ a.nombre }} {{ a.vigencia_anio }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Producto / Plan</label>
+                        <select class="form-control select2" name="plan_id" onchange="this.form.submit()">
+                            <option value="">Todos</option>
+                            {% for p in planes_disponibles %}
+                                <option value="{{ p.pk }}" {% if plan_id_sel == p.pk|stringformat:"s" %}selected{% endif %}>
+                                    {{ p.aseguradora.nombre }} · {{ p.nombre }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Estado</label>
+                        <select class="form-control select2" name="estado" onchange="this.form.submit()">
+                            <option value="">Todos</option>
+                            {% for v, l in estados %}
+                                <option value="{{ v }}" {% if estado_sel == v %}selected{% endif %}>{{ l }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Origen</label>
+                        <select class="form-control select2" name="origen" onchange="this.form.submit()">
+                            <option value="">Todos</option>
+                            {% for v, l in origenes %}
+                                <option value="{{ v }}" {% if origen_sel == v %}selected{% endif %}>{{ l }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% if not archivadas_fijo %}
+                        <div class="col-md-2">
+                            <label class="form-label">Archivadas</label>
+                            <select class="form-control select2" name="archivadas" onchange="this.form.submit()">
+                                <option value="no"    {% if archivadas_sel == 'no' %}selected{% endif %}>Ocultas</option>
+                                <option value="si"    {% if archivadas_sel == 'si' %}selected{% endif %}>Solo archivadas</option>
+                                <option value="todas" {% if archivadas_sel == 'todas' %}selected{% endif %}>Incluirlas</option>
+                            </select>
+                        </div>
+                    {% endif %}
+                    {% if not segmento %}
+                        <div class="col-md-2">
+                            <label class="form-label">Selección del cliente</label>
+                            <select class="form-control select2" name="seleccion" onchange="this.form.submit()">
+                                <option value="todas" {% if seleccion_sel == 'todas' %}selected{% endif %}>Todas</option>
+                                <option value="si"    {% if seleccion_sel == 'si' %}selected{% endif %}>Solo elegidas</option>
+                                <option value="no"    {% if seleccion_sel == 'no' %}selected{% endif %}>Sin elegir</option>
+                            </select>
+                        </div>
+                    {% endif %}
+                    <div class="col-md-2">
+                        <label class="form-label">Cotizó desde</label>
+                        <input type="date" class="form-control" name="fecha_desde" value="{{ fecha_desde }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Cotizó hasta</label>
+                        <div class="d-flex gap-2">
+                            <input type="date" class="form-control" name="fecha_hasta" value="{{ fecha_hasta }}">
+                            <button type="submit" class="btn btn-primary" title="Buscar">
+                                <i class="fas fa-search"></i>
+                            </button>
+                            {% if url_vars %}
+                                <a href="{{ ruta }}" class="btn btn-light" title="Ver todo">
+                                    <i class="fas fa-sync-alt"></i>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+    <div class="pills-estado">
+        <a href="{{ ruta }}" class="btn btn-xs {% if not estado_sel %}btn-dark{% else %}btn-light{% endif %}">Todas</a>
+        {% for v, l, n in por_estado_lista %}
+            <a href="?estado={{ v }}{% if seleccion_sel and not segmento %}&seleccion={{ seleccion_sel }}{% endif %}"
+               class="btn btn-xs {% if estado_sel == v %}btn-primary{% else %}btn-light{% endif %}">
+                {{ l }} <span class="badge bg-light text-dark ms-1">{{ n }}</span>
+            </a>
+        {% endfor %}
+    </div>
+
+        </div>
+    </div>
+
+    {% csrf_token %}
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped tabla-cotizaciones">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:190px;">Cotización</th>
+                            <th>Cliente</th>
+                            <th>Plan</th>
+                            <th class="text-end" style="width:120px;">Mensual</th>
+                            <th style="width:150px;">Estado</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for c in listado %}
+                        <tr{% if c.seleccionados_cnt and not segmento %} class="fila-elegida"{% endif %}>
+                            <td>
+                                <strong>{{ c.fecha_registro|date:"d/m/Y" }}</strong>
+                                <small class="text-muted">· {{ c.fecha_registro|time:"H:i" }}</small><br>
+                                <code>{{ c.numero_cotizacion|default:"—" }}</code>
+                                <small class="text-muted">#{{ c.pk }}</small><br>
+                                {% if ver_entorno %}
+                                    {% include 'core/_badge_entorno.html' with empresa=c|entorno_de clase='mt-1' %}
+                                {% endif %}
+                                {% if c.es_grupo %}
+                                    <span class="badge bg-info text-dark mt-1" title="Grupo con acompañantes">
+                                        <i class="fa fa-users"></i> {{ c.get_tipo_grupo_display }}
+                                    </span>
+                                {% endif %}
+                                {% if c.origen %}
+                                    <div class="mt-1">
+                                        {% if c.origen == 'web_todos' %}
+                                            <span class="badge bg-secondary" title="Vio los planes en el portal y no eligió ninguno">
+                                                <i class="fa fa-eye"></i> {{ c.get_origen_display }}
+                                            </span>
+                                        {% elif c.origen == 'panel_seleccion' %}
+                                            <span class="badge bg-info text-dark" title="El asesor eligió el plan desde Cotizaciones Pendientes">
+                                                <i class="fa fa-user-tie"></i> {{ c.get_origen_display }}
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-primary" title="El cliente eligió su plan en el cotizador">
+                                                <i class="fa fa-mouse-pointer"></i> {{ c.get_origen_display }}
+                                            </span>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% with c.titular_obj as a %}
+                                    {% if a %}
+                                        <strong>{{ a.nombre_real|default:a.etiqueta }}</strong><br>
+                                        <small class="text-muted">
+                                            {% if a.cedula %}<i class="fa fa-id-card"></i> {{ a.cedula }} · {% endif %}{{ a.edad_calculada }} años · {{ a.get_sexo_display }}
+                                        </small>
+                                    {% endif %}
+                                {% endwith %}
+                                {% if c.acompanantes %}
+                                    <div class="cot-acompanantes">
+                                        {% for a in c.acompanantes %}
+                                            <small>
+                                                <i class="fa fa-user-friends text-info" aria-hidden="true"></i>
+                                                {{ a.etiqueta }}{% if a.nombre_real %} · {{ a.nombre_real }}{% endif %}
+                                                · {{ a.edad_calculada }} años
+                                            </small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if c.plan_comun %}
+                                    <span class="cot-plan-aseg">{{ c.plan_comun.aseguradora.nombre }}</span>
+                                    <span class="cot-plan-nombre">{{ c.plan_comun.plan.nombre }}</span>
+                                    {% if c.plan_comun.plan_dental %}<small class="cot-plan-dental">Dental: {{ c.plan_comun.plan_dental.nombre }}</small>{% endif %}
+                                {% elif c.seleccionados_cnt %}
+                                    <span class="cot-plan-mixto"><i class="fa fa-shuffle me-1" aria-hidden="true"></i>Planes distintos por persona</span>
+                                {% elif c.planes_distintos %}
+                                    <span class="cot-plan-pendiente">
+                                        <i class="fa fa-hourglass-half me-1" aria-hidden="true"></i>Sin elegir · {{ c.planes_distintos }} plan{{ c.planes_distintos|pluralize:"es" }} de {{ c.aseguradoras_cotizadas }}
+                                    </span>
+                                {% else %}
+                                    <span class="cot-plan-pendiente">Sin planes cotizados</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if c.seleccionados_cnt %}
+                                    <span class="cot-monto">{{ c.total_elegido|dinero }}</span>
+                                    <br><small class="text-muted">{% if c.plan_comun %}al mes{% if c.miembros_cnt > 1 %} · {{ c.miembros_cnt }} personas{% endif %}{% else %}suma de lo elegido{% endif %}</small>
+                                {% elif c.desde %}
+                                    <small class="text-muted">desde</small><br>
+                                    <span class="cot-monto">{{ c.desde|dinero }}</span>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="cot-estado">
+                                    <select class="form-select form-select-sm select-estado" data-pk="{{ c.pk }}" aria-label="Estado de la cotización {{ c.numero_cotizacion }}">
+                                        {% for v, l in estados %}
+                                            <option value="{{ v }}" {% if c.estado == v %}selected{% endif %}>{{ l }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    {% if c.emision %}
+                                        <span class="badge {% if c.emision.estado == 'CREADA' %}bg-success{% else %}bg-warning text-dark{% endif %} cot-emision">
+                                            <i class="fa fa-file-circle-check" aria-hidden="true"></i> Emitida · {{ c.emision.get_estado_display }}
+                                            {% if c.emision.policy_number %}<br>Póliza {{ c.emision.policy_number }}{% endif %}
+                                        </span>
+                                    {% endif %}
+                                    {% if es_archivadas %}
+                                        <div class="cot-archivada">
+                                            <small><i class="fa fa-box-archive me-1" aria-hidden="true"></i>Archivada {{ c.fecha_modificacion|date:"d/m/Y" }} · {{ c.fecha_modificacion|time:"H:i" }}</small>
+                                            {% if c.usuario_modificacion %}
+                                                <small><i class="fa fa-user me-1" aria-hidden="true"></i>por {{ c.usuario_modificacion.get_full_name|default:c.usuario_modificacion.username }}</small>
+                                            {% endif %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                {% if not es_archivadas %}
+                                {% if c.plan_comun %}
+                                    <a href="{{ ruta }}?action=pdf&id={{ c.pk }}" target="_blank" rel="noopener" class="btn btn-sm btn-success" title="PDF{% if c.miembros_cnt > 1 %} del grupo{% endif %}" aria-label="Descargar PDF{% if c.miembros_cnt > 1 %} del grupo{% endif %}">
+                                        <i class="fa fa-file-pdf" aria-hidden="true"></i>
+                                    </a>
+                                {% endif %}
+                                {% if segmento == 'no' or not c.plan_comun and not c.emision %}
+                                    <button class="btn btn-sm btn-warning btn-ver-cot" data-pk="{{ c.pk }}"
+                                            title="Ver los planes cotizados y elegir uno">
+                                        <i class="fa fa-list-check me-1"></i>Elegir plan
+                                    </button>
+                                {% else %}
+                                    <button class="btn btn-sm btn-primary btn-ver-cot" data-pk="{{ c.pk }}" title="Ver detalle" aria-label="Ver detalle">
+                                        <i class="fa fa-eye" aria-hidden="true"></i>
+                                    </button>
+                                {% endif %}
+                                {% if c.emision %}
+                                <button type="button" class="btn btn-sm btn-success btn-ver-emision"
+                                        data-pk="{{ c.pk }}" aria-label="Ver emisión"
+                                        title="Ver emisión · {{ c.emision.get_estado_display }}{% if c.emision.policy_number %} · Póliza {{ c.emision.policy_number }}{% endif %}">
+                                    <i class="fa fa-file-circle-check" aria-hidden="true"></i>
+                                </button>
+                                {% elif c.emitir_url %}
+                                <a href="{{ c.emitir_url }}" target="_blank" rel="noopener"
+                                   class="btn btn-sm btn-info" title="Emitir en línea (cotizador)" aria-label="Emitir en línea">
+                                    <i class="fa fa-paper-plane" aria-hidden="true"></i>
+                                </a>
+                                {% endif %}
+                                {% if c.emision and request.user.is_superuser %}
+                                <a href="../trazabilidad/?cotizacion={{ c.pk }}&emision={{ c.emision.pk }}"
+                                   target="_blank" rel="noopener"
+                                   class="btn btn-sm btn-secondary" title="Consultar trazabilidad (superusuario)" aria-label="Consultar trazabilidad">
+                                    <i class="fa fa-stream" aria-hidden="true"></i>
+                                </a>
+                                {% endif %}
+                                {% endif %}
+                                {% if c.status %}
+                                    <button class="btn btn-sm btn-danger" onclick="archivarCot({{ c.pk }})" title="Archivar" aria-label="Archivar">
+                                        <i class="fa fa-archive" aria-hidden="true"></i>
+                                    </button>
+                                {% else %}
+                                    <button class="btn btn-sm btn-success" onclick="desarchivarCot({{ c.pk }})" title="Restaurar: vuelve al listado normal" aria-label="Restaurar">
+                                        <i class="fa fa-box-open" aria-hidden="true"></i>
+                                    </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">
+                            <i class="fa fa-inbox fa-2x mb-2 d-block"></i>
+                            Sin cotizaciones que coincidan con los filtros aplicados.
+                        </td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% include 'paginacion.html' %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDetalle" tabindex="-1" role="dialog" aria-hidden="true" aria-labelledby="modalNombre">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title m-0">
+                    <i class="fa fa-users" aria-hidden="true"></i> <b id="modalNombre">Detalle</b>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body detalleProd"></div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block jscript %}
+<script>
+$(function() {
+    if (typeof $.fn.select2 === 'function') {
+        $('.select2-multiple').select2({language: 'es', allowClear: true});
+    }
+});
+
+const _csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+function _post(action, data) {
+    const fd = new FormData();
+    fd.append('action', action);
+    fd.append('csrfmiddlewaretoken', _csrf);
+    Object.entries(data || {}).forEach(([k, v]) => fd.append(k, v));
+    return fetch('', { method: 'POST', body: fd }).then(r => r.json());
+}
+
+document.querySelectorAll('.select-estado').forEach(sel => {
+    sel.addEventListener('change', async function() {
+        const pk = this.dataset.pk, estado = this.value;
+        const j = await _post('cambiar_estado', { id: pk, estado });
+        if (j.result) {
+            this.classList.add('is-valid');
+            setTimeout(() => this.classList.remove('is-valid'), 1200);
+        } else { mensajeWarning(j.mensaje); }
+    });
+});
+
+function _confirmarCot(opciones) {
+    return Swal.fire({
+        title: opciones.titulo,
+        text: opciones.texto,
+        type: opciones.tipo || 'warning',
+        showCancelButton: true,
+        allowOutsideClick: false,
+        confirmButtonColor: opciones.color || '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: opciones.aceptar,
+        cancelButtonText: 'Cancelar'
+    });
+}
+
+function archivarCot(pk) {
+    _confirmarCot({
+        titulo: '¿Archivar esta cotización?',
+        texto: 'Sale del listado pero NO se borra: la vas a encontrar en «Cotizaciones Archivadas» y podés restaurarla cuando quieras.',
+        aceptar: 'Sí, archivar',
+        color: '#d33'
+    }).then(function (r) {
+        if (!r.value) return;
+        _post('eliminar', {id: pk}).then(function (j) {
+            if (!j.result) { mensajeWarning(j.mensaje || 'No se pudo archivar.'); return; }
+            location.reload();
+        });
+    });
+}
+
+function desarchivarCot(pk) {
+    _confirmarCot({
+        titulo: '¿Restaurar esta cotización?',
+        texto: 'Vuelve al listado que le corresponda según tenga o no un plan elegido.',
+        tipo: 'question',
+        aceptar: 'Sí, restaurar',
+        color: '#198754'
+    }).then(function (r) {
+        if (!r.value) return;
+        _post('desarchivar', {id: pk}).then(function (j) {
+            if (!j.result) { mensajeWarning(j.mensaje || 'No se pudo restaurar.'); return; }
+            location.reload();
+        });
+    });
+}
+
+function _abrirModal(accion, pk, titulo, aviso) {
+    if (typeof pantallaespera === 'function') pantallaespera();
+    $.ajax({
+        type: 'GET',
+        url:  '{{ ruta }}',
+        data: { action: accion, id: pk },
+        dataType: 'json',
+        success: function (data) {
+            setTimeout($.unblockUI, 1);
+            if (data.result === true) {
+                $('#modalNombre').text(titulo);
+                $('#modalDetalle .detalleProd').html(data.data);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle'), {backdrop: 'static'}).show();
+            } else {
+                mensajeWarning(data.mensaje || aviso);
+            }
+        },
+        error: function () {
+            setTimeout($.unblockUI, 1);
+            mensajeWarning('Error de conexión.');
+        },
+    });
+}
+
+function _numeroDeFila(btn) {
+    const fila = btn.closest('tr');
+    return fila ? (fila.querySelector('code') || {}).textContent : '';
+}
+
+document.querySelectorAll('.btn-ver-cot').forEach(btn => {
+    btn.addEventListener('click', function () {
+        const pk = this.dataset.pk;
+        _abrirModal('detalle', pk, `Cotización ${_numeroDeFila(this) || '#' + pk}`, 'No se pudo cargar el detalle.');
+    });
+});
+
+document.querySelectorAll('.btn-ver-emision').forEach(btn => {
+    btn.addEventListener('click', function () {
+        const pk = this.dataset.pk;
+        _abrirModal('emision', pk, `Emisión · ${_numeroDeFila(this) || '#' + pk}`, 'No se pudo cargar la emisión.');
+    });
+});
+
+$(document).on('change', '.elegir-plan-dental input[type="radio"]', function () {
+    const card = this.closest('.elegir-plan-card');
+    if (!card) return;
+    const valor = this.value;
+    card.querySelectorAll('.elegir-plan-desglose').forEach(function (dl) {
+        dl.hidden = dl.dataset.opcion !== valor;
+    });
+});
+
+$(document).on('click', '.btn-elegir-plan', function () {
+    const cot = this.dataset.cot;
+    const plan = this.dataset.plan;
+    const nombre = this.dataset.nombre;
+    const alcance = this.dataset.grupo ? 'para todo el grupo' : 'para el titular';
+    const dental = document.querySelector(`input[name="dental-${cot}-${plan}"]:checked`);
+    if (!dental) { mensajeWarning('Elegí la opción dental.'); return; }
+    _confirmarCot({
+        titulo: '¿Elegir este plan?',
+        texto: `${nombre}. La cotización pasa a «Cotizaciones Listas» con este plan ${alcance}.`,
+        tipo: 'question',
+        aceptar: 'Sí, elegir este plan',
+        color: '#198754'
+    }).then(async function (r) {
+        if (!r.value) return;
+        if (typeof pantallaespera === 'function') pantallaespera();
+        const j = await _post('elegir_plan', {id: cot, plan_id: plan, plan_dental_id: dental.value});
+        $.unblockUI();
+        if (!j.result) { mensajeWarning(j.mensaje || 'No se pudo elegir el plan.'); return; }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalle')).hide();
+        if (typeof mensajeSuccess === 'function') mensajeSuccess(j.mensaje);
+        setTimeout(function () { location.reload(); }, 1200);
+    });
+});
+</script>
+{% endblock %}

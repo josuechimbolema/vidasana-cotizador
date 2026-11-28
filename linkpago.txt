@@ -1,0 +1,58 @@
+﻿
+
+Path       : C:\backcotizador-master\cotizador_am\admin_views\_presentacion_emision.py
+LineNumber : 62
+Line       :     'payment_link':                 'Link de pago',
+
+Path       : C:\backcotizador-master\cotizador_am\models.py
+LineNumber : 777
+Line       :     payment_link = models.TextField('Link de pago', blank=True, default='')
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\detalle_emision.html
+LineNumber : 86
+Line       :             <tr><td class="k">Link de pago</td>
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\detalle_emision.html
+LineNumber : 88
+Line       :                     {% if emision.payment_link %}
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\detalle_emision.html
+LineNumber : 89
+Line       :                         <a href="{{ emision.payment_link }}" target="_blank" rel="noopener">
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\detalle_emision.html
+LineNumber : 90
+Line       :                             <i class="fa fa-arrow-up-right-from-square" aria-hidden="true"></i> Abrir link 
+             de pago
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\emisiones.html
+LineNumber : 169
+Line       :                     {% if l.payment_link %}
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\emisiones.html
+LineNumber : 170
+Line       :                         <a href="{{ l.payment_link }}" target="_blank" rel="noopener" class="btn btn-sm 
+             btn-info">
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\emisiones.html
+LineNumber : 171
+Line       :                             <i class="fas fa-credit-card me-1"></i>Link de pago
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\trazabilidad.html
+LineNumber : 179
+Line       :             <p class="mb-3"><small class="text-muted"><b>Pendiente Vida Buena (del correo):</b> en la 
+             respuesta de creación aún falta
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\trazabilidad.html
+LineNumber : 180
+Line       :                 el <b>link de pago</b> (tarjeta o débito bancario). El campo <code>payment_link</code> ya 
+             está listo, vacío por ahora.</small></p>
+
+Path       : C:\backcotizador-master\templates\cotizador_am\admin\trazabilidad_emision.html
+LineNumber : 19
+Line       :         <p class="mb-1"><b>Link de pago:</b> {% if em.payment_link %}<a href="{{ em.payment_link }}" 
+             target="_blank">{{ em.payment_link }}</a>{% else %}<span class="text-muted">(pendiente Vida Buena)</span>{% 
+             endif %}</p>
+
+
+

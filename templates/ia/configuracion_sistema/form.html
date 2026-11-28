@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid">
+
+    <form method="post" action="{{ ruta }}" class="form" id="formIASistema">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="change">
+        <input type="hidden" name="pk" value="{{ pk }}">
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="alert alert-info py-2 mb-3">
+                    <i class="fa fa-circle-info me-1"></i>
+                    Acá van las <b>URLs de los servicios</b> y la tarifa de Ollama, que son del
+                    sistema entero, y qué llave del pool usa <b>todo el sistema</b> para el chat y
+                    para los embeddings. Las <b>llaves</b> se cargan en
+                    <a href="/ia/admin/credenciales/">ApiKeys IA</a>; qué bróker tiene asistente,
+                    y si alguno usa una llave propia, en
+                    <a href="/ia/admin/configuracion/">Asistente por empresa</a>.
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Llave global del chatbot</label>
+                        <select name="credencial_chatbot" class="form-control select2">
+                            <option value="">— Que el sistema elija —</option>
+                            {% for k in credenciales_chatbot %}
+                                <option value="{{ k.pk }}" {% if credencial_chatbot_id == k.pk %}selected{% endif %}>
+                                    {{ k.nombre }} · {{ k.get_proveedor_display }}{% if k.modelo %} · {{ k.modelo }}{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text small">
+                            Con la que responde el chat de todos los brókers que no tienen una
+                            llave propia. La voz usa la que se publica en el
+                            <a href="/ia/admin/laboratorio-voz/">Laboratorio de voz</a>.
+                        </div>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="alert {% if chatbot_global %}alert-light border{% else %}alert-warning{% endif %} py-2 mb-0 w-100 small">
+                            {% if chatbot_global %}
+                                <i class="fa fa-circle-check me-1 text-success"></i>
+                                Hoy responde con <b>{{ chatbot_global.nombre }}</b>
+                                (<code>{{ chatbot_global.modelo_efectivo }}</code>).
+                            {% else %}
+                                <i class="fa fa-triangle-exclamation me-1"></i>
+                                No hay ninguna llave de chatbot activa y completa: los brókers sin
+                                llave propia se quedan sin asistente.
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                {% comment %}La llave de embeddings se elige acá y no en cada RAG: es una
+                decisión del sistema, la misma sirve para todas las bases. Solo se listan
+                proveedores que vectorizan — marcar uno que no lo hace es justo el error que
+                esto evita.{% endcomment %}
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">ApiKey para embeddings (RAG)</label>
+                        <select name="credencial_embeddings" class="form-control select2">
+                            <option value="">— Que el sistema elija —</option>
+                            {% for k in credenciales_embeddings %}
+                                <option value="{{ k.pk }}" {% if credencial_embeddings_id == k.pk %}selected{% endif %}>
+                                    {{ k.nombre }} · {{ k.get_proveedor_display }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text small">
+                            Con la que se vectorizan las bases de conocimiento. Si la dejás
+                            en automático, el sistema busca una que sirva — y puede tomar una
+                            de chat que no vectoriza (Ollama Cloud responde 404 en
+                            <code>/v1/embeddings</code>).
+                        </div>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="alert alert-light border py-2 mb-0 w-100 small">
+                            <i class="fa fa-circle-info me-1"></i>
+                            Solo aparecen las ApiKeys de proveedores que vectorizan
+                            (Gemini, OpenAI, Ollama propio). Las llaves se cargan en
+                            <a href="/ia/admin/credenciales/">ApiKeys IA</a>.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        {% for titulo, icono, campos in secciones %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h6 class="mb-3"><i class="fa {{ icono }} me-2 text-primary"></i>{{ titulo }}</h6>
+                    <div class="row g-3">
+                        {% for field in campos %}
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% if field.help_text %}
+                                    <div class="form-text small">{{ field.help_text }}</div>
+                                {% endif %}
+                                <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h6 class="mb-1"><i class="fa fa-key me-2 text-primary"></i>Llaves por uso</h6>
+                <p class="text-muted small mb-3">Se administran en <a href="/ia/admin/credenciales/">ApiKeys IA</a>; solo cuentan las activas.</p>
+                <div class="row g-3">
+                    {% for etiqueta, llaves in llaves_por_uso %}
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100">
+                                <div class="fw-medium mb-2">{{ etiqueta }}</div>
+                                {% for k in llaves %}
+                                    <div class="small d-flex justify-content-between gap-2 py-1">
+                                        <span class="text-truncate">{{ k.nombre }} · <code>{{ k.modelo_efectivo }}</code></span>
+                                        {% if not k.activo %}<span class="badge bg-secondary">Apagada</span>
+                                        {% elif k.predeterminada_embeddings %}<span class="badge bg-success">Vectoriza</span>
+                                        {% elif chatbot_global and k.pk == chatbot_global.pk %}<span class="badge bg-success">Global del chatbot</span>
+                                        {% elif k.empresas.exists %}<span class="badge bg-primary">En uso: {{ k.empresas.count }} entorno{{ k.empresas.count|pluralize }}</span>
+                                        {% else %}<span class="badge bg-light text-muted border">Sin asignar</span>{% endif %}
+                                    </div>
+                                {% empty %}
+                                    <div class="small text-muted">Ninguna cargada.</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end mb-3">
+            <button type="submit" id="submit" class="btn btn-success">
+                <i class="fa fa-save me-1"></i> Guardar
+            </button>
+        </div>
+    </form>
+
+    {% if agentes_parametros %}
+        <div class="card mb-3" id="parametros-asistentes">
+            <div class="card-body">
+                <h6 class="mb-1"><i class="fa fa-sliders me-2 text-primary"></i>Parámetros del asistente</h6>
+                <p class="text-muted small mb-3">Temperatura, topes, historial, mensajes y transcripción. Guardar publica
+                    al instante una versión nueva del asistente: queda en su historial y se puede volver atrás desde
+                    el Laboratorio de voz. Textos, instrucciones y voz se editan allá.</p>
+                {% for bloque in agentes_parametros %}
+                    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+                        <strong>{{ bloque.nombre }}</strong>
+                        <span class="badge bg-light text-dark border">versión activa v{{ bloque.activa|default:'—' }}</span>
+                        <a class="small ms-auto" href="{{ bloque.lab }}">Historial en el laboratorio</a>
+                    </div>
+                    {% include 'ia/voz/_lab_secciones.html' with versiones=bloque %}
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/forms.js?version=9.2"></script>
+    <script src="/static/ia/voz/versiones.js?v=2"></script>
+    <script>
+        // La vista responde con una LISTA — JsonResponse(res_json, safe=False).
+        $(document).on('submit', '#formIASistema', function () {
+            // forms.js ya intercepta el submit; esto solo repone el foco visual.
+            $('input, textarea, select').removeClass('is-invalid');
+        });
+    </script>
+{% endblock %}
