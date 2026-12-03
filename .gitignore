@@ -69,3 +69,11 @@ credenciales.json.bak*
 credenciales*.json
 credenciales*.txt
 *.dump
+
+# Configuración de asistentes de IA (no es parte del sistema)
+.claude/
+.ai/
+.agents/
+
+# Modelos de Whisper (pesados; se descargan aparte)
+static/ia/voz/whisper/modelos/
